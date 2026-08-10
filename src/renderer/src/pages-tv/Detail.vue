@@ -143,6 +143,8 @@ onMounted(async () => {
 }
 
 .tv-grid--episode {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  /* tvbox 风格：紧凑多列小方块，每行显示更多集数 */
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--tv-spacing-sm);
 }
 </style>

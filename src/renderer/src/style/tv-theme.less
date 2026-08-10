@@ -110,8 +110,13 @@
 }
 
 .tv-card--episode {
-  min-height: 80px;
-  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  /* tvbox 风格紧凑小方块：低高度、居中集数文本 */
+  min-height: 64px;
+  padding: var(--tv-spacing-xs) var(--tv-spacing-sm);
+}
+
+.tv-card--episode .tv-card__label {
+  font-size: 22px;
 }
 
 .tv-card--action {

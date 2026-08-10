@@ -95,10 +95,13 @@ const toggleSubtitle = (): void => {
 };
 
 const buildArt = (): Artplayer => {
+  // m3u8/HLS 源必须用 hls 类型解码（否则原生 video 报 NotSupportedError）；
+  // 直播源（type=live）多为 m3u8 流且常无 .m3u8 后缀，也强制 hls
+  const type = playUrl.value.includes('.m3u8') || playType.value === 'live' ? 'hls' : playType.value || '';
   return new Artplayer({
     container: containerEl.value as HTMLDivElement,
     url: playUrl.value,
-    type: playType.value || '',
+    type,
     volume: 0.8,
     autoplay: true,
     pip: false,
