@@ -3,15 +3,15 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 
 // 导入homepage相关固定路由
 const homepageModules = import.meta.glob('./modules/**/homepage.ts', { eager: true });
-// 导入 TV 模式路由
-const tvModules = import.meta.glob('./modules/tv.ts', { eager: true });
+// TV 模式路由：单文件静态导入（mapModuleRouterList 取 default 导出，tv.ts 是命名导出）
+import { tvRoutes } from './modules/tv';
 
 // 其他固定路由
 const defaultRouterList: Array<any> = [];
 
 // 存放固定路由
 export const homepageRouterList: Array<RouteRecordRaw> = mapModuleRouterList(homepageModules);
-export const tvRouterList: Array<RouteRecordRaw> = mapModuleRouterList(tvModules);
+export const tvRouterList: Array<RouteRecordRaw> = tvRoutes;
 
 export const allRoutes = [...homepageRouterList, ...defaultRouterList];
 
