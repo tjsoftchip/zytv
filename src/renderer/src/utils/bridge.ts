@@ -85,6 +85,8 @@ export const bridge = {
   /** 打开播放器窗口 */
   openPlayerWindow(): Promise<void> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.WINDOW_PLAYER);
+    // Web 模式：跳转 /player 路由（hash 模式，不刷新页面，storePlayer 状态保留）
+    window.location.hash = '#/player';
     return Promise.resolve();
   },
 
