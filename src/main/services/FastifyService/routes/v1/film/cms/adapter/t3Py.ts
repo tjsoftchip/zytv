@@ -74,6 +74,10 @@ class ConnectService extends PythonService {
 
   private readonly port: number = 19979;
 
+  /** prepare 失败时间戳（毫秒），用于失败缓存：冷却期内直接返回，避免每次请求重复抛错 */
+  private prepareFailedAt: number = 0;
+  private static readonly PREPARE_RETRY_MS = 60_000;
+
   public static getInstance(): ConnectService {
     if (!ConnectService.instance) {
       ConnectService.instance = new ConnectService({
@@ -144,6 +148,11 @@ class ConnectService extends PythonService {
   }
 
   public async prepare(): Promise<void> {
+    // 失败缓存：上次 prepare 失败后 60 秒内直接返回，避免每次 CMS 请求重复尝试抛错刷屏
+    if (this.prepareFailedAt && Date.now() - this.prepareFailedAt < ConnectService.PREPARE_RETRY_MS) {
+      return;
+    }
+
     try {
       const isBinaryEnv = await this.checkBinary();
       if (!isBinaryEnv) throw new Error('UV binary is not ready');
@@ -181,6 +190,7 @@ class ConnectService extends PythonService {
 
       await this.connect();
     } catch (error) {
+      this.prepareFailedAt = Date.now();
       logger.error(`Failed to prepare: ${(error as Error).message}`);
       throw error;
     }

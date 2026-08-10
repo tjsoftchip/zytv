@@ -28,6 +28,11 @@ export class PythonService {
   isUvBinaryCheck: boolean = false;
   isPipCheck: boolean = false;
 
+  /** uv 二进制检查失败时间戳（毫秒），用于失败冷却，避免每次请求重复检查刷屏 */
+  private uvCheckFailedAt: number = 0;
+  /** 失败冷却时长：60 秒内不重复检查 uv 二进制 */
+  private static readonly UV_CHECK_RETRY_MS = 60_000;
+
   childProcess: ChildProcessByStdio<null, Stream.Readable, Stream.Readable> | null = null;
 
   constructor(options: IPythonOptions) {
@@ -41,14 +46,21 @@ export class PythonService {
   async checkBinary(): Promise<boolean> {
     if (this.isUvBinaryCheck) return true;
 
+    // 失败冷却：上次检查失败后 60 秒内直接返回 false，避免每次请求都重复系统调用
+    if (this.uvCheckFailedAt && Date.now() - this.uvCheckFailedAt < PythonService.UV_CHECK_RETRY_MS) {
+      return false;
+    }
+
     try {
       if (!(await pathExist(this.uvBinaryPath))) {
         this.isUvBinaryCheck = false;
+        this.uvCheckFailedAt = Date.now();
         return false;
       }
 
       if (!(await chmodBinary(this.uvBinaryPath, 0o755))) {
         this.isUvBinaryCheck = false;
+        this.uvCheckFailedAt = Date.now();
         return false;
       }
 
@@ -57,6 +69,7 @@ export class PythonService {
     } catch (error) {
       logger.error('Failed to check uv binary:', error as Error);
       this.isUvBinaryCheck = false;
+      this.uvCheckFailedAt = Date.now();
       return false;
     }
   }
