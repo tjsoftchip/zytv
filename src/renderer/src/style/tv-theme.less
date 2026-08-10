@@ -1,0 +1,145 @@
+/**
+ * TV 模式主题变量
+ *
+ * 大字体、大间距、高对比、焦点高亮。
+ * 通过 :root 选择器覆盖 TDesign 默认变量，仅在 TV 模式入口引入。
+ */
+
+:root {
+  // TV 间距尺度（比桌面大 2-3 倍）
+  --tv-spacing-xs: 8px;
+  --tv-spacing-sm: 12px;
+  --tv-spacing-md: 20px;
+  --tv-spacing-lg: 32px;
+  --tv-spacing-xl: 48px;
+
+  // TV 字体尺度（3 米观看距离）
+  --tv-font-body: 24px;
+  --tv-font-subtitle: 32px;
+  --tv-font-title: 48px;
+
+  // TV 文本颜色（高对比）
+  --tv-text-primary: rgba(255, 255, 255, 0.95);
+  --tv-text-secondary: rgba(255, 255, 255, 0.65);
+
+  // TV 焦点高亮（4px 实线边框 + 轻微阴影）
+  --tv-focus-border-width: 4px;
+  --tv-focus-border-color: var(--td-brand-color, #0052d9);
+  --tv-focus-shadow: 0 0 16px rgba(0, 82, 217, 0.6);
+}
+
+/**
+ * TV 焦点高亮样式
+ * .tv-focused 类由 focus.ts 的 applyFocus 在获得焦点的元素上添加
+ */
+.tv-focused {
+  outline: var(--tv-focus-border-width) solid var(--tv-focus-border-color);
+  outline-offset: 4px;
+  box-shadow: var(--tv-focus-shadow);
+  border-radius: 8px;
+  z-index: 10;
+  position: relative;
+}
+
+/**
+ * TV 卡片基础样式
+ */
+.tv-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: var(--tv-spacing-md);
+  background: var(--td-bg-color-container, #1f1f1f);
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.tv-card:hover,
+.tv-card.tv-focused {
+  transform: scale(1.05);
+}
+
+.tv-card__icon {
+  font-size: 48px;
+  margin-bottom: var(--tv-spacing-sm);
+  color: var(--tv-text-primary);
+}
+
+.tv-card__label {
+  font-size: var(--tv-font-body);
+  color: var(--tv-text-primary);
+  text-align: center;
+}
+
+.tv-card--poster {
+  min-height: 280px;
+}
+
+.tv-card--poster .tv-card__poster {
+  width: 100%;
+  height: 200px;
+  margin-bottom: var(--tv-spacing-sm);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-card--poster .tv-card__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-card--poster .tv-card__placeholder {
+  font-size: 64px;
+  color: var(--tv-text-secondary);
+}
+
+.tv-card--episode {
+  min-height: 80px;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+}
+
+.tv-card--action {
+  flex-direction: row;
+  min-height: 64px;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  gap: var(--tv-spacing-sm);
+}
+
+.tv-card--action .tv-card__icon {
+  font-size: 32px;
+  margin-bottom: 0;
+}
+
+/**
+ * TV 页面背景（深色，高对比）
+ */
+body.tv-mode {
+  background: #141414;
+  color: var(--tv-text-primary);
+}
+
+body.tv-mode .tv-title {
+  font-size: var(--tv-font-title);
+  font-weight: 600;
+  margin-bottom: var(--tv-spacing-lg);
+  color: var(--tv-text-primary);
+}
+
+body.tv-mode .tv-subtitle {
+  font-size: var(--tv-font-subtitle);
+  font-weight: 500;
+  margin-top: var(--tv-spacing-lg);
+  margin-bottom: var(--tv-spacing-sm);
+  color: var(--tv-text-primary);
+}

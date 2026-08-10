@@ -3,12 +3,15 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 
 // 导入homepage相关固定路由
 const homepageModules = import.meta.glob('./modules/**/homepage.ts', { eager: true });
+// 导入 TV 模式路由
+const tvModules = import.meta.glob('./modules/tv.ts', { eager: true });
 
 // 其他固定路由
 const defaultRouterList: Array<any> = [];
 
 // 存放固定路由
 export const homepageRouterList: Array<RouteRecordRaw> = mapModuleRouterList(homepageModules);
+export const tvRouterList: Array<RouteRecordRaw> = mapModuleRouterList(tvModules);
 
 export const allRoutes = [...homepageRouterList, ...defaultRouterList];
 
@@ -40,9 +43,19 @@ export const getActive = (maxLevel: number = 4): string => {
     .join('');
 };
 
+/**
+ * TV 模式判定：URL 带 ?mode=tv 时返回 true。
+ * router 创建时根据此值决定用桌面路由还是 TV 路由。
+ */
+export function isTvMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('mode') === 'tv';
+}
+
 const router = createRouter({
   history: createWebHashHistory(),
-  routes: allRoutes,
+  routes: isTvMode() ? tvRouterList : allRoutes,
   scrollBehavior() {
     return {
       el: '#app',

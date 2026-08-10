@@ -3,6 +3,8 @@ import { createApp } from 'vue';
 
 import { print as consolePrint } from '@/utils/console';
 import { dom as initDom } from '@/utils/setup';
+import { isTvMode } from '@/router';
+import { installTvKeymap } from '@/tv/keymap';
 import App from './App.vue';
 import i18n from './locales';
 import router from './router';
@@ -10,6 +12,13 @@ import { store } from './store';
 
 import '@/style/index.less';
 import 'tdesign-vue-next/es/style/index.css';
+
+// TV 模式：加载主题 + 安装遥控器键码映射
+if (isTvMode()) {
+  import('@/style/tv-theme.less');
+  document.body.classList.add('tv-mode');
+  installTvKeymap();
+}
 
 initDom();
 consolePrint();
