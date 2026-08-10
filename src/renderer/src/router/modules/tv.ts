@@ -9,6 +9,12 @@ import type { RouteRecordRaw } from 'vue-router';
  * TV 路由不使用 Layout（桌面侧边栏），而是独立全屏布局。
  */
 export const tvRoutes: RouteRecordRaw[] = [
+  // 根路径重定向到 TV 首页：URL 带 ?mode=tv 且 hash 为空时（路径 /），
+  // 不重定向会报 "No match found for location with path /" 白屏
+  {
+    path: '/',
+    redirect: '/tv',
+  },
   {
     path: '/tv',
     name: 'TvHome',
