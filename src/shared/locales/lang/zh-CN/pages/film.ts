@@ -2,6 +2,7 @@ export default {
   title: '影视',
   noDesc: '暂无剧情简介',
   episodes: '剧集',
+  searchPlaceholder: '输入关键词搜索',
   category: {
     movie: '电影',
     tv: '剧集',

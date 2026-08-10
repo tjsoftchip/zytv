@@ -2,6 +2,7 @@ export default {
   title: '影視',
   noDesc: '暫無劇情簡介',
   episodes: '劇集',
+  searchPlaceholder: '輸入關鍵詞搜索',
   category: {
     movie: '電影',
     tv: '劇集',

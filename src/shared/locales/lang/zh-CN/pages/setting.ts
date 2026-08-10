@@ -15,7 +15,7 @@ export default {
       autoNext: '自动连播',
     },
     live: {
-      iptv: 'IPTV 源',
+      defaultIptv: '默认 IPTV 源',
     },
   },
   nav: {

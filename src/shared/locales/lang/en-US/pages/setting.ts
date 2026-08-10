@@ -15,7 +15,7 @@ export default {
       autoNext: 'Auto Next',
     },
     live: {
-      iptv: 'IPTV Source',
+      defaultIptv: 'Default IPTV Source',
     },
   },
   nav: {

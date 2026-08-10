@@ -68,17 +68,14 @@ const groups = reactive<SettingGroup[]>([
     label: 'pages.setting.tv.group.play',
     icon: 'play-circle',
     expanded: false,
-    items: [
-      { key: 'player', label: 'pages.setting.tv.play.player' },
-      { key: 'autoNext', label: 'pages.setting.tv.play.autoNext' },
-    ],
+    items: [{ key: 'player', label: 'pages.setting.tv.play.player' }],
   },
   {
     id: 'grp-live',
     label: 'pages.setting.tv.group.live',
     icon: 'radio-wave',
     expanded: false,
-    items: [{ key: 'iptv', label: 'pages.setting.tv.live.iptv' }],
+    items: [{ key: 'defaultIptv', label: 'pages.setting.tv.live.defaultIptv' }],
   },
 ]);
 

@@ -2,6 +2,7 @@ export default {
   title: 'Film',
   noDesc: 'No plot summary',
   episodes: 'Episodes',
+  searchPlaceholder: 'Enter keyword to search',
   category: {
     movie: 'Movie',
     tv: 'TV Series',
