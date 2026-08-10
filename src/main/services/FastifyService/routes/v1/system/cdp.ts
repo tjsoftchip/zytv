@@ -1,3 +1,4 @@
+import { isHeadless } from '@main/utils/systemInfo';
 import type { CdpSnifferMediaBody } from '@server/schemas/v1/system/cdp';
 import { cdpSnifferMediaSchema } from '@server/schemas/v1/system/cdp';
 import { isHttp } from '@shared/modules/validate';
@@ -14,6 +15,15 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
       schema: cdpSnifferMediaSchema,
     },
     async (req, reply) => {
+      // Headless 模式：CDP 依赖 BrowserWindow，无窗口时不可用
+      if (isHeadless) {
+        return reply.code(503).send({
+          code: -1,
+          msg: 'CDP sniffing is not available in headless mode',
+          data: null,
+        });
+      }
+
       try {
         const { url, options } = req.body;
         if (!isHttp(url)) {

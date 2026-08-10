@@ -21,7 +21,7 @@ import { handleProtocolUrl, setupAppImageDeepLink } from '@main/services/Protoco
 import { proxyManager } from '@main/services/ProxyManager';
 import { trayService } from '@main/services/TrayService';
 import { windowService } from '@main/services/WindowService';
-import { isDev, isLinux, isMacOS, isWindows } from '@main/utils/systemInfo';
+import { isDev, isHeadless, isLinux, isMacOS, isWindows } from '@main/utils/systemInfo';
 import { APP_NAME, APP_NAME_PROTOCOL } from '@shared/config/appInfo';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { LOG_MODULE } from '@shared/config/logger';
@@ -156,6 +156,12 @@ const setupReady = () => {
         secureDnsMode: 'secure',
         secureDnsServers: [hostResolver],
       });
+    }
+
+    // Headless 模式：跳过窗口/托盘/菜单，只保留 HTTP 服务
+    if (isHeadless) {
+      logger.info('Running in headless mode, skipping window/tray/menu creation');
+      return;
     }
 
     const mainWindow = windowService.createMainWindow();

@@ -2,7 +2,10 @@ import { loggerService } from '@logger';
 import { appLocale } from '@main/services/AppLocale';
 import { searchService } from '@main/services/SearchService';
 import { windowService } from '@main/services/WindowService';
+import { request } from '@main/utils/request';
+import { isHeadless } from '@main/utils/systemInfo';
 import { LOG_MODULE } from '@shared/config/logger';
+import { USER_AGENT } from '@shared/config/userAgent';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isHttp } from '@shared/modules/validate';
 import { base64, randomUUID } from '@zy/crypto';
@@ -59,12 +62,25 @@ class ToolSearchProvider {
       // const queryWithLanguage = language ? `${query} lang:${language.split('-')[0]}` : cleanedQuery;
       const url = this.provider.url.replace('%s', encodeURIComponent(cleanedQuery));
       let content: string = '';
-      const promisesToRace: [Promise<string>] = [searchService.openUrlInSearchWindow(uid, url)];
-      if (httpOptions?.signal) {
-        const abortPromise = createAbortPromise(httpOptions.signal, promisesToRace[0]);
-        promisesToRace.push(abortPromise);
+
+      if (isHeadless) {
+        // Headless 模式：直接 fetch 搜索页 HTML，不创建 BrowserWindow
+        const response = await request.request({
+          url,
+          method: 'GET',
+          headers: {
+            'User-Agent': USER_AGENT.PC_DARWIN_CHROME,
+          },
+        });
+        content = response.data;
+      } else {
+        const promisesToRace: [Promise<string>] = [searchService.openUrlInSearchWindow(uid, url)];
+        if (httpOptions?.signal) {
+          const abortPromise = createAbortPromise(httpOptions.signal, promisesToRace[0]);
+          promisesToRace.push(abortPromise);
+        }
+        content = await Promise.race(promisesToRace);
       }
-      content = await Promise.race(promisesToRace);
 
       // Parse the content to extract URLs and metadata
       const searchItems = this.parseValidUrls(content).slice(0, this.maxResults);

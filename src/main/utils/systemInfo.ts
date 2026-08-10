@@ -71,6 +71,12 @@ export const isElectron: boolean = !!(process?.versions && process?.versions.ele
 
 export const isDev: boolean = process.env.NODE_ENV === 'development';
 export const isProd: boolean = process.env.NODE_ENV === 'production';
+
+/**
+ * Headless 模式：跳过窗口/托盘/菜单创建，只起 Fastify HTTP 服务。
+ * 通过环境变量 ZYFUN_HEADLESS=true 启用，用于 Server 部署场景。
+ */
+export const isHeadless: boolean = process.env.ZYFUN_HEADLESS === 'true';
 export const isPortable: boolean = isWindows && 'PORTABLE_EXECUTABLE_DIR' in process.env; // only available on Windows
 export const isPackaged: boolean = app.isPackaged;
 
@@ -142,6 +148,7 @@ export default {
   isOhOS,
   isDev,
   isProd,
+  isHeadless,
   isPackaged,
   isPortable,
   delimiter,
