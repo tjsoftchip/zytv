@@ -1,0 +1,32 @@
+# 依赖与构建产物由 Dockerfile 内 builder 阶段生成，无需入镜像
+node_modules
+out
+dist
+build
+coverage
+
+# 源码本身不入运行镜像（builder 阶段已构建）
+src
+packages
+patches
+scripts
+tests
+docs
+design
+
+# 环境与配置
+.env
+.env.*
+!.env.example
+.git
+.github
+.vscode
+.idea
+.cursor
+.claude
+.atomcode
+
+# 日志与缓存
+*.log
+.cache
+*.tsbuildinfo
