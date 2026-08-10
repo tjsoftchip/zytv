@@ -76,8 +76,9 @@ onMounted(async () => {
 
   try {
     // cms/detail 需要 uuid（站点）+ ids（影片）两个必填参数
+    // 返回结构 { page, pagecount, total, list: [video] }（axios transform 已解包 code/data）
     const resp = await fetchCmsDetail({ uuid, ids: id });
-    const data = resp?.data ?? resp;
+    const data = resp?.list?.[0] ?? resp?.data ?? {};
     detail.value = {
       name: data.vod_name ?? '',
       year: data.vod_year ?? '',

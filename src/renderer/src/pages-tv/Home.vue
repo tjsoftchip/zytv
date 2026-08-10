@@ -30,7 +30,7 @@
       </div>
     </div>
 
-    <!-- 源切换浮层 -->
+    <!-- 源切换浮层（纵向列表，方向键 down/up 即可在源之间移动） -->
     <div v-if="showSourceList" class="tv-source-list">
       <div
         v-for="(site, idx) in sources"
@@ -107,6 +107,12 @@ const goDetail = (id: string): void => {
 
 const toggleSourceList = (): void => {
   showSourceList.value = !showSourceList.value;
+  // 展开后把焦点移入列表首项，收起后回到源切换按钮（否则焦点停留按钮无法移动）
+  if (showSourceList.value && sources.value.length) {
+    requestAnimationFrame(() => focusTo('source-0'));
+  } else {
+    requestAnimationFrame(() => focusTo('source-switch'));
+  }
 };
 
 const loadSources = async (): Promise<void> => {
@@ -217,13 +223,15 @@ onMounted(async () => {
 }
 
 .tv-source-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--tv-spacing-sm);
   margin-bottom: var(--tv-spacing-lg);
   padding: var(--tv-spacing-md);
   background: var(--td-bg-color-container, #1f1f1f);
   border-radius: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
 .tv-card--source {
