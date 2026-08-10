@@ -92,12 +92,19 @@ const defaultHandler: TvKeyHandler = (event, raw) => {
 function keydownListener(event: KeyboardEvent): void {
   const tvKey = toTvKey(event);
   if (tvKey === null) return;
-  // 忽略输入框内的方向键（用户在输入时不希望焦点跳走）
+
   const target = event.target as HTMLElement | null;
-  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-    // 仅在 back/Escape 时让焦点离开输入框
-    if (tvKey !== 'back') return;
+  const inInput = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+  // 输入框内：方向键仍触发焦点移动（TV 遥控器导航优先，可将焦点移出输入框）
+  if (inInput && ['move-up', 'move-down', 'move-left', 'move-right'].includes(tvKey)) {
+    activeHandler?.(tvKey, event);
+    return;
   }
+
+  // 输入框内：字母/数字/Enter 等交给 input 自身处理（输入文字、触发搜索）
+  if (inInput && tvKey !== 'back') return;
+
   activeHandler?.(tvKey, event);
 }
 

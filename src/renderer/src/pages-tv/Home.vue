@@ -101,7 +101,8 @@ const goTo = (path: string): void => {
 };
 
 const goDetail = (id: string): void => {
-  router.push(`/tv/film/detail?id=${id}`);
+  // cms/detail 需要 uuid（站点）+ ids（影片）两个参数，跳转时带上当前站点 uuid
+  router.push(`/tv/film/detail?id=${id}&uuid=${activeSource.value.id}`);
 };
 
 const toggleSourceList = (): void => {
@@ -113,7 +114,8 @@ const loadSources = async (): Promise<void> => {
     const resp = await fetchSiteActive();
     const list = resp?.list ?? [];
     sources.value = list.map((item: any) => ({ id: item.id ?? '', name: item.name ?? '' }));
-    const defaultSite = resp?.default ?? list?.[0] ?? null;
+    // resp.default 可能为空对象 {}（非 null），?? 不会回退；用 ?.id 判断后回退到列表首个
+    const defaultSite = resp?.default?.id ? resp.default : (list?.[0] ?? null);
     if (defaultSite?.id) {
       activeSource.value = { id: defaultSite.id, name: defaultSite.name ?? '' };
     }

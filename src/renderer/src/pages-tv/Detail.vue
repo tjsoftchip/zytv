@@ -71,10 +71,12 @@ const play = (url: string): void => {
 
 onMounted(async () => {
   const id = route.query.id as string;
+  const uuid = route.query.uuid as string;
   if (!id) return;
 
   try {
-    const resp = await fetchCmsDetail({ id });
+    // cms/detail 需要 uuid（站点）+ ids（影片）两个必填参数
+    const resp = await fetchCmsDetail({ uuid, ids: id });
     const data = resp?.data ?? resp;
     detail.value = {
       name: data.vod_name ?? '',

@@ -73,7 +73,8 @@ const getUuid = async (): Promise<string> => {
 };
 
 const goDetail = (id: string): void => {
-  router.push(`/tv/film/detail?id=${id}`);
+  // cms/detail 需要 uuid（站点）+ ids（影片）两个参数，跳转时带上当前站点 uuid
+  router.push(`/tv/film/detail?id=${id}&uuid=${cachedUuid}`);
 };
 
 const doSearch = async (): Promise<void> => {
