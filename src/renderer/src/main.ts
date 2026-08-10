@@ -14,11 +14,19 @@ import { store } from './store';
 import '@/style/index.less';
 import 'tdesign-vue-next/es/style/index.css';
 
-// TV 模式：加载主题 + 安装遥控器键码映射
+// TV 模式：加载主题 + 安装遥控器键码映射 + 监听返回事件
 if (isTvMode()) {
   import('@/style/tv-theme.less');
   document.body.classList.add('tv-mode');
   installTvKeymap();
+  // ESC/返回键触发 tv:back 事件（见 keymap.ts），执行路由后退
+  window.addEventListener('tv:back', () => {
+    if (router.currentRoute.value.path !== '/tv') {
+      router.back();
+    } else {
+      router.push('/tv');
+    }
+  });
 }
 
 initDom();

@@ -134,12 +134,20 @@ export function moveFocus(direction: 'up' | 'down' | 'left' | 'right'): boolean 
   return true;
 }
 
+/** 当前已加高亮类的元素（用于切换时移除） */
+let focusedEl: HTMLElement | null = null;
+
 function applyFocus(id: string): void {
   const item = state.items.get(id);
-  if (item) {
-    item.el.focus();
-    item.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
+  if (!item) return;
+
+  // 移除旧焦点高亮，添加新焦点高亮（.tv-focused 样式见 tv-theme.less）
+  focusedEl?.classList.remove('tv-focused');
+  item.el.classList.add('tv-focused');
+  focusedEl = item.el;
+
+  item.el.focus();
+  item.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 /** 获取当前焦点元素 */

@@ -3,16 +3,14 @@
     <h1 class="tv-title">{{ title }}</h1>
 
     <div class="tv-search">
-      <div
+      <input
+        v-model="searchValue"
         v-focusable="{ id: 'search-input' }"
-        class="tv-card tv-card--input"
-        contenteditable
-        @input="onSearchInput"
-        @keydown="onSearchKey"
-      >
-        <span v-if="!searchValue" class="tv-card__placeholder">{{ t('pages.film.searchPlaceholder') }}</span>
-        {{ searchValue }}
-      </div>
+        class="tv-input"
+        type="text"
+        :placeholder="t('pages.film.searchPlaceholder')"
+        @keydown.enter="doSearch"
+      />
       <div v-focusable="{ id: 'btn-search' }" class="tv-card tv-card--action" @click="doSearch">
         <t-icon name="search" class="tv-card__icon" />
         <span class="tv-card__label">{{ t('common.confirm') }}</span>
@@ -42,7 +40,7 @@ import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import { fetchCmsHome, fetchCmsSearch, fetchSiteActive } from '@/api/film';
+import { fetchCmsHomeVod, fetchCmsSearch, fetchSiteActive } from '@/api/film';
 import { focusTo } from '@/tv/keymap';
 
 const route = useRoute();
@@ -78,18 +76,6 @@ const goDetail = (id: string): void => {
   router.push(`/tv/film/detail?id=${id}`);
 };
 
-const onSearchInput = (event: Event): void => {
-  searchValue.value = (event.target as HTMLElement).textContent || '';
-};
-
-const onSearchKey = (event: KeyboardEvent): void => {
-  // 输入框内 Enter 触发搜索；方向键交给全局 keymap（输入态自动跳过）
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    doSearch();
-  }
-};
-
 const doSearch = async (): Promise<void> => {
   const wd = searchValue.value.trim();
   const uuid = await getUuid();
@@ -101,7 +87,8 @@ const doSearch = async (): Promise<void> => {
     if (wd) {
       resp = await fetchCmsSearch({ uuid, wd });
     } else {
-      resp = await fetchCmsHome({ uuid });
+      // 分类浏览用 homeVod（cms/home 只返回 class 分类，没有 list 视频列表）
+      resp = await fetchCmsHomeVod({ uuid });
     }
     const list = resp?.list ?? [];
     items.value = list.map((item: any) => ({
@@ -142,16 +129,20 @@ onMounted(async () => {
   margin-bottom: var(--tv-spacing-lg);
 }
 
-.tv-card--input {
+.tv-input {
   flex: 1;
   min-height: 80px;
-  align-items: flex-start;
-  text-align: left;
+  padding: 0 var(--tv-spacing-md);
   font-size: var(--tv-font-body);
   color: var(--tv-text-primary);
+  background: var(--td-bg-color-container, #1f1f1f);
+  border: none;
+  border-radius: 12px;
+  outline: none;
+  caret-color: var(--tv-focus-border-color, #0052d9);
 }
 
-.tv-card--input .tv-card__placeholder {
+.tv-input::placeholder {
   color: var(--tv-text-secondary);
   opacity: 0.5;
 }

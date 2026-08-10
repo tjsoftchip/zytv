@@ -31,14 +31,20 @@
 /**
  * TV 焦点高亮样式
  * .tv-focused 类由 focus.ts 的 applyFocus 在获得焦点的元素上添加
+ * 强调效果：放大 + 高亮描边 + 发光阴影 + 浅色背景，肉眼清晰可见
  */
 .tv-focused {
-  outline: var(--tv-focus-border-width) solid var(--tv-focus-border-color);
+  outline: var(--tv-focus-border-width) solid var(--tv-focus-border-color) !important;
   outline-offset: 4px;
-  box-shadow: var(--tv-focus-shadow);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.25),
+    0 0 20px var(--tv-focus-border-color),
+    inset 0 0 0 999px rgba(0, 82, 217, 0.12) !important;
   border-radius: 8px;
   z-index: 10;
   position: relative;
+  transform: scale(1.06);
+  transition: transform 0.15s ease;
 }
 
 /**
@@ -60,9 +66,8 @@
   user-select: none;
 }
 
-.tv-card:hover,
-.tv-card.tv-focused {
-  transform: scale(1.05);
+.tv-card:hover {
+  transform: scale(1.02);
 }
 
 .tv-card__icon {

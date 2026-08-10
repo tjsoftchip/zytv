@@ -1,50 +1,173 @@
 <template>
   <div class="tv-home">
-    <h1 class="tv-title">{{ t('nav.home') }}</h1>
-    <div class="tv-grid">
-      <div
-        v-for="item in menuItems"
-        :key="item.id"
-        v-focusable="{ id: item.id }"
-        class="tv-card tv-card--menu"
-        @click="goTo(item.path)"
-      >
-        <t-icon :name="item.icon" class="tv-card__icon" />
-        <span class="tv-card__label">{{ t(item.label) }}</span>
+    <!-- 顶部工具栏：源切换 + 搜索框 + 功能菜单 -->
+    <div class="tv-toolbar">
+      <div v-focusable="{ id: 'source-switch' }" class="tv-card tv-card--toolbar" @click="toggleSourceList">
+        <t-icon name="swap" class="tv-card__icon" />
+        <span class="tv-card__label">{{ activeSourceName }}</span>
+      </div>
+
+      <input
+        v-model="searchValue"
+        v-focusable="{ id: 'search-input' }"
+        class="tv-input"
+        type="text"
+        :placeholder="t('pages.film.searchPlaceholder')"
+        @keydown.enter="doSearch"
+      />
+
+      <div v-focusable="{ id: 'menu-live' }" class="tv-card tv-card--toolbar" @click="goTo('/tv/live')">
+        <t-icon name="play-circle" class="tv-card__icon" />
+        <span class="tv-card__label">{{ t('nav.live') }}</span>
+      </div>
+      <div v-focusable="{ id: 'menu-parse' }" class="tv-card tv-card--toolbar" @click="goTo('/tv/parse')">
+        <t-icon name="link" class="tv-card__icon" />
+        <span class="tv-card__label">{{ t('nav.parse') }}</span>
+      </div>
+      <div v-focusable="{ id: 'menu-setting' }" class="tv-card tv-card--toolbar" @click="goTo('/tv/setting')">
+        <t-icon name="setting" class="tv-card__icon" />
+        <span class="tv-card__label">{{ t('nav.setting') }}</span>
       </div>
     </div>
+
+    <!-- 源切换浮层 -->
+    <div v-if="showSourceList" class="tv-source-list">
+      <div
+        v-for="(site, idx) in sources"
+        :key="site.id"
+        v-focusable="{ id: `source-${idx}` }"
+        class="tv-card tv-card--source"
+        @click="changeSource(site)"
+      >
+        <span class="tv-card__label">{{ site.name }}</span>
+      </div>
+    </div>
+
+    <!-- 瀑布式媒体墙 -->
+    <div class="tv-wall">
+      <div
+        v-for="(item, idx) in items"
+        :key="item.id"
+        v-focusable="{ id: `item-${idx}` }"
+        class="tv-card tv-card--poster"
+        @click="goDetail(item.id)"
+      >
+        <div class="tv-card__poster">
+          <img v-if="item.cover" :src="item.cover" :alt="item.name" loading="lazy" />
+          <t-icon v-else name="image" class="tv-card__placeholder" />
+        </div>
+        <span class="tv-card__label">{{ item.name }}</span>
+        <span v-if="item.remarks" class="tv-card__remarks">{{ item.remarks }}</span>
+      </div>
+    </div>
+
+    <p v-if="!items.length && !loading" class="tv-empty">{{ t('common.empty') }}</p>
   </div>
 </template>
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import { fetchCmsHomeVod, fetchCmsSearch, fetchSiteActive } from '@/api/film';
 import { focusTo } from '@/tv/keymap';
 
 const { t } = useI18n();
 const router = useRouter();
 
-interface MenuItem {
+interface SiteItem {
   id: string;
-  label: string;
-  icon: string;
-  path: string;
+  name: string;
 }
 
-const menuItems: MenuItem[] = [
-  { id: 'menu-film', label: 'nav.film', icon: 'video', path: '/tv/film' },
-  { id: 'menu-live', label: 'nav.live', icon: 'play-circle', path: '/tv/live' },
-  { id: 'menu-parse', label: 'nav.parse', icon: 'link', path: '/tv/parse' },
-  { id: 'menu-setting', label: 'nav.setting', icon: 'setting', path: '/tv/setting' },
-];
+interface FilmItem {
+  id: string;
+  name: string;
+  cover?: string;
+  remarks?: string;
+}
+
+const sources = ref<SiteItem[]>([]);
+const activeSource = ref<SiteItem>({ id: '', name: '' });
+const showSourceList = ref(false);
+const items = ref<FilmItem[]>([]);
+const searchValue = ref('');
+const loading = ref(false);
+
+const activeSourceName = computed(() => activeSource.value.name || t('nav.film'));
 
 const goTo = (path: string): void => {
   router.push(path);
 };
 
-onMounted(() => {
-  focusTo('menu-film');
+const goDetail = (id: string): void => {
+  router.push(`/tv/film/detail?id=${id}`);
+};
+
+const toggleSourceList = (): void => {
+  showSourceList.value = !showSourceList.value;
+};
+
+const loadSources = async (): Promise<void> => {
+  try {
+    const resp = await fetchSiteActive();
+    const list = resp?.list ?? [];
+    sources.value = list.map((item: any) => ({ id: item.id ?? '', name: item.name ?? '' }));
+    const defaultSite = resp?.default ?? list?.[0] ?? null;
+    if (defaultSite?.id) {
+      activeSource.value = { id: defaultSite.id, name: defaultSite.name ?? '' };
+    }
+  } catch {
+    sources.value = [];
+  }
+};
+
+const changeSource = async (site: SiteItem): Promise<void> => {
+  activeSource.value = site;
+  showSourceList.value = false;
+  searchValue.value = '';
+  await loadHome();
+};
+
+const doSearch = async (): Promise<void> => {
+  showSourceList.value = false;
+  await loadHome();
+};
+
+const loadHome = async (): Promise<void> => {
+  const wd = searchValue.value.trim();
+  const uuid = activeSource.value.id;
+  if (!uuid) return;
+
+  loading.value = true;
+  try {
+    let resp;
+    if (wd) {
+      resp = await fetchCmsSearch({ uuid, wd });
+    } else {
+      // 瀑布流浏览用 homeVod（cms/home 只返回 class 分类，没有 list 视频列表）
+      resp = await fetchCmsHomeVod({ uuid });
+    }
+    const list = resp?.list ?? [];
+    items.value = list.map((item: any) => ({
+      id: String(item.vod_id ?? ''),
+      name: item.vod_name ?? '',
+      cover: item.vod_pic ?? '',
+      remarks: item.vod_remarks ?? '',
+    }));
+  } catch {
+    items.value = [];
+  } finally {
+    loading.value = false;
+    requestAnimationFrame(() => {
+      focusTo('item-0');
+    });
+  }
+};
+
+onMounted(async () => {
+  await loadSources();
+  await loadHome();
 });
 </script>
 <style lang="less" scoped>
@@ -52,15 +175,105 @@ onMounted(() => {
   padding: var(--tv-spacing-xl);
 }
 
-.tv-title {
+.tv-toolbar {
+  display: flex;
+  gap: var(--tv-spacing-md);
+  align-items: center;
   margin-bottom: var(--tv-spacing-lg);
-  color: var(--tv-text-primary);
-  font-size: var(--tv-font-title);
+  flex-wrap: wrap;
 }
 
-.tv-grid {
+.tv-card--toolbar {
+  flex-direction: row;
+  min-height: 72px;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  gap: var(--tv-spacing-sm);
+}
+
+.tv-card--toolbar .tv-card__icon {
+  font-size: 28px;
+  margin-bottom: 0;
+}
+
+.tv-input {
+  flex: 1;
+  min-width: 240px;
+  min-height: 72px;
+  padding: 0 var(--tv-spacing-md);
+  font-size: var(--tv-font-body);
+  color: var(--tv-text-primary);
+  background: var(--td-bg-color-container, #1f1f1f);
+  border: none;
+  border-radius: 12px;
+  outline: none;
+  caret-color: var(--tv-focus-border-color, #0052d9);
+}
+
+.tv-input::placeholder {
+  color: var(--tv-text-secondary);
+  opacity: 0.5;
+}
+
+.tv-source-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--tv-spacing-sm);
+  margin-bottom: var(--tv-spacing-lg);
+  padding: var(--tv-spacing-md);
+  background: var(--td-bg-color-container, #1f1f1f);
+  border-radius: 12px;
+}
+
+.tv-card--source {
+  flex-direction: row;
+  min-height: 64px;
+  justify-content: flex-start;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+}
+
+.tv-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--tv-spacing-lg);
+}
+
+.tv-card--poster {
+  min-height: 260px;
+}
+
+.tv-card--poster .tv-card__poster {
+  width: 100%;
+  height: 200px;
+  margin-bottom: var(--tv-spacing-sm);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-card--poster .tv-card__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-card--poster .tv-card__placeholder {
+  font-size: 64px;
+  color: var(--tv-text-secondary);
+}
+
+.tv-card__remarks {
+  margin-top: var(--tv-spacing-xs);
+  color: var(--tv-text-secondary);
+  font-size: 20px;
+}
+
+.tv-empty {
+  margin-top: var(--tv-spacing-lg);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-font-body);
+  text-align: center;
 }
 </style>
