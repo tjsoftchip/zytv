@@ -92,7 +92,9 @@ class ConnectService extends PythonService {
 
     try {
       const ClientCtor = createGrpcClientCtor();
-      const client = new ClientCtor(`0.0.0.0:${this.port}`, grpc.credentials.createInsecure());
+      // 0.0.0.0 是服务端监听地址，作为客户端连接目标无法路由到本机回环，
+      // 导致端口已监听却一直 "Failed to connect before the deadline"，改用 127.0.0.1
+      const client = new ClientCtor(`127.0.0.1:${this.port}`, grpc.credentials.createInsecure());
       // 首次启动 Python gRPC server 需创建 .venv + 下载依赖，耗时可达数十秒；
       // 5 秒 deadline 过短导致 "Failed to connect before the deadline"，放宽到 20 秒
       const deadline = new Date(Date.now() + 20 * 1000);

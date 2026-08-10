@@ -1,6 +1,7 @@
 <template>
   <div class="webview-container">
     <webview
+      v-if="bridge.isElectron"
       :key="appid"
       ref="webviewRef"
       src="about:blank"
@@ -10,11 +11,21 @@
       partition="persist:webview"
       class="webview"
     />
+    <!-- Web 模式：浏览器不支持 <webview>，用 iframe 降级 -->
+    <iframe
+      v-else
+      ref="iframeRef"
+      :src="iframeSrc"
+      class="webview"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+      @load="onIframeLoad"
+    />
     <t-loading attach=".webview-container" size="medium" :loading="isWebviewLoading" :z-index="3500" />
     <auth attach=".webview-container" :z-index="3600" @submit="handleAuthSubmit" />
   </div>
 </template>
 <script setup lang="ts">
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { convertHeaders } from '@shared/modules/headers';
 import { isHttp, isObject, isObjectEmpty } from '@shared/modules/validate';
 import type { IAuthRelayPayload } from '@shared/types/auth';
@@ -31,7 +42,6 @@ import type { PropType } from 'vue';
 import { nextTick, onMounted, onUnmounted, ref, toRaw, useTemplateRef, watch } from 'vue';
 
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 import Auth from './components/Auth.vue';
 
@@ -65,6 +75,8 @@ const props = defineProps({
 const emits = defineEmits(['change-favicon', 'change-navigate', 'change-title']);
 
 const webviewRef = useTemplateRef<WebviewTag | null>('webviewRef');
+const iframeRef = useTemplateRef<HTMLIFrameElement | null>('iframeRef');
+const iframeSrc = ref<string>('about:blank');
 const appid = ref<string>(props.appid);
 const isWebviewLoading = ref<boolean>(false);
 const isWebviewReady = ref<boolean>(false);
@@ -109,7 +121,11 @@ const dispose = () => {
 
 const onUriBlocked = (_event: any, url: string) => {
   emits('change-navigate', url);
-  webviewRef.value?.loadURL(url).catch(() => {});
+  if (bridge.isElectron) {
+    webviewRef.value?.loadURL(url).catch(() => {});
+  } else {
+    iframeSrc.value = url;
+  }
 };
 
 const onDidStartLoading = () => {
@@ -208,6 +224,14 @@ const handleAuthSubmit = (payload: IAuthRelayPayload) => {
 
 const loadUrl = (url: string, headers?: Record<string, any>) => {
   if (!url) return;
+
+  // Web 模式：iframe 降级，直接设置 src
+  if (!bridge.isElectron) {
+    iframeSrc.value = url;
+    isWebviewLoading.value = true;
+    return;
+  }
+
   if (isWebviewReady.value) {
     const wv = webviewRef.value;
     if (!wv) return;
@@ -227,6 +251,16 @@ const loadUrl = (url: string, headers?: Record<string, any>) => {
     wv.loadURL(url).catch(() => {});
   } else {
     pendingLoad.value = { url, headers };
+  }
+};
+
+/** Web 模式 iframe 加载完成回调 */
+const onIframeLoad = () => {
+  isWebviewLoading.value = false;
+  const src = iframeSrc.value;
+  if (src && src !== 'about:blank') {
+    emits('change-navigate', src);
+    props.onNavigateCallback?.(appid.value, src);
   }
 };
 
@@ -313,19 +347,37 @@ const removeEventListeners = () => {
  */
 defineExpose({
   instance: webviewRef.value,
-  remove: () => webviewRef.value?.remove(),
+  remove: () => {
+    if (bridge.isElectron) webviewRef.value?.remove();
+    else iframeSrc.value = 'about:blank';
+  },
   getWebContentsId: () => webviewRef.value?.getWebContentsId() || -1,
-  getTitle: () => webviewRef.value?.getTitle?.() || '',
-  getURL: () => webviewRef.value?.getURL?.() || '',
+  getTitle: () => webviewRef.value?.getTitle?.() || iframeRef.value?.contentDocument?.title || '',
+  getURL: () => webviewRef.value?.getURL?.() || iframeSrc.value || '',
   getToken: () => token.value || '',
   clearHistory: () => webviewRef.value?.clearHistory?.(),
-  stop: () => webviewRef.value?.stop?.(),
-  reload: () => webviewRef.value?.reload?.(),
-  goBack: () => webviewRef.value?.goBack?.(),
-  goForward: () => webviewRef.value?.goForward?.(),
+  stop: () => {
+    if (bridge.isElectron) webviewRef.value?.stop?.();
+    else iframeRef.value?.contentWindow?.stop?.();
+  },
+  reload: () => {
+    if (bridge.isElectron) webviewRef.value?.reload?.();
+    else iframeRef.value?.contentWindow?.location?.reload?.();
+  },
+  goBack: () => {
+    if (bridge.isElectron) webviewRef.value?.goBack?.();
+    else iframeRef.value?.contentWindow?.history?.back?.();
+  },
+  goForward: () => {
+    if (bridge.isElectron) webviewRef.value?.goForward?.();
+    else iframeRef.value?.contentWindow?.history?.forward?.();
+  },
   canGoBack: () => webviewRef.value?.canGoBack?.() || false,
   canGoForward: () => webviewRef.value?.canGoForward?.() || false,
-  focus: () => webviewRef.value?.focus?.(),
+  focus: () => {
+    if (bridge.isElectron) webviewRef.value?.focus?.();
+    else iframeRef.value?.focus?.();
+  },
   openDevTools: () => webviewRef.value?.openDevTools?.(),
   closeDevTools: () => webviewRef.value?.closeDevTools?.(),
   toggleDevTools,
