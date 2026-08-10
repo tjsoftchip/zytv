@@ -169,9 +169,13 @@ export class FastifyService {
 
   private async registerPlugins(): Promise<void> {
     // Register CORS
+    // origin: true 回显请求的具体 Origin（而非通配符 *），配合 credentials: true
+    // 满足前端 withCredentials: true（credentials mode: include）时浏览器对
+    // Access-Control-Allow-Origin 不能为通配符的规范要求，Web/Server 模式跨域必需。
     await this.server!.register(fastifyCors, {
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      origin: '*',
+      origin: true,
+      credentials: true,
     });
 
     // Register multipart
