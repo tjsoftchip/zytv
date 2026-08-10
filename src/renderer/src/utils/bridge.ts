@@ -90,6 +90,14 @@ export const bridge = {
     return Promise.resolve();
   },
 
+  /** 打开主窗口 */
+  openMainWindow(): Promise<void> {
+    if (isElectron) return ipcInvoke(IPC_CHANNEL.WINDOW_MAIN);
+    // Web 模式：跳转回主界面（hash 模式，不刷新页面）
+    window.location.hash = '#/film';
+    return Promise.resolve();
+  },
+
   /** 打开浏览器窗口 */
   openBrowserWindow(url: string): Promise<void> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.WINDOW_BROWSER, url);

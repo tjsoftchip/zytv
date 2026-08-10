@@ -33,7 +33,6 @@ import logoIcon from '@/assets/icon.png';
 import SystemControl from '@/components/system-control/index.vue';
 import { prefix } from '@/config/global';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const props = defineProps({
   title: {
@@ -71,9 +70,8 @@ const setup = () => {
 };
 
 const handleBackMain = () => {
-  if (bridge.isElectron) {
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAIN);
-  }
+  // 桌面模式走 IPC 打开主窗口，Web 模式跳转回主界面路由
+  bridge.openMainWindow();
 };
 
 const handleBrowse = () => {

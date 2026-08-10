@@ -93,7 +93,9 @@ class ConnectService extends PythonService {
     try {
       const ClientCtor = createGrpcClientCtor();
       const client = new ClientCtor(`0.0.0.0:${this.port}`, grpc.credentials.createInsecure());
-      const deadline = new Date(Date.now() + 5 * 1000);
+      // 首次启动 Python gRPC server 需创建 .venv + 下载依赖，耗时可达数十秒；
+      // 5 秒 deadline 过短导致 "Failed to connect before the deadline"，放宽到 20 秒
+      const deadline = new Date(Date.now() + 20 * 1000);
 
       await new Promise<void>((resolve, reject) => {
         client.waitForReady(deadline, (error?: Error | null) => {
