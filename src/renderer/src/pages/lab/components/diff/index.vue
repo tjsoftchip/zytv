@@ -34,7 +34,6 @@
   </div>
 </template>
 <script lang="ts" setup>
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { THEME } from '@shared/config/theme';
 import { isArrayEmpty, isNil } from '@shared/modules/validate';
 import { FileAddIcon, SaveIcon } from 'tdesign-icons-vue-next';
@@ -45,6 +44,7 @@ import type { IEditorOptions } from '@/components/code-editor';
 import CodeEditor from '@/components/code-editor';
 import { t } from '@/locales';
 import { useSettingStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 
 const storeSetting = useSettingStore();
 
@@ -87,7 +87,7 @@ const onImportFileByPath = async (type: 'origin' | 'target') => {
   if (!path) return;
 
   try {
-    const content = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_FILE_READ, path);
+    const content = await bridge.readFile(path);
     if (isNil(content)) return;
     formData.value[type].content = content ?? '';
 
@@ -100,13 +100,13 @@ const onImportFileByPath = async (type: 'origin' | 'target') => {
 
 const onImportFile = async (type: 'origin' | 'target') => {
   try {
-    const paths = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_DIALOG, {});
+    const paths = await bridge.selectFileDialog({});
     if (isNil(paths) || isArrayEmpty(paths)) return;
 
     const path = paths[0];
     formData.value[type].path = path;
 
-    const content = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_FILE_READ, path);
+    const content = await bridge.readFile(path);
     if (isNil(content)) return;
     formData.value[type].content = content ?? '';
 
@@ -124,9 +124,9 @@ const onExportFile = async (type: 'origin' | 'target') => {
   try {
     let writeStatus = false;
     if (path) {
-      writeStatus = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_FILE_WRITE, path, content);
+      writeStatus = await bridge.writeFile(path, content);
     } else {
-      const resp = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_WRITE, content, {
+      const resp = await bridge.saveFileDialog(content, {
         defaultPath: path,
       });
       writeStatus = resp.status ?? false;

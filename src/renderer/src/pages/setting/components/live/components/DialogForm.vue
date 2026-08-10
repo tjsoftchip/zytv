@@ -90,7 +90,6 @@
   </t-dialog>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { IPTV_TYPE } from '@shared/config/live';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import { randomUUID } from '@zy/crypto';
@@ -101,6 +100,7 @@ import { ref, useTemplateRef, watch } from 'vue';
 
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
+import { bridge } from '@/utils/bridge';
 
 const props = defineProps({
   visible: {
@@ -177,7 +177,7 @@ const handleReset = () => {
 
 const uploadFileEvent = async () => {
   try {
-    const resp = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_DIALOG, {
+    const resp = await bridge.selectFileDialog({
       filters: [
         { name: 'M3u Files', extensions: ['m3u', 'm3u8', 'ts'] },
         { name: 'Text Files', extensions: ['txt'] },

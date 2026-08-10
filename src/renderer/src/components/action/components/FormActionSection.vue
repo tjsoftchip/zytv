@@ -116,7 +116,6 @@ const props = defineProps({
 const emits = defineEmits(['submit']);
 
 import { CMS_ACTION_INPUT_TYPE, CMS_ACTION_TYPE } from '@shared/config/cmsAction';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import {
   isArray,
   isArrayEmpty,
@@ -132,6 +131,8 @@ import type { FormInstanceFunctions, FormRule, SubmitContext } from 'tdesign-vue
 import { Loading, MessagePlugin } from 'tdesign-vue-next';
 import type { PropType } from 'vue';
 import { computed, nextTick, onMounted, ref, toRaw, useTemplateRef, watch } from 'vue';
+
+import { bridge } from '@/utils/bridge';
 
 import { parseMenuData, parseSelectData } from '../utils';
 
@@ -298,21 +299,14 @@ const handleUpload = async (item: any) => {
   const type = item.selectData.replace('[', '').replace(']', '');
   const key = getKey(item);
 
-  const channelMap: Record<string, string> = {
-    file: IPC_CHANNEL.FILE_SELECT_FILE_DIALOG,
-    folder: IPC_CHANNEL.FILE_SELECT_FOLDER_DIALOG,
-    image: IPC_CHANNEL.FILE_SELECT_FILE_DIALOG,
-  };
-
   const filterMap: Record<string, any[]> = {
     file: [{ name: 'All Files', extensions: ['*'] }],
     folder: [],
     image: [{ name: 'Image Files', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] }],
   };
 
-  const resp = await window.electron.ipcRenderer.invoke(channelMap[type], {
-    filters: filterMap[type],
-  });
+  const options = { filters: filterMap[type] };
+  const resp = type === 'folder' ? await bridge.selectFolderDialog(options) : await bridge.selectFileDialog(options);
 
   if (!isArray(resp) || isArrayEmpty(resp)) return;
 

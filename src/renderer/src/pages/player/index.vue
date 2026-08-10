@@ -36,7 +36,6 @@
 <script setup lang="ts">
 import { APP_NAME } from '@shared/config/appInfo';
 import { SYSTEM_M3U8_AD_REMOVE_API } from '@shared/config/env';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import type { IBarrageResult } from '@shared/types/barrage';
@@ -51,6 +50,8 @@ import type { IStorePlayer } from '@/config/player';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
 import type { IVideoProcess } from '@/types/player';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 import LHeader from './components/Header.vue';
 
@@ -109,22 +110,28 @@ onMounted(() => setup());
 onUnmounted(() => dispose());
 
 const setup = () => {
-  window.electron.ipcRenderer.on(IPC_CHANNEL.WINDOW_DESTROY, () => {
+  bridge.on(IPC_CHANNEL.WINDOW_DESTROY, () => {
     storePlayer.updateConfig({ status: false });
-    window.electron.ipcRenderer.send(IPC_CHANNEL.WINDOW_DESTROY_RELAY);
+    if (bridge.isElectron) {
+      window.electron.ipcRenderer.send(IPC_CHANNEL.WINDOW_DESTROY_RELAY);
+    }
   });
 
-  window.electron.ipcRenderer.on(IPC_CHANNEL.MEDIA_PAUSE, (_event, status) => {
+  bridge.on(IPC_CHANNEL.MEDIA_PAUSE, (_event, status) => {
     status === true ? playerRef.value?.pause() : playerRef.value?.play();
   });
 
-  window.electron.ipcRenderer.on(IPC_CHANNEL.MEDIA_BROWSE, (_event, status) => {
+  bridge.on(IPC_CHANNEL.MEDIA_BROWSE, (_event, status) => {
     if (headerFormData.value.browse) {
       if (status) {
-        window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_HIDE, WINDOW_NAME.PLAYER);
+        if (bridge.isElectron) {
+          window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_HIDE, WINDOW_NAME.PLAYER);
+        }
         playerRef.value?.pause();
       } else {
-        window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_SHOW, WINDOW_NAME.PLAYER);
+        if (bridge.isElectron) {
+          window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_SHOW, WINDOW_NAME.PLAYER);
+        }
         playerRef.value?.play();
       }
     }
@@ -175,7 +182,7 @@ const handlePlayerCreate = async (
   const player = storePlayer.player;
 
   if (player.type === 'custom') {
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.CALL_PLAYER, player.external, item.url);
+    bridge.callPlayer(player.external, item.url);
   } else {
     const finalItem: IMultiPlayerOptions = {
       ...item,

@@ -230,7 +230,6 @@
 <script setup lang="ts">
 import type { IDataImportType, IDataPutType, IDataSimpleType } from '@shared/config/data';
 import { DATA_IMPORT_TYPE, DATA_PUT_TYPE, DATA_SIMPLE_TYPE, dataImportTypes } from '@shared/config/data';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { toUnix } from '@shared/modules/date';
 import { isArray, isArrayEmpty, isHttp, isStrEmpty, isString } from '@shared/modules/validate';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -248,6 +247,7 @@ import { addHistory, fetchHistoryPage } from '@/api/moment';
 import { getSettingDetail, putSetting } from '@/api/setting';
 import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { t } from '@/locales';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 import { isMacOS } from '@/utils/systemInfo';
 
@@ -456,7 +456,7 @@ const importSimpleData = async (putType: IDataPutType) => {
 
 const uploadFileEvent = async (importType: IDataImportType) => {
   try {
-    const resp = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_DIALOG, {});
+    const resp = await bridge.selectFileDialog({});
     if (!isArray(resp) || isArrayEmpty(resp)) {
       MessagePlugin.warning(t('common.fail'));
       return;
@@ -487,11 +487,9 @@ const exportData = async () => {
     const resp = await dataDbExport({ type: keyList });
     const content = JSON.stringify(resp, null, 2);
 
-    const { status: writeStatus } = await window.electron.ipcRenderer.invoke(
-      IPC_CHANNEL.FILE_SELECT_FILE_WRITE,
-      content,
-      { defaultPath: `zy_config_${toUnix()}.json` },
-    );
+    const { status: writeStatus } = await bridge.saveFileDialog(content, {
+      defaultPath: `zy_config_${toUnix()}.json`,
+    });
 
     if (writeStatus) MessagePlugin.success(t('common.success'));
     else MessagePlugin.warning(t('common.fail'));

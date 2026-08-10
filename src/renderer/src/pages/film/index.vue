@@ -173,7 +173,6 @@ import 'v3-infinite-loading/lib/style.css';
 
 import type { ICmsActionSpecialIdType } from '@shared/config/cmsAction';
 import { CMS_ACTION_SPECIAL_ID_TYPE, CMS_ACTION_SPECIAL_ID_TYPES } from '@shared/config/cmsAction';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { toString } from '@shared/modules/toString';
 import {
   isArray,
@@ -223,6 +222,7 @@ import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 
 import DialogDetailView from './components/DialogDetail.vue';
@@ -590,7 +590,7 @@ const playWithInternalPlayer = async (item: ICmsInfo, active: IModels['site']) =
     },
   });
 
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
+  bridge.openPlayerWindow();
 };
 
 const playEvent = async (item) => {

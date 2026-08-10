@@ -61,11 +61,12 @@ const props = defineProps({
   },
 });
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { CloseIcon, CopyIcon, PinFilledIcon, PinIcon, RectangleIcon, RemoveIcon } from 'tdesign-icons-vue-next';
 import { onMounted, ref } from 'vue';
 
+import { bridge } from '@/utils/bridge';
 import { isMacOS } from '@/utils/systemInfo';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const active = ref({
   isPinned: false,
@@ -90,35 +91,39 @@ const setupWindowListeners = () => {
 };
 
 const setupWindowStatus = async () => {
-  const statusPin = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PIN);
+  const statusPin = bridge.isElectron ? await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PIN) : false;
   active.value.isPinned = statusPin;
-  const statusMax = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAX);
+  const statusMax = bridge.isElectron ? await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAX) : false;
   active.value.isMaximized = statusMax;
 };
 
 const handlePinWindow = async () => {
   active.value.isPinned = !active.value.isPinned;
-  const status = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PIN, 0);
+  const status = bridge.isElectron ? await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PIN, 0) : false;
   active.value.isPinned = status; // sync
 };
 
 const handleMinimizeWindow = () => {
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MIN, 1);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MIN, 1);
+  }
 };
 
 const handleMaximizeWindow = async () => {
   active.value.isMaximized = !active.value.isMaximized;
-  const status = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAX, 0);
+  const status = bridge.isElectron ? await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAX, 0) : false;
   active.value.isMaximized = status; // sync
 };
 
 const handleCloseWindow = () => {
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_CLOSE, 1);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_CLOSE, 1);
+  }
 };
 
 const attachFullscreenListener = () => {
-  window.electron.ipcRenderer.removeAllListeners(IPC_CHANNEL.WINDOW_FULLSCREEN);
-  window.electron.ipcRenderer.on(IPC_CHANNEL.WINDOW_FULLSCREEN, (_, fullscreen: boolean) => {
+  bridge.removeAllListeners(IPC_CHANNEL.WINDOW_FULLSCREEN);
+  bridge.on(IPC_CHANNEL.WINDOW_FULLSCREEN, (_, fullscreen: boolean) => {
     if (fullscreen) {
       document.documentElement.setAttribute('fullscreen', String(fullscreen));
     } else {
@@ -128,8 +133,8 @@ const attachFullscreenListener = () => {
 };
 
 const attachMaximizeListener = () => {
-  window.electron.ipcRenderer.removeAllListeners(IPC_CHANNEL.WINDOW_MAX);
-  window.electron.ipcRenderer.on(IPC_CHANNEL.WINDOW_MAX, (_, maximized: boolean) => {
+  bridge.removeAllListeners(IPC_CHANNEL.WINDOW_MAX);
+  bridge.on(IPC_CHANNEL.WINDOW_MAX, (_, maximized: boolean) => {
     active.value.isMaximized = maximized;
   });
 };

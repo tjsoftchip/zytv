@@ -2,6 +2,8 @@ import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import type { LogContextData, LogLevel, LogSourceWithContext } from '@shared/config/logger';
 import { LEVEL, LEVEL_MAP } from '@shared/config/logger';
 
+import { bridge } from '@/utils/bridge';
+
 // check if the current process is a worker
 const IS_WORKER = typeof window === 'undefined';
 // check if we are in the dev env
@@ -180,7 +182,12 @@ class LoggerService {
 
       // In renderer process, use window.api.logToMain to send log to main process
       if (!IS_WORKER) {
-        window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_LOG_TO_MAIN, source, level, message, data);
+        if (bridge.isElectron) {
+          window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_LOG_TO_MAIN, source, level, message, data);
+        } else {
+          // Web/Server 模式下没有主进程，降级为 console.warn
+          console.warn(`[LoggerService][${level}] ${message}`, ...data, { source });
+        }
       } else {
         // TODO support worker to send log to main process
       }

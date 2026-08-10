@@ -53,7 +53,6 @@
   </div>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import {
   isHttp,
   isObject,
@@ -77,6 +76,7 @@ import { china as CN_PLATFORM, other as OTHER_PLATFORM } from '@/config/parse';
 import { useHistory } from '@/hooks/useHistory';
 import { t } from '@/locales';
 import { usePlayerStore, useSettingStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 
 interface IParse {
@@ -198,7 +198,7 @@ const playWithExternalPlayer = async (item: IParse, active: IModels['analyze']) 
   }
 
   const player = storePlayer.player;
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.CALL_PLAYER, player.external, resp.url);
+  bridge.callPlayer(player.external, resp.url);
 
   infoConf.value = item;
   try {
@@ -223,7 +223,7 @@ const playWithInternalPlayer = async (item: IParse, active: IModels['analyze']) 
     },
   });
 
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
+  bridge.openPlayerWindow();
 };
 
 const playEvent = async (url: string) => {

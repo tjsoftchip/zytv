@@ -84,12 +84,13 @@ const props = defineProps({
 });
 const emits = defineEmits(['update:visible']);
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import RenderMd from '@/components/render-markdown/index.vue';
 import { attachContent } from '@/config/global';
+import { bridge } from '@/utils/bridge';
 import { isWindows } from '@/utils/systemInfo';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const formVisible = ref(false);
 
@@ -123,6 +124,8 @@ onMounted(() => setup());
 onUnmounted(() => dispose());
 
 const setup = () => {
+  if (!bridge.isElectron) return;
+
   window.electron.ipcRenderer.on(IPC_CHANNEL.UPDATE_ERROR, (_, res) => {
     active.value.check = false;
     info.value.errText = res.message;
@@ -141,6 +144,8 @@ const setup = () => {
 };
 
 const dispose = () => {
+  if (!bridge.isElectron) return;
+
   const ipc = window.electron.ipcRenderer;
   [IPC_CHANNEL.UPDATE_DOWNLOAD_PROGRESS, IPC_CHANNEL.UPDATE_DOWNLOADED, IPC_CHANNEL.UPDATE_ERROR].forEach((event) =>
     ipc.removeAllListeners(event),
@@ -154,19 +159,25 @@ const handleReCheck = () => {
 };
 
 const handleInstall = () => {
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.UPDATE_INSTALL);
+  if (bridge.isElectron) window.electron.ipcRenderer.invoke(IPC_CHANNEL.UPDATE_INSTALL);
 };
 
 const handleOpenDownLink = () => {
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_WEBSITE, 'https://github.com/Hiram-Wong/zyfun/releases/latest');
+  if (bridge.isElectron)
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_WEBSITE, 'https://github.com/Hiram-Wong/zyfun/releases/latest');
 };
 
 const handleDownStart = () => {
   active.value.download = true;
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.UPDATE_DOWNLOAD, true);
+  if (bridge.isElectron) window.electron.ipcRenderer.invoke(IPC_CHANNEL.UPDATE_DOWNLOAD, true);
 };
 
 const handleCheckUpdate = async () => {
+  if (!bridge.isElectron) {
+    active.value.check = false;
+    return;
+  }
+
   try {
     const resp = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.UPDATE_CHECK);
     const { isValid, currentVersion, lastVersion, releaseNote } = resp || {};

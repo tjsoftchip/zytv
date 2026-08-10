@@ -18,12 +18,13 @@ defineOptions({
   name: 'PlayerShow',
 });
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { CloseIcon, VideoLibraryIcon } from 'tdesign-icons-vue-next';
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
 
 import { usePlayerStore } from '@/store';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const playerStore = usePlayerStore();
 const marqueeContainerRef = useTemplateRef('marqueeContainerRef');
@@ -49,7 +50,10 @@ onMounted(() => setup());
 const setup = async () => {
   nextTick(() => setMarqueeAnimation());
 
-  if (!(await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_STATUS, WINDOW_NAME.PLAYER))) {
+  if (
+    !bridge.isElectron ||
+    !(await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_STATUS, WINDOW_NAME.PLAYER))
+  ) {
     playerStore.updateConfig({ status: false });
   }
 };
@@ -72,17 +76,24 @@ const setMarqueeAnimation = () => {
 };
 
 const focusPlayerWindowEvent = async () => {
-  if (!(await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_STATUS, WINDOW_NAME.PLAYER))) {
+  if (
+    !bridge.isElectron ||
+    !(await window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_STATUS, WINDOW_NAME.PLAYER))
+  ) {
     playerStore.updateConfig({ status: false });
   } else {
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_SHOW, WINDOW_NAME.PLAYER);
+    if (bridge.isElectron) {
+      window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_SHOW, WINDOW_NAME.PLAYER);
+    }
   }
 };
 
 const destroyPlayerWindowEvent = () => {
   playerStore.updateConfig({ status: false });
 
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_DESTROY, WINDOW_NAME.PLAYER);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_DESTROY, WINDOW_NAME.PLAYER);
+  }
 };
 </script>
 <style lang="less" scoped>

@@ -114,7 +114,6 @@
 </template>
 <script setup lang="tsx">
 import { PROXY_API } from '@shared/config/env';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { isArrayEmpty, isHttp, isNil, isObject, isObjectEmpty, isPositiveFiniteNumber } from '@shared/modules/validate';
 import type { ICmsInfo, ICmsInfoEpisode } from '@shared/types/cms';
 import type { IModels } from '@shared/types/db';
@@ -141,6 +140,7 @@ import { useHistory } from '@/hooks/useHistory';
 import { useStar } from '@/hooks/useStar';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 
 const props = defineProps({
   visible: {
@@ -418,7 +418,7 @@ const callPlay = async (item: ICmsInfoEpisode) => {
     const res = await getDirectPlayUrl(item);
 
     const player = storePlayer.player;
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.CALL_PLAYER, player.external, res.url);
+    bridge.callPlayer(player.external, res.url);
 
     await saveHistoryData();
   } catch (error) {

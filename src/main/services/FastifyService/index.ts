@@ -1,15 +1,17 @@
 import type { Buffer } from 'node:buffer';
+import { resolve } from 'node:path';
 import { Writable } from 'node:stream';
 
 import fastifyCors from '@fastify/cors';
 import fastifyMultipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { loggerService } from '@logger';
 import { configManager } from '@main/services/ConfigManager';
 import { Schema } from '@main/types/server';
-import { isDev } from '@main/utils/systemInfo';
+import { isDev, isHeadless } from '@main/utils/systemInfo';
 import { APP_NAME, APP_VERSION } from '@shared/config/appInfo';
 import { PORT } from '@shared/config/env';
 import { LOG_MODULE } from '@shared/config/logger';
@@ -133,6 +135,27 @@ export class FastifyService {
   }
 
   private async registerHooks(): Promise<void> {
+    // Bearer token 鉴权：仅当 ZYFUN_API_TOKEN 配置时启用，保护 /api/* 路由
+    const apiToken = process.env.ZYFUN_API_TOKEN;
+    if (apiToken) {
+      this.server!.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
+        // 静态资源、swagger 文档、健康检查不鉴权
+        const url = req.url.split('?')[0];
+        if (url === '/' || url.startsWith('/assets/') || url === '/docs' || url.startsWith('/docs/')) {
+          return;
+        }
+        // 仅 /api/* 需要鉴权
+        if (!url.startsWith('/api/')) return;
+
+        const auth = req.headers.authorization || '';
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+        if (token !== apiToken) {
+          return reply.code(401).send({ code: -1, msg: 'Unauthorized', data: null });
+        }
+      });
+      logger.info('API bearer token authentication enabled');
+    }
+
     this.server!.addHook('onTimeout', async (req: FastifyRequest, reply: FastifyReply) => {
       req.log.warn(`Fastify Response Timeout: ${req.url}`);
 
@@ -153,6 +176,17 @@ export class FastifyService {
 
     // Register multipart
     await this.server!.register(fastifyMultipart);
+
+    // Register static file serving for renderer (headless/server mode)
+    if (isHeadless) {
+      const rendererRoot = resolve(process.cwd(), 'out', 'renderer');
+      await this.server!.register(fastifyStatic, {
+        root: rendererRoot,
+        prefix: '/',
+        decorateReply: false,
+      });
+      logger.info(`Serving renderer static files from ${rendererRoot}`);
+    }
 
     // Register cache
     this.server!.decorate('cache', CacheService);

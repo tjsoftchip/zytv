@@ -1,12 +1,13 @@
 import type { ISiteType } from '@shared/config/film';
 import { siteTypes } from '@shared/config/film';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { isNil, isStrEmpty } from '@shared/modules/validate';
+
+import { bridge } from '@/utils/bridge';
 
 import { DEBUG_PREFIX, SITE_PATH_MAP, SITE_SUFFIX_MAP } from './config';
 
 const utilsReadFileDialog = async (filePath: string): Promise<string> => {
-  const result = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FOLDER_READ, {
+  const result = await bridge.selectFolderRead({
     defaultPath: filePath,
     filters: [
       { name: 'JavaScript Files', extensions: ['js'] },
@@ -14,43 +15,44 @@ const utilsReadFileDialog = async (filePath: string): Promise<string> => {
       { name: 'All Files', extensions: ['*'] },
     ],
   });
-  return result?.content ?? '';
+  // Web 模式返回空数组，桌面模式返回目录列表；统一取首项或空字符串
+  return Array.isArray(result) ? (result[0] ?? '') : '';
 };
 
 const utilsWriteFileDialog = async (filePath: string, content: string): Promise<boolean> => {
-  const result = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_WRITE, content, {
+  const result = await bridge.saveFileDialog(content, {
     defaultPath: filePath,
   });
   return !!result?.status;
 };
 
 const utilsReadFileSilence = async (filePath: string): Promise<string> => {
-  const result = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_FILE_READ, filePath);
+  const result = await bridge.readFile(filePath);
   return result ?? '';
 };
 
 const utilsWriteFileSilence = async (filePath: string, content: string): Promise<boolean> => {
-  const result = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_FILE_WRITE, filePath, content);
+  const result = await bridge.writeFile(filePath, content);
   return !!result;
 };
 
 const utilsCommonPath = async (): Promise<string> => {
-  return await window.electron.ipcRenderer.invoke(IPC_CHANNEL.PATH_SYSTEM, 'userData');
+  return await bridge.getPathSystem('userData');
 };
 
 const utilsJoinPath = async (...paths: string[]): Promise<string> => {
-  return await window.electron.ipcRenderer.invoke(IPC_CHANNEL.PATH_JOIN, ...paths);
+  return await bridge.joinPath(...paths);
 };
 
 export const openFolder = async (type?: ISiteType): Promise<void> => {
   let path = await getPath(type);
 
-  if (!(await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_EXIST, path))) {
+  if (!(await bridge.exist(path))) {
     const commonPath = await utilsCommonPath();
     path = await utilsJoinPath(commonPath, 'file');
   }
 
-  await window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_PATH, path);
+  await bridge.openPath(path);
 };
 
 export const getPath = async (type?: ISiteType): Promise<string> => {

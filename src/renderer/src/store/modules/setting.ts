@@ -12,6 +12,7 @@ import type { IStoreSetting } from '@/config/setting';
 import SYSTEM_CONFIG from '@/config/setting';
 import i18n, { langCode } from '@/locales';
 import { store } from '@/store';
+import { bridge } from '@/utils/bridge';
 
 const state: IStoreSetting = cloneDeep(SYSTEM_CONFIG);
 
@@ -65,22 +66,27 @@ export const useSettingStore = defineStore('setting', {
       i18n.global.locale.value = lang;
       document.documentElement.setAttribute('lang', lang);
 
-      window.electron.ipcRenderer.invoke(IPC_CHANNEL.CHANGE_LANG, lang);
+      bridge.changeLang(lang);
     },
     changePreferredZoom() {
       const zoom = this.zoom;
 
-      window.electron.ipcRenderer.invoke(IPC_CHANNEL.CHANGE_ZOOM, zoom);
+      bridge.changeZoom(zoom);
     },
     changePreferredBossKey() {
       const bossKey = this.bossKey;
 
-      window.electron.ipcRenderer.invoke(
-        IPC_CHANNEL.SHORTCUT_REGISTER,
-        'bossKey',
-        { type: 'global', shortcut: bossKey, handler: 'bossKey' },
-        true,
-      );
+      if (bridge.isElectron) {
+        window.electron.ipcRenderer.invoke(
+          IPC_CHANNEL.SHORTCUT_REGISTER,
+          'bossKey',
+          { type: 'global', shortcut: bossKey, handler: 'bossKey' },
+          true,
+        );
+      } else {
+        // Web/Server 模式下没有全局快捷键，降级为 console.warn
+        console.warn('[setting] SHORTCUT_REGISTER skipped in web/server mode:', bossKey);
+      }
     },
     updateConfig(payload: Partial<IStoreSetting>) {
       for (const key in payload) {

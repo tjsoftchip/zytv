@@ -40,13 +40,14 @@
   </t-dialog>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 
 import { getSettingDetail, putSetting } from '@/api/setting';
 import RenderMd from '@/components/render-markdown/index.vue';
 import { t } from '@/locales';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const props = defineProps({
   visible: {
@@ -122,7 +123,14 @@ const handleDisagree = async () => {
 
   await putDisclaimer(false);
   MessagePlugin.warning(t('pages.md.disclaimer.message.disagree'));
-  setTimeout(() => window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_QUIT), 3000);
+  setTimeout(() => {
+    if (bridge.isElectron) {
+      window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_QUIT);
+    } else {
+      // Web/Server 模式下没有主进程退出能力，降级为 console.warn
+      console.warn('[disclaimer] APP_QUIT skipped in web/server mode');
+    }
+  }, 3000);
 };
 
 const handleScroll = (e: Event) => {

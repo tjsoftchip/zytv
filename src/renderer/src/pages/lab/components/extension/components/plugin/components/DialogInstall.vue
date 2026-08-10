@@ -46,12 +46,12 @@
   </t-dialog>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import type { FormInstanceFunctions, SubmitContext } from 'tdesign-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { ref, useTemplateRef, watch } from 'vue';
 
 import { attachContent } from '@/config/global';
+import { bridge } from '@/utils/bridge';
 import { delimiter } from '@/utils/systemInfo';
 
 const props = defineProps({
@@ -78,7 +78,7 @@ const formRef = useTemplateRef<FormInstanceFunctions>('formRef');
 const formVisible = ref(false);
 const formData = ref(props.data);
 const formType = ref(props.type);
-const pluginList = ref([]);
+const pluginList = ref<Array<{ label: string; value: string }>>([]);
 
 watch(
   () => formVisible.value,
@@ -98,13 +98,13 @@ watch(
 );
 
 const handleGoDir = async () => {
-  const path = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.PATH_USER, 'plugin');
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_PATH, path);
+  const path = await bridge.getPathUser('plugin');
+  bridge.openPath(path);
 };
 
 const getPluginDir = async () => {
-  const path = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.PATH_USER, 'plugin');
-  const dirs = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FS_DIR_READ, path);
+  const path = await bridge.getPathUser('plugin');
+  const dirs = await bridge.readDir(path);
   const filtered = dirs
     .filter((item: string) => item.endsWith(delimiter) && item !== `${path}${delimiter}`)
     .map((item: string) => {

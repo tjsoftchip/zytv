@@ -26,13 +26,14 @@
 </template>
 <script setup lang="ts">
 import { APP_NAME } from '@shared/config/appInfo';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { BrowseIcon, BrowseOffIcon, HomeIcon } from 'tdesign-icons-vue-next';
 import { onMounted, ref, watch } from 'vue';
 
 import logoIcon from '@/assets/icon.png';
 import SystemControl from '@/components/system-control/index.vue';
 import { prefix } from '@/config/global';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const props = defineProps({
   title: {
@@ -70,7 +71,9 @@ const setup = () => {
 };
 
 const handleBackMain = () => {
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAIN);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAIN);
+  }
 };
 
 const handleBrowse = () => {

@@ -24,15 +24,18 @@ const props = defineProps({
   },
 });
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import type { ICmsActionBrowser } from '@shared/types/cms';
 import type { PropType } from 'vue';
 import { toRaw } from 'vue';
 
 import WebviewView from '@/components/webview/index.vue';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const handleOpenInBrowser = () => {
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_BROWSER, props.config.url, toRaw(props.config.header));
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_BROWSER, props.config.url, toRaw(props.config.header));
+  }
 };
 
 defineExpose({

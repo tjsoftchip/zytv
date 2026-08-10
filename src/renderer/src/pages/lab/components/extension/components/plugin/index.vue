@@ -70,7 +70,6 @@
 </template>
 <script lang="tsx" setup>
 import { PLUGIN_STORE_URL } from '@shared/config/appInfo';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import type { IModels } from '@shared/types/db';
 import { cloneDeep } from 'es-toolkit';
@@ -84,6 +83,7 @@ import SettingTable from '@/components/setting-table/index.vue';
 import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 
 import DialogDetailView from './components/DialogDetail.vue';
@@ -242,13 +242,13 @@ const handleOperation = async (type: string, payload: any) => {
     enable: () => updateItem(payload, { isActive: true }),
     disable: () => updateItem(payload, { isActive: false }),
     delete: () => deleteItem(payload),
-    preview: () => window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_BROWSER, payload.web),
+    preview: () => bridge.openBrowserWindow(payload.web),
     info: () => {
       const cloneDoc = cloneDeep(payload);
       formData.value = cloneDoc;
       dialogState.value.visibleDetail = true;
     },
-    store: () => window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_BROWSER, PLUGIN_STORE_URL),
+    store: () => bridge.openBrowserWindow(PLUGIN_STORE_URL),
     env: handleOpEnv,
     help: handleOpHelp,
   }[type];

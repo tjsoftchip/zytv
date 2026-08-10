@@ -79,7 +79,6 @@
 <script setup lang="tsx">
 import 'v3-infinite-loading/lib/style.css';
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import {
   isArray,
   isArrayEmpty,
@@ -107,6 +106,7 @@ import { attachContent } from '@/config/global';
 import { t } from '@/locales';
 import DialogDetailView from '@/pages/film/components/DialogDetail.vue';
 import { usePlayerStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 
 type IStarBase = IModels['star'];
@@ -236,7 +236,7 @@ const handleFilmPlay = async (conf: IStarFilm) => {
       data: { info: item, extra: { active, site: config.value.film } },
     });
 
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
+    bridge.openPlayerWindow();
   };
 
   const { relateSite: site } = conf;
@@ -298,7 +298,7 @@ const handleLivePlay = async (conf: IStarLive) => {
   const playWithExternalPlayer = (item: IModels['channel'], active: IModels['iptv']) => {
     const player = storePlayer.player;
 
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.CALL_PLAYER, player.external, item.api);
+    bridge.callPlayer(player.external, item.api);
 
     const historyDoc = createHistoryDoc(item, active.key);
     saveHistoryData(historyDoc, active.key, item.id);
@@ -311,7 +311,7 @@ const handleLivePlay = async (conf: IStarLive) => {
       data: { info: item, extra: { active, site: config.value.live } },
     });
 
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
+    bridge.openPlayerWindow();
   };
 
   const { videoId: id, relateSite: site } = conf;
@@ -364,7 +364,7 @@ const handleParsePlay = async (conf: IStarParse) => {
 
     const player = storePlayer.player;
 
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.CALL_PLAYER, player.external, resp.url);
+    bridge.callPlayer(player.external, resp.url);
 
     const historyDoc = createHistoryDoc(item, active.key);
     saveHistoryData(historyDoc, active.key, item.id);
@@ -377,7 +377,7 @@ const handleParsePlay = async (conf: IStarParse) => {
       data: { info: item, extra: { active, site: config.value.parse } },
     });
 
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
+    bridge.openPlayerWindow();
   };
 
   const { relateSite: site } = conf;

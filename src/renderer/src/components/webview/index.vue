@@ -15,7 +15,6 @@
   </div>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { convertHeaders } from '@shared/modules/headers';
 import { isHttp, isObject, isObjectEmpty } from '@shared/modules/validate';
 import type { IAuthRelayPayload } from '@shared/types/auth';
@@ -30,6 +29,9 @@ import type {
 } from 'electron';
 import type { PropType } from 'vue';
 import { nextTick, onMounted, onUnmounted, ref, toRaw, useTemplateRef, watch } from 'vue';
+
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 import Auth from './components/Auth.vue';
 
@@ -91,7 +93,7 @@ onUnmounted(() => dispose());
 const setup = () => {
   nextTick(() => attachEventListeners());
 
-  window.electron.ipcRenderer.on(IPC_CHANNEL.WEBVIEW_LINK_BLOCK_RELAY, onUriBlocked);
+  bridge.on(IPC_CHANNEL.WEBVIEW_LINK_BLOCK_RELAY, onUriBlocked);
 
   if (isHttp(props.src)) loadUrl(props.src, props.headers);
 };
@@ -99,7 +101,9 @@ const setup = () => {
 const dispose = () => {
   removeEventListeners();
 
-  window.electron.ipcRenderer.removeListener(IPC_CHANNEL.WEBVIEW_LINK_BLOCK_RELAY, onUriBlocked);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.removeListener(IPC_CHANNEL.WEBVIEW_LINK_BLOCK_RELAY, onUriBlocked);
+  }
   webviewRef.value?.remove();
 };
 
@@ -160,8 +164,10 @@ const onDomReady = () => {
   const webviewId = webviewRef.value?.getWebContentsId();
   if (!webviewId) return;
 
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WEBVIEW_SPELL_CHECK, webviewId, 2);
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WEBVIEW_LINK_BLOCK, webviewId, 1);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WEBVIEW_SPELL_CHECK, webviewId, 2);
+    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WEBVIEW_LINK_BLOCK, webviewId, 1);
+  }
 
   isWebviewReady.value = true;
 
@@ -208,7 +214,14 @@ const loadUrl = (url: string, headers?: Record<string, any>) => {
     if (isWebviewLoading.value) wv.stop();
 
     if (isObject(headers) && !isObjectEmpty(headers)) {
-      window.electron.ipcRenderer.invoke(IPC_CHANNEL.WEBVIEW_HEADER_BLOCK, wv.getWebContentsId(), url, toRaw(headers));
+      if (bridge.isElectron) {
+        window.electron.ipcRenderer.invoke(
+          IPC_CHANNEL.WEBVIEW_HEADER_BLOCK,
+          wv.getWebContentsId(),
+          url,
+          toRaw(headers),
+        );
+      }
     }
 
     wv.loadURL(url).catch(() => {});

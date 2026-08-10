@@ -39,7 +39,6 @@
   </div>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import PQueue from 'p-queue';
 import { LoadingIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -50,6 +49,8 @@ import DialogDocument from '@/components/dialog-document/index.vue';
 import GroupBtn from '@/components/group-btn/index.vue';
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const emits = defineEmits(['change-nav']);
 
@@ -123,8 +124,9 @@ const handleInstall = async (id: string) => {
 };
 
 const goBinDir = async () => {
+  if (!bridge.isElectron) return;
   const path = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.PATH_HOME, 'bin');
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_PATH, path);
+  bridge.openPath(path);
 };
 </script>
 <style lang="less" scoped>

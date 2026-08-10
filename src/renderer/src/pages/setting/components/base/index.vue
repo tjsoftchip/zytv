@@ -236,7 +236,6 @@
   </div>
 </template>
 <script setup lang="ts">
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { AIGC_PROVIDER_TYPE, PLAYER_TYPE, REC_ASSOCIATION_TYPE, REC_HOT_TYPE } from '@shared/config/setting';
 import type { ISetting } from '@shared/config/tblSetting';
 import { settingObj as tblSetting } from '@shared/config/tblSetting';
@@ -258,7 +257,9 @@ import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { attachContent } from '@/config/global';
 import { langList, t } from '@/locales';
 import { usePlayerStore, useSettingStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const createAsyncComponentRefs = (components: string[]): Record<string, any> => {
   const refs: Record<string, any> = {};
@@ -457,12 +458,14 @@ const onZoomBlur = (val: number) => {
 
 const handleReboot = () => {
   MessagePlugin.warning(t('pages.setting.message.willReboot'));
-  setTimeout(() => window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_REBOOT), 3000);
+  setTimeout(() => {
+    if (bridge.isElectron) window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_REBOOT);
+  }, 3000);
 };
 
 const handleAutoLaunch = () => {
   const isLaunchOnBoot = formData.value.autoLaunch;
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_AUTO_LAUNCH, isLaunchOnBoot);
+  if (bridge.isElectron) window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_AUTO_LAUNCH, isLaunchOnBoot);
 };
 
 const handleHardwareAcceleration = () => {
@@ -529,24 +532,20 @@ const onDialogSubmit = (type: string, doc: any) => {
 
   switch (type) {
     case 'dns': {
-      window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_DNS, doc);
+      bridge.changeDns(doc);
       break;
     }
     case 'proxy': {
       const { type, url, bypass } = doc;
-      window.electron.ipcRenderer.invoke(
-        IPC_CHANNEL.APP_PROXY,
-        type,
-        ...(type === 'custom' && url ? [url, bypass] : []),
-      );
-      // window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_PROXY_SYSTEM);
+      bridge.changeProxy(type, ...(type === 'custom' && url ? [url, bypass] : []));
+      // bridge.changeProxy(/* IPC_CHANNEL.APP_PROXY_SYSTEM */);
       break;
     }
   }
 };
 
 const onIpcListener = () => {
-  window.electron.ipcRenderer.on(IPC_CHANNEL.ZOOM_UPDATED, (_, zoom: number) => {
+  bridge.on(IPC_CHANNEL.ZOOM_UPDATED, (_, zoom: number) => {
     formData.value.zoom = zoom;
   });
 };

@@ -151,7 +151,6 @@
 </template>
 <script setup lang="tsx">
 import { APP_NAME } from '@shared/config/appInfo';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isSecurityScheme } from '@shared/modules/validate';
 import { generateStrUUID } from '@zy/crypto';
@@ -173,6 +172,8 @@ import type { IBrowserItem } from '@/config/browser';
 import { attachContent, prefix } from '@/config/global';
 import { t } from '@/locales';
 import { useBrowserStore } from '@/store';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const MAX_TABS = 10;
 
@@ -195,8 +196,8 @@ onUnmounted(() => dispose());
 const setup = () => {
   document.title = `${APP_NAME}(${t('pages.browser.title')})`;
 
-  window.electron.ipcRenderer.on(IPC_CHANNEL.WINDOW_DESTROY, onWindowDestroy);
-  window.electron.ipcRenderer.on(IPC_CHANNEL.BROWSER_NAVIGATE, onBrowserNavigate);
+  bridge.on(IPC_CHANNEL.WINDOW_DESTROY, onWindowDestroy);
+  bridge.on(IPC_CHANNEL.BROWSER_NAVIGATE, onBrowserNavigate);
 
   if (active.value) {
     nextTick(() => {
@@ -207,15 +208,17 @@ const setup = () => {
 };
 
 const dispose = () => {
-  window.electron.ipcRenderer.removeAllListeners(IPC_CHANNEL.WINDOW_DESTROY);
-  window.electron.ipcRenderer.removeAllListeners(IPC_CHANNEL.BROWSER_NAVIGATE);
+  bridge.removeAllListeners(IPC_CHANNEL.WINDOW_DESTROY);
+  bridge.removeAllListeners(IPC_CHANNEL.BROWSER_NAVIGATE);
 };
 
 const onWindowDestroy = () => {
   browserStore.clear('tabs');
   browserStore.activeTab = '';
 
-  window.electron.ipcRenderer.send(IPC_CHANNEL.WINDOW_DESTROY_RELAY);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.send(IPC_CHANNEL.WINDOW_DESTROY_RELAY);
+  }
 };
 
 const onBrowserNavigate = (_: Electron.IpcRendererEvent, url: string, headers?: Record<string, any>) => {
@@ -262,7 +265,9 @@ const handleTabClose = (id: string) => {
   browserStore.close(id);
 
   if (!browserStore.tabs.length) {
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_DESTROY, WINDOW_NAME.BROWSER);
+    if (bridge.isElectron) {
+      window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_DESTROY, WINDOW_NAME.BROWSER);
+    }
     return;
   }
 
@@ -296,7 +301,9 @@ const handleMoreDrawer = () => {
 const handleMoreOpenSystemBrowser = () => {
   const url = webviewRef.value?.getURL();
   if (isSecurityScheme(url)) {
-    window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_WEBSITE, url);
+    if (bridge.isElectron) {
+      window.electron.ipcRenderer.invoke(IPC_CHANNEL.OPEN_WEBSITE, url);
+    }
   } else {
     MessagePlugin.warning(t('pages.browser.message.noSupportProtocol'));
   }

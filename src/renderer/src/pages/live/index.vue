@@ -80,7 +80,6 @@
 <script setup lang="tsx">
 import 'v3-infinite-loading/lib/style.css';
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { checkIpVersion } from '@shared/modules/ip';
 import { isArray, isArrayEmpty, isPositiveFiniteNumber } from '@shared/modules/validate';
 import type { IModels } from '@shared/types/db';
@@ -100,6 +99,7 @@ import { attachContent } from '@/config/global';
 import { useHistory } from '@/hooks/useHistory';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
+import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 import { normalRequest } from '@/utils/request';
 
@@ -381,7 +381,7 @@ const onClassChange = (id: string) => {
 
 const playWithExternalPlayer = async (item: IChannel, _active: IModels['iptv']) => {
   const player = storePlayer.player;
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.CALL_PLAYER, player.external, item.api);
+  bridge.callPlayer(player.external, item.api);
 
   infoConf.value = item;
   try {
@@ -406,7 +406,7 @@ const playWithInternalPlayer = async (item: IChannel, active: IModels['iptv']) =
     },
   });
 
-  window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
+  bridge.openPlayerWindow();
 };
 
 const playEvent = async (item: IChannel) => {

@@ -52,13 +52,14 @@ const props = defineProps({
 
 const emits = defineEmits(['submit']);
 
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import type { IAuthCert, IAuthSendPayload } from '@shared/types/auth';
 import type { FormInstanceFunctions, SubmitContext } from 'tdesign-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { onMounted, ref, toRaw, useTemplateRef } from 'vue';
 
 import { t } from '@/locales';
+import { bridge } from '@/utils/bridge';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const RULES = {
   username: [],
@@ -81,7 +82,7 @@ const setup = async () => {
 };
 
 const loginBasic = async () => {
-  window.electron.ipcRenderer.on(IPC_CHANNEL.LOGIN_BASIC, (_, payload: IAuthSendPayload) => {
+  bridge.on(IPC_CHANNEL.LOGIN_BASIC, (_, payload: IAuthSendPayload) => {
     authPayload.value = payload;
     isVisible.value = true;
   });
@@ -94,7 +95,9 @@ const handleExecute = () => {
 
   const doc = { ...authPayloadRaw, authCert };
 
-  window.electron.ipcRenderer.send(IPC_CHANNEL.LOGIN_BASIC_RELAY, doc);
+  if (bridge.isElectron) {
+    window.electron.ipcRenderer.send(IPC_CHANNEL.LOGIN_BASIC_RELAY, doc);
+  }
   emits('submit', doc);
 
   handleReset();
