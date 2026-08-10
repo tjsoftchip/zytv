@@ -1,5 +1,23 @@
 export default {
   title: '设置',
+  tv: {
+    group: {
+      base: '基础',
+      play: '播放',
+      live: '直播',
+    },
+    base: {
+      zoom: '缩放',
+      hardwareAcceleration: '硬件加速',
+    },
+    play: {
+      player: '播放器',
+      autoNext: '自动连播',
+    },
+    live: {
+      iptv: 'IPTV 源',
+    },
+  },
   nav: {
     baseConfig: '基础配置',
     dataManage: '数据配置',

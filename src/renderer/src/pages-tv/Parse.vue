@@ -9,7 +9,7 @@
         @input="onUrlInput"
         @keydown="onInputKey"
       >
-        <span v-if="!url" class="tv-card__placeholder">{{ t('parse.input.placeholder') }}</span>
+        <span v-if="!url" class="tv-card__placeholder">{{ t('pages.parse.input.placeholder') }}</span>
         {{ url }}
       </div>
       <div v-focusable="{ id: 'btn-parse' }" class="tv-card tv-card--action" @click="parse">
@@ -19,7 +19,7 @@
     </div>
 
     <div v-if="result" class="tv-parse__result">
-      <h2 class="tv-subtitle">{{ t('parse.result') }}</h2>
+      <h2 class="tv-subtitle">{{ t('pages.parse.result') }}</h2>
       <div class="tv-grid">
         <div
           v-for="(item, idx) in resultLines"
@@ -32,7 +32,7 @@
         </div>
       </div>
     </div>
-    <p v-if="!result && !loading" class="tv-empty">{{ t('parse.input.placeholder') }}</p>
+    <p v-if="!result && !loading" class="tv-empty">{{ t('pages.parse.input.placeholder') }}</p>
   </div>
 </template>
 <script setup lang="ts">
@@ -77,7 +77,7 @@ const parse = async (): Promise<void> => {
     result.value = data;
     const directUrl = data?.url ?? '';
     if (directUrl) {
-      resultLines.value = [{ label: t('parse.play.direct'), url: directUrl }];
+      resultLines.value = [{ label: t('pages.parse.playDirect'), url: directUrl }];
     } else {
       resultLines.value = [];
     }

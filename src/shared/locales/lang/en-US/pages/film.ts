@@ -1,6 +1,17 @@
 export default {
   title: 'Film',
   noDesc: 'No plot summary',
+  episodes: 'Episodes',
+  category: {
+    movie: 'Movie',
+    tv: 'TV Series',
+    variety: 'Variety',
+    anime: 'Anime',
+    'cat-movie': 'Movie',
+    'cat-tv': 'TV Series',
+    'cat-variety': 'Variety',
+    'cat-anime': 'Anime',
+  },
   info: {
     type: 'Type',
     area: 'Area',

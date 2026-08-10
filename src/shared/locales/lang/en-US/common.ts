@@ -7,6 +7,8 @@ export default {
   error: 'Error',
   cancel: 'Cancel',
   confirm: 'Confirm',
+  back: 'Back',
+  empty: 'No data',
   default: 'Default',
   clear: 'Clear',
   reset: 'Reset',

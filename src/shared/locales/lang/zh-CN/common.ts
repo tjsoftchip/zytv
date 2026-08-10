@@ -7,6 +7,8 @@ export default {
   error: '错误',
   cancel: '取消',
   confirm: '确定',
+  back: '返回',
+  empty: '暂无数据',
   default: '默认',
   clear: '清空',
   reset: '重置',

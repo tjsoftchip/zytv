@@ -55,30 +55,30 @@ interface SettingGroup {
 const groups = reactive<SettingGroup[]>([
   {
     id: 'grp-base',
-    label: 'setting.group.base',
+    label: 'pages.setting.tv.group.base',
     icon: 'setting',
     expanded: false,
     items: [
-      { key: 'zoom', label: 'setting.base.zoom' },
-      { key: 'hardwareAcceleration', label: 'setting.base.hardwareAcceleration' },
+      { key: 'zoom', label: 'pages.setting.tv.base.zoom' },
+      { key: 'hardwareAcceleration', label: 'pages.setting.tv.base.hardwareAcceleration' },
     ],
   },
   {
     id: 'grp-play',
-    label: 'setting.group.play',
+    label: 'pages.setting.tv.group.play',
     icon: 'play-circle',
     expanded: false,
     items: [
-      { key: 'player', label: 'setting.play.player' },
-      { key: 'autoNext', label: 'setting.play.autoNext' },
+      { key: 'player', label: 'pages.setting.tv.play.player' },
+      { key: 'autoNext', label: 'pages.setting.tv.play.autoNext' },
     ],
   },
   {
     id: 'grp-live',
-    label: 'setting.group.live',
+    label: 'pages.setting.tv.group.live',
     icon: 'radio-wave',
     expanded: false,
-    items: [{ key: 'iptv', label: 'setting.live.iptv' }],
+    items: [{ key: 'iptv', label: 'pages.setting.tv.live.iptv' }],
   },
 ]);
 

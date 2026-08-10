@@ -32,10 +32,10 @@ interface Category {
 }
 
 const categories: Category[] = [
-  { id: 'cat-movie', label: 'film.category.movie', icon: 'video' },
-  { id: 'cat-tv', label: 'film.category.tv', icon: 'tv' },
-  { id: 'cat-variety', label: 'film.category.variety', icon: 'star' },
-  { id: 'cat-anime', label: 'film.category.anime', icon: 'heart' },
+  { id: 'cat-movie', label: 'pages.film.category.movie', icon: 'video' },
+  { id: 'cat-tv', label: 'pages.film.category.tv', icon: 'tv' },
+  { id: 'cat-variety', label: 'pages.film.category.variety', icon: 'star' },
+  { id: 'cat-anime', label: 'pages.film.category.anime', icon: 'heart' },
 ];
 
 const goList = (categoryId: string): void => {

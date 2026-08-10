@@ -1,6 +1,17 @@
 export default {
   title: '影视',
   noDesc: '暂无剧情简介',
+  episodes: '剧集',
+  category: {
+    movie: '电影',
+    tv: '剧集',
+    variety: '综艺',
+    anime: '动漫',
+    'cat-movie': '电影',
+    'cat-tv': '剧集',
+    'cat-variety': '综艺',
+    'cat-anime': '动漫',
+  },
   info: {
     type: '类型',
     area: '地区',

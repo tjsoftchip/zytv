@@ -14,6 +14,13 @@ export default {
   component,
   componentsLocale,
   media,
+  nav: {
+    home: 'Home',
+    film: 'Film',
+    live: 'Live',
+    parse: 'Parse',
+    setting: 'Setting',
+  },
   pages,
   system,
 };

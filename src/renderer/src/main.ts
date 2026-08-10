@@ -4,6 +4,7 @@ import { createApp } from 'vue';
 import { print as consolePrint } from '@/utils/console';
 import { dom as initDom } from '@/utils/setup';
 import { isTvMode } from '@/router';
+import { focusableDirective } from '@/tv/focusableDirective';
 import { installTvKeymap } from '@/tv/keymap';
 import App from './App.vue';
 import i18n from './locales';
@@ -24,6 +25,8 @@ initDom();
 consolePrint();
 
 const app = createApp(App);
+// 全局注册 v-focusable 指令（TV 页面焦点管理；桌面模式未使用不影响）
+app.directive('focusable', focusableDirective);
 app.use(store);
 app.use(router);
 app.use(i18n);

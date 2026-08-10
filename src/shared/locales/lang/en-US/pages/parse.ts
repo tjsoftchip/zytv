@@ -1,6 +1,11 @@
 export default {
-  title: 'Analyze',
+  title: 'Parse',
   play: 'Play',
+  input: {
+    placeholder: 'Enter parse address',
+  },
+  result: 'Parse Result',
+  playDirect: 'Direct Play',
   search: {
     input: 'Enter keyword to search',
     enter: 'Enter',

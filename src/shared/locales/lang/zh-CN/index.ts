@@ -14,6 +14,13 @@ export default {
   component,
   componentsLocale,
   media,
+  nav: {
+    home: '首页',
+    film: '影视',
+    live: '直播',
+    parse: '解析',
+    setting: '设置',
+  },
   pages,
   system,
 };

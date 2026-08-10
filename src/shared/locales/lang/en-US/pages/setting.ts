@@ -1,5 +1,23 @@
 export default {
   title: 'Setting',
+  tv: {
+    group: {
+      base: 'Base',
+      play: 'Play',
+      live: 'Live',
+    },
+    base: {
+      zoom: 'Zoom',
+      hardwareAcceleration: 'Hardware Acceleration',
+    },
+    play: {
+      player: 'Player',
+      autoNext: 'Auto Next',
+    },
+    live: {
+      iptv: 'IPTV Source',
+    },
+  },
   nav: {
     baseConfig: 'Base Config',
     dataManage: 'Data Manage',

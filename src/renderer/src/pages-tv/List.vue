@@ -23,7 +23,7 @@ import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import { fetchCmsHome } from '@/api/film';
+import { fetchCmsHome, fetchSiteActive } from '@/api/film';
 import { focusTo } from '@/tv/keymap';
 
 const route = useRoute();
@@ -45,10 +45,21 @@ const goDetail = (id: string): void => {
 
 onMounted(async () => {
   const categoryId = (route.query.category as string) || 'cat-movie';
-  title.value = t(`film.${categoryId}`);
+  title.value = t(`pages.film.${categoryId}`);
 
   try {
-    const resp = await fetchCmsHome({});
+    // 先获取默认影视站点 uuid（fetchCmsHome 必需参数，缺失会 400）
+    let uuid = '';
+    try {
+      const siteResp = await fetchSiteActive();
+      uuid = siteResp?.default?.id ?? siteResp?.list?.[0]?.id ?? '';
+    } catch {
+      // 站点获取失败时留空 uuid
+    }
+
+    if (!uuid) return;
+
+    const resp = await fetchCmsHome({ uuid });
     const list = resp?.list ?? [];
     items.value = list.map((item: any) => ({
       id: String(item.vod_id ?? ''),

@@ -12,7 +12,7 @@
       <p class="tv-detail__meta">{{ detail.year }} · {{ detail.area }} · {{ detail.type }}</p>
       <p class="tv-detail__brief">{{ detail.brief }}</p>
 
-      <h2 class="tv-subtitle">{{ t('film.episodes') }}</h2>
+      <h2 class="tv-subtitle">{{ t('pages.film.episodes') }}</h2>
       <div class="tv-grid tv-grid--episode">
         <div
           v-for="(ep, idx) in episodes"

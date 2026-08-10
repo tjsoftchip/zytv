@@ -1,6 +1,11 @@
 export default {
   title: '解析',
   play: '播放',
+  input: {
+    placeholder: '输入解析地址',
+  },
+  result: '解析结果',
+  playDirect: '直接播放',
   search: {
     input: '输入关键词搜索',
     enter: '回车',

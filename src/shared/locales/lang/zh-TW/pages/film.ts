@@ -1,6 +1,17 @@
 export default {
   title: '影視',
   noDesc: '暫無劇情簡介',
+  episodes: '劇集',
+  category: {
+    movie: '電影',
+    tv: '劇集',
+    variety: '綜藝',
+    anime: '動漫',
+    'cat-movie': '電影',
+    'cat-tv': '劇集',
+    'cat-variety': '綜藝',
+    'cat-anime': '動漫',
+  },
   info: {
     type: '類型',
     area: '地區',
