@@ -259,7 +259,18 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         if (!isPositiveFiniteNumber(page)) page = 1;
 
         const ins = await adapter(uuid);
-        const resp = await ins.search({ wd, page });
+        let resp;
+        try {
+          resp = await ins.search({ wd, page });
+        } catch (error) {
+          // 源站请求失败（403/反爬/网络错误）：降级为空列表，避免整个搜索接口 500
+          fastify.log.error(error);
+          return reply.code(200).send({
+            code: 0,
+            msg: 'ok',
+            data: { page: 1, pagecount: 0, total: 0, list: [] } as ICmsSearch,
+          });
+        }
 
         const videos = (Array.isArray(resp?.list) ? resp.list : [])
           .filter((v) => v.vod_id)

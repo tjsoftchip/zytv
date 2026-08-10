@@ -17,7 +17,7 @@
       ref="iframeRef"
       :src="iframeSrc"
       class="webview"
-      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+      sandbox="allow-scripts allow-forms allow-popups"
       @load="onIframeLoad"
     />
     <t-loading attach=".webview-container" size="medium" :loading="isWebviewLoading" :z-index="3500" />
@@ -377,6 +377,11 @@ defineExpose({
   focus: () => {
     if (bridge.isElectron) webviewRef.value?.focus?.();
     else iframeRef.value?.focus?.();
+  },
+  /** Web 模式：在新标签页打开当前地址（iframe 受 X-Frame-Options 限制时用） */
+  openExternal: () => {
+    const url = iframeSrc.value;
+    if (url && url !== 'about:blank') window.open(url, '_blank');
   },
   openDevTools: () => webviewRef.value?.openDevTools?.(),
   closeDevTools: () => webviewRef.value?.closeDevTools?.(),

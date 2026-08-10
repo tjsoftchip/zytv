@@ -37,6 +37,12 @@
 
         <t-input v-model="currentUrl" class="url-input" @enter="handleWebviewNavigator(currentUrl)" />
 
+        <!-- Web 模式：iframe 受 X-Frame-Options 限制，提供新标签页打开入口 -->
+        <t-button v-if="!bridge.isElectron" variant="outline" class="parse-button" @click="handleOpenExternal">
+          <template #icon><export-icon /></template>
+          {{ $t('pages.parse.openExternal') }}
+        </t-button>
+
         <t-button variant="outline" class="parse-button" @click="handleParse">
           {{ $t('pages.parse.play') }}
         </t-button>
@@ -62,7 +68,7 @@ import {
   isString,
 } from '@shared/modules/validate';
 import type { IModels } from '@shared/types/db';
-import { AppIcon, ChevronLeftIcon, ChevronRightIcon, RotateIcon } from 'tdesign-icons-vue-next';
+import { AppIcon, ChevronLeftIcon, ChevronRightIcon, ExportIcon, RotateIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { getDomain } from 'tldts';
 import { computed, nextTick, onActivated, onMounted, ref } from 'vue';
@@ -182,6 +188,12 @@ const getSetting = async () => {
 
 const handleWebviewNavigator = (url: string) => {
   nextTick(() => webviewRef.value?.loadUrl(url));
+};
+
+const handleOpenExternal = () => {
+  // Web 模式：iframe 受 X-Frame-Options 限制时，在新标签页打开当前地址
+  const url = webviewRef.value?.getURL?.() || currentUrl.value;
+  if (isHttp(url)) window.open(url, '_blank');
 };
 
 const handleParse = async () => {
