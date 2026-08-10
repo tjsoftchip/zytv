@@ -49,6 +49,13 @@ const setupEnv = () => {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // ignore TLS certificate errors
   process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'; // disable security warnings
 
+  // Headless 模式：禁用 Chromium SUID sandbox。
+  // Ubuntu 上 chrome-sandbox 需 root:root + 4755 权限，否则启动即 FATAL 退出；
+  // server 部署通常无法保证该权限（且无窗口 UI，sandbox 防护价值有限）。
+  if (isHeadless) {
+    app.commandLine.appendSwitch('no-sandbox');
+  }
+
   process.on('warning', (warning) => {
     logger.warn(`Capture Warning: ${warning.message}`);
   });
@@ -333,7 +340,8 @@ const main = async () => {
     setupReady();
 
     runFunction(() => {
-      filmCmsSetup();
+      // t3Py 等适配器依赖 uv 二进制，headless 模式可能未安装；失败仅记录，不产生未处理 rejection
+      filmCmsSetup().catch((error) => logger.warn(`Film CMS setup failed: ${(error as Error).message}`));
       pluginService.autoLaunch();
     });
   }

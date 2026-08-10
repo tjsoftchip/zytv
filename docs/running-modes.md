@@ -64,15 +64,26 @@ pnpm build:check      # lint + test（提交前必跑）
 ### 开发
 
 ```bash
-pnpm dev:server       # 等价于 ZYFUN_HEADLESS=true electron-vite dev
+pnpm dev:server       # 等价于 ZYFUN_HEADLESS=true ELECTRON_DISABLE_SANDBOX=1 electron-vite dev
+```
+
+**前置条件**：必须先复制 `.env.example` 为 `.env`（否则 `VITE_API_PORT` 为 undefined，Fastify 会监听随机端口而非 9978）：
+
+```bash
+cp .env.example .env
 ```
 
 启动后：
 - 跳过 `BrowserWindow` / 托盘 / 菜单创建。
 - Fastify 监听 `0.0.0.0:9978`，对外可访问。
+- `ELECTRON_DISABLE_SANDBOX=1` 禁用 SUID sandbox（Ubuntu 上 chrome-sandbox 需 root:root + 4755 权限，否则启动即 FATAL 退出；headless 无窗口 UI，sandbox 防护价值有限）。
 - 渲染产物通过 `@fastify/static` 托管在 `/`。
 
-浏览器访问 `http://localhost:9978/` 即可看到主界面。
+**dev 模式访问地址**：
+- 渲染层（Vite dev server，实时 HMR）：`http://localhost:5173/`
+- Fastify 静态托管（需 `pnpm build:server` 已产出 `out/renderer`）：`http://localhost:9978/`
+
+> 注意：`dev:server` 下 `out/renderer` 可能不存在或为旧产物（electron-vite dev 的渲染层走 5173 dev server）。要看完整前端，dev 阶段访问 5173；生产部署访问 9978。
 
 ### 验证清单
 
@@ -106,13 +117,17 @@ pnpm dev:server
 ### 生产构建与运行
 
 ```bash
-pnpm build:server    # 等价于 ZYFUN_HEADLESS=true pnpm build
+pnpm build:server          # 等价于 ZYFUN_HEADLESS=true pnpm build（typecheck + electron-vite build）
+pnpm build:linux:server    # 构建 Linux 安装包（AppImage + deb，不含 rpm，x64 + arm64）
+pnpm build:linux:server:x64  # 仅 x64
 
 # 运行构建产物
 ZYFUN_HEADLESS=true \
 ZYFUN_API_TOKEN=your-secret \
 ./zyfun              # Linux AppImage 或可执行文件
 ```
+
+> **rpm 构建失败说明**：`pnpm build:linux`（含 rpm 目标）需要系统安装 `rpmbuild` 工具（`sudo apt-get install rpm`），缺失时 rpm 目标构建失败（AppImage/deb 仍会成功）。Ubuntu Server 部署用 deb/AppImage 即可，推荐 `pnpm build:linux:server`（不含 rpm）。
 
 ### Docker 一键部署
 
@@ -141,6 +156,7 @@ docker stop zyfun && docker rm zyfun
 - 镜像基于 `node:24-bookworm-slim`，包含 Electron 运行时依赖。
 - 数据持久化在 `/var/lib/zyfun`（数据库、配置、日志）。
 - 健康检查走 `http://127.0.0.1:9978/`。
+- 已内置 `ELECTRON_DISABLE_SANDBOX=1`（容器内无 SUID sandbox 权限，必须禁用）。
 
 ### Headless 模式功能降级说明
 
@@ -241,12 +257,13 @@ startx
 |------|-------|------|
 | `ZYFUN_HEADLESS` | （未设置） | `true` 时启用 headless 模式，跳过窗口创建 |
 | `ZYFUN_API_TOKEN` | （未设置） | 配置后启用 Bearer token 鉴权，保护 `/api/*` |
-| `VITE_API_PORT` | `9978` | Fastify HTTP 服务端口 |
+| `ELECTRON_DISABLE_SANDBOX` | （未设置） | `1` 时禁用 SUID sandbox（headless/容器必须设置，否则 Ubuntu 上启动即 FATAL） |
+| `VITE_API_PORT` | `9978` | Fastify HTTP 服务端口（来自 `.env`，缺失时监听随机端口） |
 | `VITE_API_URL` | `http://127.0.0.1:9978` | 渲染层调用后端的 base URL |
 | `VITE_API_URL_PREFIX` | `/api` | API 路由前缀 |
 | `NODE_ENV` | `development` | `production` 时启用生产优化 |
 
-`.env.example` 提供完整示例，复制为 `.env` 后按需修改。
+**必须存在 `.env` 文件**：`pnpm dev:server` / `pnpm build` 依赖 `.env` 中的 `VITE_API_PORT` / `VITE_API_URL`。首次使用前执行 `cp .env.example .env`（`.env` 已被 gitignore，不入库）。
 
 ## 五、验证流程（提交前必跑）
 
@@ -278,14 +295,27 @@ pnpm build:check
 | 操作 | 桌面模式 | Server 模式 | TV 模式 |
 |------|---------|------------|--------|
 | 启动 | `pnpm dev` | `pnpm dev:server` | `pnpm dev:tv` |
-| 构建 | `pnpm build` | `pnpm build:server` | `pnpm build:tv` |
-| 访问 | Electron 窗口 | `http://server:9978/` | `http://localhost:5173/?mode=tv` |
+| 构建 | `pnpm build` | `pnpm build:linux:server` | `pnpm build:tv` |
+| 访问 | Electron 窗口 | `http://server:9978/`（dev 阶段 5173） | `http://localhost:5173/?mode=tv` |
 | 焦点导航 | 鼠标 | 鼠标 | 方向键 + OK |
 | 播放器 | ArtPlayer / xgplayer | ArtPlayer / xgplayer | ArtPlayer（lock 模式） |
 | 系统集成 | 全可用 | 不可用 | 不可用 |
 | �鉴权 | 无 | Bearer token | 无（本地） |
 
 ## 七、故障排查
+
+### SUID sandbox 启动即 FATAL 退出
+
+Ubuntu 上 Electron 启动报 `The SUID sandbox helper binary was found, but is not configured correctly`：
+
+- 原因：`chrome-sandbox` 需 root:root 所有 + 4755 权限，普通用户环境通常不满足。
+- 解决：headless/Server 模式用 `pnpm dev:server`（已内置 `ELECTRON_DISABLE_SANDBOX=1`）；生产运行前设置 `ELECTRON_DISABLE_SANDBOX=1`。
+- 如需保留 sandbox：`sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox`（注意 pnpm install 后权限会重置）。
+
+### Fastify 监听随机端口而非 9978
+
+- 原因：`.env` 缺失，`VITE_API_PORT` 为 undefined。
+- 解决：`cp .env.example .env` 后重启。
 
 ### Fastify 启动失败
 
