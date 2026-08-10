@@ -1,88 +1,55 @@
 # AI Assistant Guide
 
-This file provides guidance to AI coding assistants when working with code in this repository. Adherence to these guidelines is crucial for maintaining code quality and consistency.
+Guidance for AI coding assistants in this repository. See also `CLAUDE.md` (legacy duplicate) — this file is the source of truth.
 
-## Guiding Principles (MUST FOLLOW)
+## Stack & Architecture
 
-- **Keep it clear**: Write code that is easy to read, maintain, and explain.
-- **Start simple**: Begin with the simplest design — no extra abstraction layers, wrapper classes, or separate services unless explicitly requested. Prefer flat, minimal designs.
-- **Fix upstream, don't hack downstream**: When a new feature hits an existing module's limitation, flag the upstream improvement for the user's decision before proposing a downstream workaround.
-- **Read local READMEs first**: Before editing code in a directory, check for a `README.md` in that directory (and its parents) and read it — these files capture local conventions, invariants, and entry points that aren't obvious from the code alone.
-- **Library-first, custom-last**: Before writing custom code, check library/framework docs for built-in options or existing solutions. Write custom code only when no adequate alternative exists.
-- **Match the house style**: Reuse existing patterns, naming, and conventions.
-- **Research via subagent**: Lean on `subagent` for external docs, APIs, news, and references.
-- **Log centrally**: Using the correct context, the main-process logs via `loggerService`, renderer-process often uses `console.log`.
-- **Access paths centrally**: Use `application.getPath('namespace.key', filename?)` for all main-process filesystem paths—never call `app.getPath()`, `os.homedir()`, or construct paths ad-hoc. Import the singleton via `import { application } from '@application'`.
-- **Always propose before executing**: Before making any changes, clearly explain your planned approach and wait for explicit user approval to ensure alignment and prevent unwanted modifications.
-- **Lint, test, and format before completion**: Coding tasks are only complete after running `pnpm lint`, `pnpm test`, and `pnpm format` successfully.
-- **Write conventional commits**: Commit small, focused changes using Conventional Commit messages (e.g., `feat:`, `fix:`, `refactor:`, `docs:`).- **Keep history linear**: On shared branches, never use plain `git pull` — it creates merge commits. Always `git pull --rebase` (or `git fetch && git rebase origin/<branch>`). Before `git push`, run `git fetch`; if `origin/<branch>` has advanced, rebase your local commits onto it first. If you notice a merge commit in local history that hasn't been pushed yet, rebase it away — cleaning one up after it's public requires a risky force-push on a shared branch.
-- **Sign commits**: Use `git commit --signoff` as required by contributor guidelines.
+Electron 41 desktop app (movie discovery/player) built with `electron-vite` + Vue 3 + TypeScript. Three-process layout under `src/`:
 
-## Development
+- `src/main/` — Electron main process. Entry `index.ts`; IPC in `ipc.ts`. All filesystem access goes through the `application` singleton.
+- `src/preload/` — preload script; renderer↔main bridge via `contextBridge` only.
+- `src/renderer/` — Vue 3 renderer (`src/renderer/src/`). Pages in `pages/`, Pinia stores in `store/`, auto-imported TDesign components.
+- `src/shared/` — types/config shared across processes.
 
-### Commands
+Main-process services of note: `FastifyService/` (embedded HTTP server with `routes/v1/...` versioned API), `DbService/` (libsql + drizzle, migrations in `DbService/migrations/migrate-X_Y_Z.ts`), `LoggerService`, `ProxyManager`, `BinaryService` (manages ffmpeg/ffprobe/uv binaries).
 
-Run `pnpm install` first (requires Node ≥22, pnpm 10.27.0). For every other script, read `package.json` — the ones you must know:
+Workspace packages (`pnpm-workspace.yaml`, excludes `packages/vlc`): `@zy/crypto` at `packages/crypto/`.
 
-- `pnpm lint` — run eslint auto-fix, typeScript type checking, and prettier format check
-- `pnpm stylelint` - run stylelint fix for stylesheets
-- `pnpm test` — run all Vitest tests
-- `pnpm format` — format files with prettier and run lint in write/fix mode.
-- `pnpm build:check` — **REQUIRED before commits** (`pnpm lint && pnpm test`).
+## Commands
 
-### Testing
+Requires Node ≥24.11.1 <24.16.0, pnpm 11.8.0 (see `package.json` `engines` + `packageManager`). Run `pnpm install` first.
 
-- Tests run with Vitest 3 (see `vitest.config.*` for project setup).
-<!-- - **Features without tests are not considered complete** -->
+- `pnpm dev` — dev with `dotenv` env loaded.
+- `pnpm lint` — eslint `--max-warnings 0` (zero tolerance).
+- `pnpm stylelint` / `pnpm stylelint:fix` — stylesheets (less/sass/vue/html).
+- `pnpm test` — `vitest run --silent` across 4 projects: `main`, `renderer` (jsdom), `shared`, `scripts`. Per-project: `pnpm test:main`, etc.
+- `pnpm typecheck` — runs `tsgo` (native TS preview) for node, `vue-tsc` for web, and `@zy/crypto` typecheck. NOT part of `pnpm lint`.
+- `pnpm build:check` — **required before commits** = `pnpm lint && pnpm test`.
+- `pnpm build:<platform>` — `electron-builder` builds; prefix `dotenv` loads `.env`.
 
-### Patched Dependencies
+## Non-Obvious Gotchas
 
-Before upgrading any dependency, check `patches/` for custom patches.
+- **Vite is rolldown-vite** — `vite` resolves to `npm:rolldown-vite@7.3.0` (workspace override). Don't assume stock Vite behavior.
+- **Typechecking uses `tsgo`** (`@typescript/native-preview`), not `tsc`. The `typecheck` script is separate from `lint` — run both.
+- **Three tsconfigs**: `tsconfig.node.json` (main), `tsconfig.web.json` (renderer), root `tsconfig.json` is a project-references shell with `experimentalDecorators`.
+- **Patch before upgrade** — `patches/` customizes `@libsql/client`, `@tdesign-vue-next/chat`, `artplayer`, `electron-updater`, `electron-devtools-installer`, `atomically`, `file-stream-rotator`. `pnpm-workspace.yaml` `patchedDependencies` lists them.
+- **Path access** — main process: `import { application } from '@application'` then `application.getPath('namespace.key', filename?)`. Never `app.getPath()` / `os.homedir()` / ad-hoc path joins. Utilities: `getSystemPath`, `getUserPath` from `@main/utils/path`.
+- **Logging** — `import { loggerService } from '@logger'`; `loggerService.withContext('moduleName')`. Renderer must call `loggerService.initWindowSource('windowName')` first. Never `console.log` in main.
+- **Aliases** (see `electron.vite.config.ts`): `@main`, `@shared`, `@db`, `@server`, `@logger`, `@pkg`, renderer `@`/`@renderer`/`@shared`.
+- **Multiple main entry points** — `film_cms_adapter_t3_drpy_worker` and `film_cms_adapter_t3_catopen_worker` are separate Rollup inputs (worker bundles).
+- **`@ncurc.yaml` reject list** — many pinned deps (electron, libsql, vitest, undici, typescript) are excluded from `ncu -u` upgrades. Respect the pins.
+- **Conventional Commits enforced** — `commitlint` + husky `commit-msg`/`pre-commit`/`prepare-commit-msg` hooks. `lint-staged` runs prettier+eslint on staged files.
+- **Sign commits** — use `git commit --signoff`. Keep history linear: `git pull --rebase`, never plain `git pull` on shared branches.
 
 ## Conventions
 
-### TypeScript
-
-- Strict mode enabled; use `tsgo` (native TypeScript compiler preview) for typechecking
-- Separate configs: `tsconfig.node.json` (main), `tsconfig.web.json` (renderer)
-- Type definitions centralized in `src/renderer/src/types/` and `src/shared/`
-
-### File Naming
-
-- Vue components: `PascalCase.tsx`
-- Services, hooks, utilities: `camelCase.ts`
-- Test files: `*.test.ts` or `*.spec.ts` alongside source or in `__tests__/` subdirectory
-
-### Logging
-
-```typescript
-import { loggerService } from '@logger';
-const logger = loggerService.withContext('moduleName');
-// Renderer only: loggerService.initWindowSource('windowName') first
-logger.info('message', CONTEXT);
-logger.warn('message');
-logger.error('message', error);
-```
-
-- Backend: Winston with daily log rotation
-- Log files in `userData/log/`
-- Never use `console.log` — always use `loggerService`
-
-### Paths
-
-```typescript
-import { getSystemPath, getUserPath } from '@main/utils/path';
-
-getUserPath('typeName'); // get user data path
-getUserPath('typeName'); // get system data path
-```
-
-### UI Design
-
-- TDesign
+- Vue components: `PascalCase.tsx` (JSX). Services/hooks/utils: `camelCase.ts`.
+- Tests: `*.test.ts` / `*.spec.ts` alongside source or in `__tests__/`.
+- Type definitions centralized in `src/renderer/src/types/` and `src/shared/`.
+- UI library: TDesign (`tdesign-vue-next` + `@tdesign-vue-next/chat`), auto-imported — don't manually import TDesign components.
 
 ## Security
 
-- Never expose Node.js APIs directly to renderer; use `contextBridge` in preload
-- Validate all IPC inputs in main process handlers
-- URL sanitization via `strict-url-sanitise`
+- Never expose Node.js APIs directly to renderer; use `contextBridge` in preload.
+- Validate all IPC inputs in main process handlers.
+- URL sanitization via `strict-url-sanitise`.
