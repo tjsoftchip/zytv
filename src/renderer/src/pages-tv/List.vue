@@ -1,94 +1,184 @@
 <template>
   <div class="tv-list">
-    <h1 class="tv-title">{{ title }}</h1>
-
-    <div class="tv-search">
-      <input
-        v-model="searchValue"
-        v-focusable="{ id: 'search-input' }"
-        class="tv-input"
-        type="text"
-        :placeholder="t('pages.film.searchPlaceholder')"
-        @keydown.enter="doSearch"
-      />
-      <div v-focusable="{ id: 'btn-search' }" class="tv-card tv-card--action" @click="doSearch">
-        <t-icon name="search" class="tv-card__icon" />
-        <span class="tv-card__label">{{ t('common.confirm') }}</span>
+    <div class="tv-toolbar">
+      <div v-focusable="{ id: 'btn-source' }" class="tv-chip tv-chip--source" @click="showSource = true">
+        <t-icon name="swap" />
+        <span>{{ sourceName }}</span>
       </div>
-    </div>
 
-    <div class="tv-grid">
       <div
-        v-for="(item, idx) in items"
-        :key="item.id"
-        v-focusable="{ id: `item-${idx}` }"
-        class="tv-card tv-card--poster"
-        @click="goDetail(item.id)"
+        v-for="cls in classes"
+        :key="cls.type_id"
+        v-focusable="{ id: `cls-${cls.type_id}` }"
+        class="tv-chip"
+        :class="[{ 'is-active': cls.type_id === activeClass }]"
+        @click="selectClass(cls)"
       >
-        <div class="tv-card__poster">
-          <img v-if="item.cover" :src="item.cover" :alt="item.name" />
-          <t-icon v-else name="image" class="tv-card__placeholder" />
-        </div>
-        <span class="tv-card__label">{{ item.name }}</span>
+        {{ cls.type_name }}
+      </div>
+
+      <div v-focusable="{ id: 'btn-search' }" class="tv-chip tv-chip--source" @click="showKeyboard = true">
+        <t-icon name="search" />
+        <span>{{ t('pages.film.searchPlaceholder') }}</span>
       </div>
     </div>
-    <p v-if="!items.length && !loading" class="tv-empty">{{ t('common.empty') }}</p>
+
+    <div v-if="loading" class="tv-empty">{{ t('common.loading') }}</div>
+    <div v-else-if="!items.length" class="tv-empty">{{ t('common.empty') }}</div>
+
+    <template v-else>
+      <div class="tv-poster-grid">
+        <div
+          v-for="(item, idx) in items"
+          :key="`${item.id}-${page}`"
+          v-focusable="{ id: `item-${idx}` }"
+          class="tv-poster"
+          @click="goDetail(item)"
+        >
+          <div class="tv-poster__thumb">
+            <img v-if="item.cover" :src="item.cover" :alt="item.name" loading="lazy" />
+            <t-icon v-else name="image" style="font-size: 56px; color: var(--tv-text-secondary)" />
+            <span v-if="item.remarks" class="tv-poster__badge">{{ item.remarks }}</span>
+          </div>
+          <div class="tv-poster__name">{{ item.name }}</div>
+        </div>
+      </div>
+
+      <div class="tv-pagination">
+        <div
+          v-focusable="{ id: 'btn-prev' }"
+          class="tv-page-btn"
+          :class="[{ 'is-disabled': page <= 1 }]"
+          @click="changePage(page - 1)"
+        >
+          <t-icon name="chevron-left" />
+          <span>{{ t('common.prev') }}</span>
+        </div>
+        <div class="tv-pagination__info">{{ page }} / {{ pagecount || 1 }}</div>
+        <div
+          v-focusable="{ id: 'btn-next' }"
+          class="tv-page-btn"
+          :class="[{ 'is-disabled': page >= pagecount }]"
+          @click="changePage(page + 1)"
+        >
+          <span>{{ t('common.next') }}</span>
+          <t-icon name="chevron-right" />
+        </div>
+      </div>
+    </template>
+
+    <div v-if="showSource" class="tv-overlay">
+      <div class="tv-overlay__panel">
+        <div class="tv-subtitle">{{ t('common.select') }} · {{ sourceName }}</div>
+        <div class="tv-source-panel">
+          <div
+            v-for="(site, idx) in tvStore.sources"
+            :key="site.id"
+            v-focusable="{ id: `src-${idx}` }"
+            class="tv-source-item"
+            :class="[{ 'is-active': site.id === tvStore.uuid }]"
+            @click="changeSource(site)"
+          >
+            {{ site.name }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <tv-soft-keyboard
+      v-model:visible="showKeyboard"
+      mode="text"
+      :initial="keyword"
+      @input="keyword = $event"
+      @confirm="onSearchConfirm"
+    />
   </div>
 </template>
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import { fetchCmsHomeVod, fetchCmsSearch, fetchSiteActive } from '@/api/film';
+import { fetchCmsCategory, fetchCmsHome, fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
+import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 
-const route = useRoute();
-const router = useRouter();
-const { t } = useI18n();
+import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
+
+interface CmsClass {
+  type_id: string;
+  type_name: string;
+}
 
 interface FilmItem {
   id: string;
   name: string;
   cover?: string;
+  remarks?: string;
 }
 
-const title = ref('');
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const tvStore = getTvStore();
+
+const sourceName = computed(() => tvStore.sourceName || t('nav.film'));
+
+const classes = ref<CmsClass[]>([]);
+const activeClass = ref('');
 const items = ref<FilmItem[]>([]);
-const searchValue = ref('');
+const page = ref(1);
+const pagecount = ref(1);
 const loading = ref(false);
+const keyword = ref('');
+const showSource = ref(false);
+const showKeyboard = ref(false);
 
-/** 缓存默认站点 uuid，避免每次请求都重新获取 */
-let cachedUuid = '';
+/** 导航语义分类 → 站点分类名关键词 */
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  'cat-movie': ['电影'],
+  'cat-tv': ['剧集', '电视剧'],
+  'cat-variety': ['综艺'],
+  'cat-anime': ['动漫'],
+};
 
-const getUuid = async (): Promise<string> => {
-  if (cachedUuid) return cachedUuid;
+const matchClass = (categories: CmsClass[]): string => {
+  const navCategory = (route.query.category as string) || 'cat-movie';
+  const keywords = CATEGORY_KEYWORDS[navCategory] || [];
+  const hit = categories.find((c) => keywords.some((k) => c.type_name.includes(k)));
+  return hit?.type_id ?? categories[0]?.type_id ?? '';
+};
+
+const goDetail = (item: FilmItem): void => {
+  router.push(`/tv/film/detail?id=${item.id}&uuid=${tvStore.uuid}&from=${route.query.category || 'cat-movie'}`);
+};
+
+const loadClasses = async (): Promise<void> => {
   try {
-    const siteResp = await fetchSiteActive();
-    cachedUuid = siteResp?.default?.id ?? siteResp?.list?.[0]?.id ?? '';
+    const resp = await fetchCmsHome({ uuid: tvStore.uuid });
+    const list = (resp?.class ?? []).map((c: any) => ({
+      type_id: String(c.type_id ?? ''),
+      type_name: c.type_name ?? '',
+    }));
+    classes.value = list;
+    activeClass.value = matchClass(list);
   } catch {
-    cachedUuid = '';
+    classes.value = [];
   }
-  return cachedUuid;
 };
 
-const goDetail = (id: string): void => {
-  // cms/detail 需要 uuid（站点）+ ids（影片）两个参数，跳转时带上当前站点 uuid
-  router.push(`/tv/film/detail?id=${id}&uuid=${cachedUuid}`);
-};
-
-const doSearch = async (): Promise<void> => {
-  const wd = searchValue.value.trim();
-  const uuid = await getUuid();
+const load = async (): Promise<void> => {
+  const uuid = tvStore.uuid;
   if (!uuid) return;
-
   loading.value = true;
   try {
-    let resp;
+    let resp: any;
+    const wd = keyword.value.trim();
     if (wd) {
-      resp = await fetchCmsSearch({ uuid, wd });
+      resp = await fetchCmsSearch({ uuid, wd, page: page.value });
+    } else if (activeClass.value) {
+      resp = await fetchCmsCategory({ uuid, tid: activeClass.value, page: page.value });
     } else {
-      // 分类浏览用 homeVod（cms/home 只返回 class 分类，没有 list 视频列表）
       resp = await fetchCmsHomeVod({ uuid });
     }
     const list = resp?.list ?? [];
@@ -96,68 +186,79 @@ const doSearch = async (): Promise<void> => {
       id: String(item.vod_id ?? ''),
       name: item.vod_name ?? '',
       cover: item.vod_pic ?? '',
+      remarks: item.vod_remarks ?? '',
     }));
+    pagecount.value = Number(resp?.pagecount) || 1;
   } catch {
     items.value = [];
+    pagecount.value = 1;
   } finally {
     loading.value = false;
     requestAnimationFrame(() => {
-      focusTo('item-0');
+      if (items.value.length) focusTo('item-0');
+      else focusTo(`cls-${activeClass.value}` || 'btn-source');
     });
   }
 };
 
+const selectClass = (cls: CmsClass): void => {
+  activeClass.value = cls.type_id;
+  keyword.value = '';
+  page.value = 1;
+  load();
+};
+
+const changePage = (next: number): void => {
+  if (next < 1 || (pagecount.value && next > pagecount.value)) return;
+  page.value = next;
+  load();
+};
+
+const onSearchConfirm = (value: string): void => {
+  showKeyboard.value = false;
+  keyword.value = value.trim();
+  page.value = 1;
+  load();
+};
+
+const changeSource = async (site: { id: string; name: string }): Promise<void> => {
+  showSource.value = false;
+  await tvStore.setActive(site.id, site.name);
+  page.value = 1;
+  keyword.value = '';
+  await loadClasses();
+  await load();
+};
+
+watch(
+  () => showSource.value,
+  (visible) => {
+    requestAnimationFrame(() => {
+      if (visible) focusTo('src-0');
+      else focusTo('btn-source');
+    });
+  },
+);
+
+const onOverlayBack = (): void => {
+  showSource.value = false;
+};
+
+watch(
+  () => showKeyboard.value,
+  (visible) => {
+    if (!visible) requestAnimationFrame(() => focusTo('btn-search'));
+  },
+);
+
 onMounted(async () => {
-  const categoryId = (route.query.category as string) || 'cat-movie';
-  title.value = t(`pages.film.category.${categoryId}`);
-  await doSearch();
+  await tvStore.ensureSites();
+  await loadClasses();
+  await load();
+  window.addEventListener('tv:overlay-back', onOverlayBack);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('tv:overlay-back', onOverlayBack);
 });
 </script>
-<style lang="less" scoped>
-.tv-list {
-  padding: var(--tv-spacing-xl);
-}
-
-.tv-title {
-  margin-bottom: var(--tv-spacing-lg);
-  color: var(--tv-text-primary);
-  font-size: var(--tv-font-title);
-}
-
-.tv-search {
-  display: flex;
-  gap: var(--tv-spacing-md);
-  margin-bottom: var(--tv-spacing-lg);
-}
-
-.tv-input {
-  flex: 1;
-  min-height: 80px;
-  padding: 0 var(--tv-spacing-md);
-  font-size: var(--tv-font-body);
-  color: var(--tv-text-primary);
-  background: var(--td-bg-color-container, #1f1f1f);
-  border: none;
-  border-radius: 12px;
-  outline: none;
-  caret-color: var(--tv-focus-border-color, #0052d9);
-}
-
-.tv-input::placeholder {
-  color: var(--tv-text-secondary);
-  opacity: 0.5;
-}
-
-.tv-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--tv-spacing-lg);
-}
-
-.tv-empty {
-  margin-top: var(--tv-spacing-lg);
-  color: var(--tv-text-secondary);
-  font-size: var(--tv-font-body);
-  text-align: center;
-}
-</style>

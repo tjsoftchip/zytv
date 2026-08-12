@@ -36,6 +36,7 @@
 <script setup lang="ts">
 import { APP_NAME } from '@shared/config/appInfo';
 import { SYSTEM_M3U8_AD_REMOVE_API } from '@shared/config/env';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import type { IBarrageResult } from '@shared/types/barrage';
@@ -51,7 +52,6 @@ import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
 import type { IVideoProcess } from '@/types/player';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 import LHeader from './components/Header.vue';
 

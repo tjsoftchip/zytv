@@ -236,6 +236,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { AIGC_PROVIDER_TYPE, PLAYER_TYPE, REC_ASSOCIATION_TYPE, REC_HOT_TYPE } from '@shared/config/setting';
 import type { ISetting } from '@shared/config/tblSetting';
 import { settingObj as tblSetting } from '@shared/config/tblSetting';
@@ -259,7 +260,6 @@ import { langList, t } from '@/locales';
 import { usePlayerStore, useSettingStore } from '@/store';
 import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const createAsyncComponentRefs = (components: string[]): Record<string, any> => {
   const refs: Record<string, any> = {};

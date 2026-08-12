@@ -61,12 +61,12 @@ const props = defineProps({
   },
 });
 
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { CloseIcon, CopyIcon, PinFilledIcon, PinIcon, RectangleIcon, RemoveIcon } from 'tdesign-icons-vue-next';
 import { onMounted, ref } from 'vue';
 
 import { bridge } from '@/utils/bridge';
 import { isMacOS } from '@/utils/systemInfo';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const active = ref({
   isPinned: false,

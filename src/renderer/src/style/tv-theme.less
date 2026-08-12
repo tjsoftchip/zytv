@@ -18,14 +18,31 @@
   --tv-font-subtitle: 32px;
   --tv-font-title: 48px;
 
-  // TV 文本颜色（高对比）
-  --tv-text-primary: rgba(255, 255, 255, 0.95);
-  --tv-text-secondary: rgba(255, 255, 255, 0.65);
+  // TV 文本颜色（跟随主题：深色模式白字、浅色模式黑字）
+  --tv-text-primary: var(--td-text-color-primary, rgb(255 255 255 / 95%));
+  --tv-text-secondary: var(--td-text-color-secondary, rgb(255 255 255 / 65%));
 
   // TV 焦点高亮（4px 实线边框 + 轻微阴影）
   --tv-focus-border-width: 4px;
   --tv-focus-border-color: var(--td-brand-color, #0052d9);
-  --tv-focus-shadow: 0 0 16px rgba(0, 82, 217, 0.6);
+  --tv-focus-shadow: 0 0 16px rgb(0 82 217 / 60%);
+  --tv-focus-scale: 1.04;
+
+  // TV 侧边导航
+  --tv-sidebar-width: 220px;
+  --tv-sidebar-item-h: 64px;
+
+  // TV 海报卡片（2:3）
+  --tv-poster-ratio: 2 / 3;
+  --tv-poster-radius: 10px;
+
+  // TV 圆角尺度
+  --tv-radius-sm: 8px;
+  --tv-radius-md: 12px;
+  --tv-radius-lg: 16px;
+
+  // TV 底部控制条
+  --tv-controlbar-h: 132px;
 }
 
 /**
@@ -37,14 +54,19 @@
   outline: var(--tv-focus-border-width) solid var(--tv-focus-border-color) !important;
   outline-offset: 4px;
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.25),
+    0 0 0 2px color-mix(in srgb, var(--tv-text-primary) 18%, transparent),
     0 0 20px var(--tv-focus-border-color),
-    inset 0 0 0 999px rgba(0, 82, 217, 0.12) !important;
-  border-radius: 8px;
+    inset 0 0 0 999px color-mix(in srgb, var(--td-brand-color, #0052d9) 12%, transparent) !important;
+  border-radius: var(--tv-radius-sm);
   z-index: 10;
   position: relative;
-  transform: scale(1.06);
+  transform: scale(var(--tv-focus-scale));
   transition: transform 0.15s ease;
+}
+
+/* 小号元素（键盘键、chip、集数格）聚焦时不放大，避免挤压布局 */
+.tv-focused--no-scale {
+  --tv-focus-scale: 1;
 }
 
 /**
@@ -132,10 +154,10 @@
 }
 
 /**
- * TV 页面背景（深色，高对比）
+ * TV 页面背景（跟随主题：深色模式深底、浅色模式浅底）
  */
 body.tv-mode {
-  background: #141414;
+  background: var(--td-bg-color-page, #141414);
   color: var(--tv-text-primary);
 }
 
@@ -152,4 +174,737 @@ body.tv-mode .tv-subtitle {
   margin-top: var(--tv-spacing-lg);
   margin-bottom: var(--tv-spacing-sm);
   color: var(--tv-text-primary);
+}
+
+/**
+ * ===================== tvbox 风格组件 =====================
+ */
+
+/**
+ * 整体框架：左侧导航 + 内容区
+ */
+.tv-shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.tv-sidebar {
+  width: var(--tv-sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--td-bg-color-secondarycontainer, #1f1f1f);
+  padding: var(--tv-spacing-lg) var(--tv-spacing-sm);
+  gap: var(--tv-spacing-xs);
+  overflow-y: auto;
+}
+
+.tv-sidebar__logo {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--td-brand-color, #0052d9);
+  padding: 0 var(--tv-spacing-md);
+  margin-bottom: var(--tv-spacing-md);
+  letter-spacing: 1px;
+}
+
+.tv-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+  min-height: var(--tv-sidebar-item-h);
+  padding: 0 var(--tv-spacing-md);
+  border-radius: var(--tv-radius-md);
+  color: var(--tv-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  border-left: 4px solid transparent;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.tv-nav-item.is-active {
+  color: var(--tv-text-primary);
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 16%, transparent);
+  border-left-color: var(--td-brand-color, #0052d9);
+}
+
+.tv-nav-item .t-icon {
+  font-size: 28px;
+}
+
+.tv-sidebar__foot {
+  margin-top: auto;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  color: var(--tv-text-secondary);
+  font-size: 16px;
+}
+
+.tv-content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  padding: var(--tv-spacing-lg) var(--tv-spacing-xl);
+}
+
+/**
+ * 顶部工具条（源切换 + 搜索）
+ */
+.tv-toolbar {
+  display: flex;
+  gap: var(--tv-spacing-md);
+  align-items: center;
+  margin-bottom: var(--tv-spacing-lg);
+  flex-wrap: wrap;
+}
+
+.tv-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tv-spacing-xs);
+  min-height: 52px;
+  padding: 0 var(--tv-spacing-md);
+  border-radius: 999px;
+  background: var(--td-bg-color-container, #1f1f1f);
+  color: var(--tv-text-secondary);
+  font-size: 22px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.tv-chip.is-active {
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 22%, transparent);
+  color: var(--tv-text-primary);
+  border: 2px solid var(--td-brand-color, #0052d9);
+}
+
+.tv-chip--source {
+  max-width: 320px;
+}
+
+.tv-chip--source .t-icon {
+  font-size: 24px;
+}
+
+/**
+ * 海报卡片网格（视频列表）
+ */
+.tv-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--tv-spacing-lg);
+}
+
+.tv-poster {
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  user-select: none;
+  border-radius: var(--tv-poster-radius);
+  overflow: hidden;
+  background: var(--td-bg-color-container, #1f1f1f);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.tv-poster__thumb {
+  position: relative;
+  aspect-ratio: var(--tv-poster-ratio);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  overflow: hidden;
+}
+
+.tv-poster__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-poster__badge {
+  position: absolute;
+  top: var(--tv-spacing-xs);
+  right: var(--tv-spacing-xs);
+  max-width: 80%;
+  padding: 4px 12px;
+  font-size: 18px;
+  color: #fff;
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 82%, #000);
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-poster__name {
+  padding: var(--tv-spacing-sm) var(--tv-spacing-sm) var(--tv-spacing-md);
+  font-size: 20px;
+  color: var(--tv-text-primary);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-poster__sub {
+  padding: 0 var(--tv-spacing-sm) var(--tv-spacing-sm);
+  font-size: 18px;
+  color: var(--tv-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-poster__badge--progress {
+  top: auto;
+  right: auto;
+  bottom: var(--tv-spacing-xs);
+  left: var(--tv-spacing-xs);
+  background: color-mix(in srgb, #000 55%, transparent);
+}
+
+/**
+ * 分页条（tvbox 底部 上一页/下一页）
+ */
+.tv-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tv-spacing-lg);
+  margin-top: var(--tv-spacing-xl);
+  padding-bottom: var(--tv-spacing-lg);
+}
+
+.tv-pagination__info {
+  font-size: 22px;
+  color: var(--tv-text-secondary);
+  min-width: 160px;
+  text-align: center;
+}
+
+.tv-pagination .tv-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-spacing-xs);
+  min-height: 52px;
+  padding: 0 var(--tv-spacing-lg);
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-container, #1f1f1f);
+  color: var(--tv-text-primary);
+  font-size: 22px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-pagination .tv-page-btn.is-disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/**
+ * 通用浮层（源切换 / 软键盘 / 选集面板共用背景）
+ */
+.tv-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 55%);
+}
+
+.tv-overlay__panel {
+  max-width: min(1080px, 92vw);
+  max-height: 84vh;
+  overflow: auto;
+  padding: var(--tv-spacing-lg);
+  background: var(--td-bg-color-container, #1f1f1f);
+  border-radius: var(--tv-radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-spacing-md);
+}
+
+/**
+ * 源切换多列网格（tvbox 多列显示）
+ */
+.tv-source-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(180px, 1fr));
+  gap: var(--tv-spacing-sm);
+  min-width: 720px;
+}
+
+.tv-source-item {
+  min-height: 64px;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  color: var(--tv-text-secondary);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  text-align: center;
+  overflow: hidden;
+}
+
+.tv-source-item.is-active {
+  color: var(--tv-text-primary);
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 22%, transparent);
+  border: 2px solid var(--td-brand-color, #0052d9);
+}
+
+/**
+ * 遥控软键盘
+ */
+.tv-keyboard {
+  width: min(880px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-spacing-sm);
+}
+
+.tv-keyboard__preview {
+  min-height: 60px;
+  padding: 0 var(--tv-spacing-md);
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-font-body);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.tv-keyboard__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-spacing-xs);
+}
+
+.tv-keyboard__row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--tv-spacing-xs);
+}
+
+.tv-key {
+  min-height: 64px;
+  border-radius: var(--tv-radius-sm);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  color: var(--tv-text-primary);
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-key.is-action {
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 20%, transparent);
+  color: var(--tv-text-primary);
+}
+
+/**
+ * 详情页
+ */
+.tv-detail {
+  display: flex;
+  gap: var(--tv-spacing-xl);
+  align-items: flex-start;
+}
+
+.tv-detail__poster {
+  width: 320px;
+  flex-shrink: 0;
+  border-radius: var(--tv-poster-radius);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  overflow: hidden;
+}
+
+.tv-detail__poster img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+}
+
+.tv-detail__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.tv-detail__name {
+  font-size: var(--tv-font-title);
+  font-weight: 700;
+  color: var(--tv-text-primary);
+  margin-bottom: var(--tv-spacing-md);
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-md);
+  flex-wrap: wrap;
+}
+
+.tv-detail__score {
+  font-size: 32px;
+  font-weight: 700;
+  color: #f5a623;
+}
+
+.tv-detail__meta {
+  font-size: 22px;
+  color: var(--tv-text-secondary);
+  line-height: 1.8;
+  margin-bottom: var(--tv-spacing-md);
+}
+
+.tv-detail__meta .t-icon {
+  margin-right: var(--tv-spacing-xs);
+  vertical-align: -2px;
+}
+
+.tv-detail__brief {
+  font-size: 22px;
+  color: var(--tv-text-secondary);
+  line-height: 1.7;
+  margin-bottom: var(--tv-spacing-lg);
+}
+
+.tv-detail__actions {
+  display: flex;
+  gap: var(--tv-spacing-md);
+  margin-bottom: var(--tv-spacing-lg);
+  flex-wrap: wrap;
+}
+
+.tv-btn-play {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+  min-height: 64px;
+  padding: 0 var(--tv-spacing-xl);
+  border-radius: 999px;
+  background: var(--td-brand-color, #0052d9);
+  color: #fff;
+  font-size: var(--tv-font-body);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-chipbar {
+  display: flex;
+  gap: var(--tv-spacing-sm);
+  align-items: center;
+  margin-bottom: var(--tv-spacing-md);
+  flex-wrap: wrap;
+}
+
+/**
+ * 选集网格
+ */
+.tv-episodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--tv-spacing-sm);
+  margin-top: var(--tv-spacing-md);
+}
+
+.tv-ep {
+  min-height: 64px;
+  border-radius: var(--tv-radius-sm);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  color: var(--tv-text-secondary);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  padding: 0 var(--tv-spacing-xs);
+}
+
+.tv-ep.is-current {
+  color: #fff;
+  background: var(--td-brand-color, #0052d9);
+}
+
+/**
+ * 播放页控制条
+ */
+.tv-player {
+  position: relative;
+  height: 100vh;
+  background: #000;
+  overflow: hidden;
+}
+
+.tv-player__video {
+  position: absolute;
+  inset: 0;
+}
+
+.tv-player__video :deep(.art-video-player),
+.tv-player__video :deep(.multi-player) {
+  width: 100%;
+  height: 100%;
+}
+
+/* TV 模式隐藏播放器原生控制条，使用自定义底部控制条 */
+.tv-player__video :deep(.art-video-player .artplayer-controls),
+.tv-player__video :deep(.art-video-player .artplayer-lock) {
+  display: none !important;
+}
+
+.tv-player__topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--tv-spacing-lg) var(--tv-spacing-xl);
+  background: linear-gradient(180deg, rgb(0 0 0 / 70%), transparent);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.tv-player__topbar.is-show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tv-player__title {
+  font-size: 28px;
+  font-weight: 600;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-player__topbar .tv-page-btn {
+  background: rgb(255 255 255 / 18%);
+  color: #fff;
+}
+
+.tv-player__controlbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: var(--tv-spacing-md) var(--tv-spacing-xl) var(--tv-spacing-lg);
+  background: linear-gradient(0deg, rgb(0 0 0 / 80%), rgb(0 0 0 / 30%), transparent);
+  color: #fff;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  pointer-events: none;
+}
+
+.tv-player__controlbar.is-show {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.tv-player__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-md);
+  margin-bottom: var(--tv-spacing-md);
+}
+
+.tv-player__progress-track {
+  flex: 1;
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 22%);
+}
+
+.tv-player__progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--td-brand-color, #0052d9);
+}
+
+.tv-player__time {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  min-width: 150px;
+  text-align: center;
+}
+
+.tv-player__buttons {
+  display: flex;
+  gap: var(--tv-spacing-sm);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tv-player .tv-ctrl {
+  min-height: 56px;
+  min-width: 72px;
+  padding: 0 var(--tv-spacing-md);
+  border-radius: var(--tv-radius-sm);
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tv-spacing-xs);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.tv-player .tv-ctrl .t-icon {
+  font-size: 26px;
+}
+
+.tv-player .tv-ctrl.is-primary {
+  background: var(--td-brand-color, #0052d9);
+}
+
+.tv-player .tv-ctrl.is-pressed {
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 45%, #fff);
+}
+
+/* 播放 OSD 提示（音量/倍速/进度） */
+.tv-osd {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 30;
+  min-width: 200px;
+  padding: var(--tv-spacing-md) var(--tv-spacing-lg);
+  border-radius: var(--tv-radius-md);
+  background: rgb(0 0 0 / 72%);
+  color: #fff;
+  font-size: 26px;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+/* 选集浮层 */
+.tv-episode-panel {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(720px, 60vw);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: var(--tv-spacing-lg);
+  background: rgb(17 17 17 / 92%);
+  color: #fff;
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+
+.tv-episode-panel.is-show {
+  transform: translateX(0);
+}
+
+.tv-episode-panel__flagbar {
+  display: flex;
+  gap: var(--tv-spacing-sm);
+  margin-bottom: var(--tv-spacing-md);
+  flex-wrap: wrap;
+}
+
+.tv-episode-panel__flag {
+  min-height: 44px;
+  padding: 0 var(--tv-spacing-md);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-episode-panel__flag.is-current {
+  background: var(--td-brand-color, #0052d9);
+}
+
+.tv-episode-panel__scroll {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/**
+ * 设置项（tvbox 两列列表）
+ */
+.tv-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-spacing-lg);
+  min-height: 80px;
+  padding: 0 var(--tv-spacing-lg);
+  margin-bottom: var(--tv-spacing-sm);
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-container, #1f1f1f);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-setting-row__label {
+  font-size: var(--tv-font-body);
+  color: var(--tv-text-primary);
+}
+
+.tv-setting-row__value {
+  font-size: 22px;
+  color: var(--tv-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+}
+
+.tv-empty {
+  margin-top: var(--tv-spacing-lg);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-font-body);
+  text-align: center;
+}
+
+/* 滚动条（TV 下加粗便于识别） */
+body.tv-mode ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+body.tv-mode ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 40%, transparent);
+  border-radius: 6px;
+}
+
+body.tv-mode ::-webkit-scrollbar-track {
+  background: transparent;
 }

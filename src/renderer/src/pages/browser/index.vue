@@ -151,6 +151,7 @@
 </template>
 <script setup lang="tsx">
 import { APP_NAME } from '@shared/config/appInfo';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isSecurityScheme } from '@shared/modules/validate';
 import { generateStrUUID } from '@zy/crypto';
@@ -173,7 +174,6 @@ import { attachContent, prefix } from '@/config/global';
 import { t } from '@/locales';
 import { useBrowserStore } from '@/store';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const MAX_TABS = 10;
 

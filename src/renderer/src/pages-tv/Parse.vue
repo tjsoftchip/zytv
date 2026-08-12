@@ -1,145 +1,224 @@
 <template>
   <div class="tv-parse">
-    <h1 class="tv-title">{{ t('nav.parse') }}</h1>
-    <div class="tv-parse__form">
-      <div
-        v-focusable="{ id: 'input-url' }"
-        class="tv-card tv-card--input"
-        contenteditable
-        @input="onUrlInput"
-        @keydown="onInputKey"
-      >
-        <span v-if="!url" class="tv-card__placeholder">{{ t('pages.parse.input.placeholder') }}</span>
-        {{ url }}
+    <div class="tv-toolbar">
+      <div v-focusable="{ id: 'btn-site' }" class="tv-chip tv-chip--source" @click="showSite = true">
+        <t-icon name="app" />
+        <span>{{ t('pages.parse.platform.title') }}：{{ siteName }}</span>
       </div>
-      <div v-focusable="{ id: 'btn-parse' }" class="tv-card tv-card--action" @click="parse">
-        <t-icon name="link" class="tv-card__icon" />
-        <span class="tv-card__label">{{ t('common.confirm') }}</span>
+
+      <div v-focusable="{ id: 'btn-line' }" class="tv-chip tv-chip--source" @click="showLine = true">
+        <t-icon name="link" />
+        <span>{{ t('pages.parse.title') }}：{{ lineName }}</span>
+      </div>
+
+      <div v-focusable="{ id: 'btn-url' }" class="tv-chip tv-chip--source" @click="showKeyboard = true">
+        <t-icon name="edit-1" />
+        <span v-if="url">{{ url }}</span>
+        <span v-else>{{ t('pages.parse.input.placeholder') }}</span>
+      </div>
+
+      <div v-focusable="{ id: 'btn-parse' }" class="tv-chip is-active" @click="parse">
+        <t-icon name="play-circle" />
+        <span>{{ t('common.confirm') }}</span>
       </div>
     </div>
 
-    <div v-if="result" class="tv-parse__result">
-      <h2 class="tv-subtitle">{{ t('pages.parse.result') }}</h2>
-      <div class="tv-grid">
-        <div
-          v-for="(item, idx) in resultLines"
-          :key="idx"
-          v-focusable="{ id: `res-${idx}` }"
-          class="tv-card tv-card--result"
-          @click="play(item)"
-        >
-          <span class="tv-card__label">{{ item.label }}</span>
+    <div v-if="loading" class="tv-empty">{{ t('common.loading') }}</div>
+    <div v-else-if="resultUrl" class="tv-detail__actions">
+      <div v-focusable="{ id: 'btn-play-result' }" class="tv-btn-play" @click="play(resultUrl)">
+        <t-icon name="play" />
+        <span>{{ t('pages.parse.playDirect') }}</span>
+      </div>
+    </div>
+    <div v-else-if="searched" class="tv-empty">{{ t('common.empty') }}</div>
+
+    <!-- 内置视频网站选择浮层（普通模式平台） -->
+    <div v-if="showSite" class="tv-overlay">
+      <div class="tv-overlay__panel">
+        <div class="tv-subtitle">{{ t('common.select') }} · {{ t('pages.parse.platform.title') }}</div>
+        <div class="tv-source-panel">
+          <div
+            v-for="(site, idx) in sites"
+            :key="site.id"
+            v-focusable="{ id: `site-${idx}` }"
+            class="tv-source-item"
+            :class="[{ 'is-active': site.id === activeSite }]"
+            @click="selectSite(site)"
+          >
+            {{ t(`pages.parse.platform.${site.id}`) }}
+          </div>
         </div>
       </div>
     </div>
-    <p v-if="!result && !loading" class="tv-empty">{{ t('pages.parse.input.placeholder') }}</p>
+
+    <div v-if="showLine" class="tv-overlay">
+      <div class="tv-overlay__panel">
+        <div class="tv-subtitle">{{ t('common.select') }} · {{ t('pages.parse.title') }}</div>
+        <div class="tv-source-panel">
+          <div
+            v-for="(line, idx) in lines"
+            :key="line.id"
+            v-focusable="{ id: `line-${idx}` }"
+            class="tv-source-item"
+            :class="[{ 'is-active': line.id === activeLine }]"
+            @click="selectLine(line)"
+          >
+            {{ line.name }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <tv-soft-keyboard
+      v-model:visible="showKeyboard"
+      mode="text"
+      :initial="url"
+      :suggest="false"
+      @input="url = $event"
+      @confirm="onUrlConfirm"
+    />
   </div>
 </template>
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
-import { fetchAnalyzeActive, fetchParse } from '@/api/parse';
+import { fetchAnalyzeActive, fetchAnalyzePage, fetchParse } from '@/api/parse';
+import { china as CN_PLATFORM, other as OTHER_PLATFORM } from '@/config/parse';
+import { useSettingStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
+import { buildPlayQuery } from '@/tv/play';
+
+import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
 
 const router = useRouter();
 const { t } = useI18n();
+const settingStore = useSettingStore();
 
+const sites = computed(() => (settingStore.isCHS ? CN_PLATFORM : OTHER_PLATFORM).filter((s) => s.show));
+const activeSite = ref('');
+const showSite = ref(false);
+
+const lines = ref<Array<{ id: string; name: string }>>([]);
+const activeLine = ref('');
 const url = ref('');
-const loading = ref(true);
-const result = ref<any>(null);
-const resultLines = ref<Array<{ label: string; url: string }>>([]);
+const loading = ref(false);
+const searched = ref(false);
+const resultUrl = ref('');
+const showLine = ref(false);
+const showKeyboard = ref(false);
 
-const onUrlInput = (event: Event): void => {
-  url.value = (event.target as HTMLElement).textContent || '';
+const siteName = computed(
+  () => t(`pages.parse.platform.${activeSite.value}`) || sites.value[0]?.id || t('common.auto'),
+);
+const lineName = computed(() => lines.value.find((l) => l.id === activeLine.value)?.name || t('common.auto'));
+
+const onUrlConfirm = (value: string): void => {
+  showKeyboard.value = false;
+  url.value = value.trim();
 };
 
-const onInputKey = (event: KeyboardEvent): void => {
-  // 输入框内只放行 Enter（确认）和 Escape（返回），方向键交给全局 keymap 处理
-  if (!['Enter', 'Escape'].includes(event.key)) return;
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    focusTo('btn-parse');
+const selectLine = (line: { id: string; name: string }): void => {
+  showLine.value = false;
+  activeLine.value = line.id;
+};
+
+/** 选中内置视频网站：把网站首页地址填入输入框，便于复制具体视频页 URL 后解析 */
+const selectSite = (site: { id: string; url: string; search?: string }): void => {
+  showSite.value = false;
+  activeSite.value = site.id;
+  // 优先填入搜索地址模板（把 {kw} 占位替换为待输入提示），否则填入网站首页
+  url.value = (site.search ?? site.url).replace('{kw}', '');
+};
+
+const loadLines = async (): Promise<void> => {
+  try {
+    const resp = await fetchAnalyzePage({ pageNum: 1, pageSize: 100 });
+    lines.value = (resp?.list ?? []).map((item: any) => ({ id: item.id ?? '', name: item.name ?? '' }));
+    const activeResp = await fetchAnalyzeActive();
+    activeLine.value = activeResp?.default?.id ?? lines.value[0]?.id ?? '';
+  } catch {
+    lines.value = [];
   }
 };
 
 const parse = async (): Promise<void> => {
-  if (!url.value) return;
+  if (!url.value || !activeLine.value) return;
+  loading.value = true;
+  searched.value = false;
+  resultUrl.value = '';
   try {
-    // 取默认解析线路
-    const activeResp = await fetchAnalyzeActive();
-    const defaultLine = activeResp?.default ?? {};
-    const id = defaultLine.id ?? '';
-
-    const resp = await fetchParse({ id, url: url.value });
-    const data = resp?.data ?? resp;
-    result.value = data;
-    const directUrl = data?.url ?? '';
-    if (directUrl) {
-      resultLines.value = [{ label: t('pages.parse.playDirect'), url: directUrl }];
-    } else {
-      resultLines.value = [];
-    }
-    requestAnimationFrame(() => {
-      focusTo('res-0');
-    });
+    const resp = await fetchParse({ id: activeLine.value, url: url.value });
+    resultUrl.value = resp?.data?.url ?? resp?.url ?? '';
+    searched.value = true;
   } catch {
-    result.value = null;
-    resultLines.value = [];
+    searched.value = true;
+  } finally {
+    loading.value = false;
+    requestAnimationFrame(() => {
+      if (resultUrl.value) focusTo('btn-play-result');
+      else focusTo('btn-url');
+    });
   }
 };
 
-const play = (item: { label: string; url: string }): void => {
-  router.push(`/tv/player?url=${encodeURIComponent(item.url)}&type=parse`);
+const play = (target: string): void => {
+  const session = {
+    uuid: '',
+    flag: '',
+    flagList: [],
+    episodesByFlag: { '': [{ text: '正片', link: target }] },
+    index: 0,
+    name: url.value,
+    type: 'parse' as const,
+    reverse: false,
+  };
+  router.push(`/tv/player?data=${buildPlayQuery(session)}`);
 };
 
-onMounted(() => {
-  loading.value = false;
+onMounted(async () => {
+  activeSite.value = sites.value[0]?.id ?? '';
+  await loadLines();
   requestAnimationFrame(() => {
-    focusTo('input-url');
+    focusTo('btn-url');
   });
+  window.addEventListener('tv:overlay-back', onOverlayBack);
 });
+
+onBeforeUnmount(() => {
+  window.removeEventListener('tv:overlay-back', onOverlayBack);
+});
+
+watch(
+  () => showLine.value,
+  (visible) => {
+    requestAnimationFrame(() => {
+      if (visible) focusTo('line-0');
+      else focusTo('btn-line');
+    });
+  },
+);
+
+watch(
+  () => showSite.value,
+  (visible) => {
+    requestAnimationFrame(() => {
+      if (visible) focusTo('site-0');
+      else focusTo('btn-site');
+    });
+  },
+);
+
+const onOverlayBack = (): void => {
+  showLine.value = false;
+  showSite.value = false;
+};
+
+watch(
+  () => showKeyboard.value,
+  (visible) => {
+    if (!visible) requestAnimationFrame(() => focusTo('btn-url'));
+  },
+);
 </script>
-<style lang="less" scoped>
-.tv-parse {
-  padding: var(--tv-spacing-xl);
-}
-
-.tv-title {
-  margin-bottom: var(--tv-spacing-lg);
-  color: var(--tv-text-primary);
-  font-size: var(--tv-font-title);
-}
-
-.tv-parse__form {
-  display: flex;
-  gap: var(--tv-spacing-md);
-  margin-bottom: var(--tv-spacing-lg);
-}
-
-.tv-card--input {
-  flex: 1;
-  min-height: 80px;
-  align-items: flex-start;
-  text-align: left;
-  font-size: var(--tv-font-body);
-  color: var(--tv-text-primary);
-}
-
-.tv-card--input .tv-card__placeholder {
-  color: var(--tv-text-secondary);
-  opacity: 0.5;
-}
-
-.tv-parse__result {
-  margin-top: var(--tv-spacing-lg);
-}
-
-.tv-empty {
-  margin-top: var(--tv-spacing-lg);
-  color: var(--tv-text-secondary);
-  font-size: var(--tv-font-body);
-  text-align: center;
-}
-</style>

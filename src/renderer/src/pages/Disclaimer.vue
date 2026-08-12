@@ -40,6 +40,7 @@
   </t-dialog>
 </template>
 <script setup lang="ts">
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -47,7 +48,6 @@ import { getSettingDetail, putSetting } from '@/api/setting';
 import RenderMd from '@/components/render-markdown/index.vue';
 import { t } from '@/locales';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const props = defineProps({
   visible: {

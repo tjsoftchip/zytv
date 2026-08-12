@@ -31,6 +31,13 @@ export const focusState = readonly(state);
 let nextSeq = 0;
 const seqById = new Map<string, number>();
 
+/** 焦点作用域：浮层/面板内的元素自成一组，方向键导航互不串扰 */
+const SCOPE_SELECTOR = '.tv-overlay, .tv-episode-panel';
+
+function scopeOf(el: HTMLElement | null): HTMLElement | null {
+  return el ? (el.closest<HTMLElement>(SCOPE_SELECTOR) ?? null) : null;
+}
+
 /** 注册一个可焦点元素，返回注销函数 */
 export function registerFocusable(id: string, el: HTMLElement): () => void {
   state.items.set(id, {
@@ -85,11 +92,21 @@ export function moveFocus(direction: 'up' | 'down' | 'left' | 'right'): boolean 
   const current = state.items.get(state.activeId);
   if (!current) return false;
 
+  // 实时刷新当前焦点元素的矩形，避免用注册时的过期快照
+  // （控制栏显示/换行布局后，注册时拍摄的 rect 可能已经失效）
+  current.rect = current.el.getBoundingClientRect();
   const curRect = current.rect;
+  const curScope = scopeOf(current.el);
   const candidates: Array<{ id: string; distance: number }> = [];
 
   for (const [id, item] of state.items) {
     if (id === state.activeId) continue;
+    // 只在与当前焦点同一作用域内移动（浮层隔离、页面隔离）
+    if (scopeOf(item.el) !== curScope) continue;
+
+    // 实时刷新候选元素的矩形，避免用注册时的过期快照
+    // （控制栏显示/换行布局后，注册时拍摄的 rect 可能已经失效）
+    item.rect = item.el.getBoundingClientRect();
     const r = item.rect;
 
     // 判断目标是否在指定方向上

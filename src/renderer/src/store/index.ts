@@ -11,5 +11,6 @@ export { store };
 export * from './modules/browser';
 export * from './modules/player';
 export * from './modules/setting';
+export * from './modules/tv';
 
 export default store;

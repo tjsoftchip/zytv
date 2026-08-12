@@ -98,7 +98,7 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         const ops = (Object.keys(data) as ITableName[]).map((t) => dbService[t][method](data[t] as any));
         const res = await Promise.allSettled(ops);
 
-        const ststus = res.filter((r) => r.status === 'rejected').length === 0;
+        const ststus = !res.some((r) => r.status === 'rejected');
         if (!ststus) {
           return reply
             .code(200)
@@ -138,7 +138,7 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         const ops = (Object.keys(data) as ITableName[]).map((t) => dbService[t][method](data[t] as any));
         const res = await Promise.allSettled(ops);
 
-        const ststus = res.filter((r) => r.status === 'rejected').length === 0;
+        const ststus = !res.some((r) => r.status === 'rejected');
         if (!ststus) {
           return reply
             .code(200)

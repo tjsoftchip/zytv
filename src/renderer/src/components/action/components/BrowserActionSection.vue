@@ -24,13 +24,13 @@ const props = defineProps({
   },
 });
 
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import type { ICmsActionBrowser } from '@shared/types/cms';
 import type { PropType } from 'vue';
 import { toRaw } from 'vue';
 
 import WebviewView from '@/components/webview/index.vue';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const handleOpenInBrowser = () => {
   if (bridge.isElectron) {

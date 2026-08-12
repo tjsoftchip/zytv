@@ -84,13 +84,13 @@ const props = defineProps({
 });
 const emits = defineEmits(['update:visible']);
 
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import RenderMd from '@/components/render-markdown/index.vue';
 import { attachContent } from '@/config/global';
 import { bridge } from '@/utils/bridge';
 import { isWindows } from '@/utils/systemInfo';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const formVisible = ref(false);
 

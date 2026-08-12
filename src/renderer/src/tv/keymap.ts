@@ -9,7 +9,7 @@
 import { getActiveEl, moveFocus, setActive } from './focus';
 
 /** 语义事件类型 */
-export type TvKeyEvent = 'move-up' | 'move-down' | 'move-left' | 'move-right' | 'confirm' | 'back';
+export type TvKeyEvent = 'move-up' | 'move-down' | 'move-left' | 'move-right' | 'confirm' | 'back' | 'menu';
 
 /** 键码 → 语义事件映射表 */
 const KEY_MAP: Record<string, TvKeyEvent> = {
@@ -19,13 +19,18 @@ const KEY_MAP: Record<string, TvKeyEvent> = {
   ArrowLeft: 'move-left',
   ArrowRight: 'move-right',
 
-  // 确认键
+  // 确认键（Enter / 遥控 OK / 空格常用于播放暂停）
   Enter: 'confirm',
   NumpadEnter: 'confirm',
+  Space: 'confirm',
 
   // 返回键
   Escape: 'back',
   Backspace: 'back',
+
+  // 菜单键（Android KEYCODE_MENU=82 / 键盘 M）
+  KeyM: 'menu',
+  ContextMenu: 'menu',
 
   // Android TV 遥控器键码（via USB/蓝牙遥控器映射为键盘事件时）
   // KEYCODE_DPAD_UP=19, DOWN=20, LEFT=21, RIGHT=22, CENTER=23, BACK=4
@@ -42,8 +47,9 @@ function toTvKey(event: KeyboardEvent): TvKeyEvent | null {
   if (key === 'ArrowDown') return 'move-down';
   if (key === 'ArrowLeft') return 'move-left';
   if (key === 'ArrowRight') return 'move-right';
-  if (key === 'Enter') return 'confirm';
+  if (key === 'Enter' || key === ' ') return 'confirm';
   if (key === 'Escape' || key === 'Back') return 'back';
+  if (key === 'm' || key === 'M') return 'menu';
   return null;
 }
 
@@ -54,7 +60,7 @@ let activeHandler: TvKeyHandler | null = null;
 let installed = false;
 
 /** 默认处理器：方向键移动焦点，确认激活元素，返回触发历史后退 */
-const defaultHandler: TvKeyHandler = (event, raw) => {
+export const defaultTvKeyHandler: TvKeyHandler = (event, raw) => {
   switch (event) {
     case 'move-up':
       moveFocus('up');
@@ -82,12 +88,30 @@ const defaultHandler: TvKeyHandler = (event, raw) => {
       break;
     }
     case 'back':
-      // 交给路由层的 back 逻辑处理，这里只阻止默认后退
+      // 有浮层/面板时先关闭它，否则交给路由层的 back 逻辑处理
       raw.preventDefault();
-      window.dispatchEvent(new CustomEvent('tv:back'));
+      if (document.body.querySelector('.tv-overlay, .tv-episode-panel')) {
+        window.dispatchEvent(new CustomEvent('tv:overlay-back'));
+      } else {
+        window.dispatchEvent(new CustomEvent('tv:back'));
+      }
+      break;
+    case 'menu':
+      // 菜单键默认行为与确认一致（激活当前焦点元素）
+      getActiveEl()?.click();
+      raw.preventDefault();
       break;
   }
 };
+
+/** 替换当前按键处理器（页面可安装自定义遥控逻辑，如播放页），返回还原函数 */
+export function setTvKeyHandler(handler: TvKeyHandler): () => void {
+  const previous = activeHandler ?? defaultTvKeyHandler;
+  activeHandler = handler;
+  return () => {
+    activeHandler = previous;
+  };
+}
 
 function keydownListener(event: KeyboardEvent): void {
   const tvKey = toTvKey(event);
@@ -99,17 +123,22 @@ function keydownListener(event: KeyboardEvent): void {
   // 输入框内：方向键仍触发焦点移动（TV 遥控器导航优先，可将焦点移出输入框）
   if (inInput && ['move-up', 'move-down', 'move-left', 'move-right'].includes(tvKey)) {
     activeHandler?.(tvKey, event);
+    event.stopPropagation();
     return;
   }
 
   // 输入框内：字母/数字/Enter 等交给 input 自身处理（输入文字、触发搜索）
   if (inInput && tvKey !== 'back') return;
 
+  // 输入框内：物理 Backspace 交给 input 自身删除字符，只有 Escape/遥控返回才交给处理器
+  if (inInput && tvKey === 'back' && event.key === 'Backspace') return;
+
   activeHandler?.(tvKey, event);
+  event.stopPropagation();
 }
 
 /** 安装 TV 键盘映射，返回卸载函数 */
-export function installTvKeymap(handler: TvKeyHandler = defaultHandler): () => void {
+export function installTvKeymap(handler: TvKeyHandler = defaultTvKeyHandler): () => void {
   if (installed) return () => uninstallTvKeymap();
   activeHandler = handler;
   window.addEventListener('keydown', keydownListener, { capture: true });

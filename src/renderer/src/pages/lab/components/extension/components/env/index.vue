@@ -39,6 +39,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import PQueue from 'p-queue';
 import { LoadingIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -50,7 +51,6 @@ import GroupBtn from '@/components/group-btn/index.vue';
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const emits = defineEmits(['change-nav']);
 

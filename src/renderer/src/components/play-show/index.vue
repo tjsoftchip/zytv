@@ -18,13 +18,13 @@ defineOptions({
   name: 'PlayerShow',
 });
 
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { CloseIcon, VideoLibraryIcon } from 'tdesign-icons-vue-next';
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue';
 
 import { usePlayerStore } from '@/store';
 import { bridge } from '@/utils/bridge';
-import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 
 const playerStore = usePlayerStore();
 const marqueeContainerRef = useTemplateRef('marqueeContainerRef');

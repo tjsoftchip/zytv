@@ -105,7 +105,7 @@ export default antfu(
 
       rules: {
         'vue/component-name-in-template-casing': ['error', 'kebab-case'],
-        'vue/custom-event-name-casing': ['error', 'kebab-case'],
+        'vue/custom-event-name-casing': ['error', 'kebab-case', { ignores: ['/^update:/'] }],
         'vue/block-order': [
           'error',
           {
@@ -152,6 +152,7 @@ export default antfu(
       '.gitignore',
       '!**/.prettierrc.js',
       'resources/t3Catopen/*.js',
+      'packages/crypto/example/**',
     ]),
   ],
 );
