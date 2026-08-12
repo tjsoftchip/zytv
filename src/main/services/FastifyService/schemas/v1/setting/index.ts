@@ -126,7 +126,7 @@ export const getDetailSchema = {
   summary: 'Get detail',
   description: 'Get detail by key',
   params: Type.Object({
-    key: Type.String({ enum: settingKeys, description: 'key' }),
+    key: Type.String({ description: 'key' }),
   }),
   response: {
     200: SettingResponseSchema,
@@ -139,7 +139,7 @@ export const getDetailValueSchema = {
   summary: 'Get detail',
   description: 'Get detail by key',
   params: Type.Object({
-    key: Type.String({ enum: settingKeys, description: 'key' }),
+    key: Type.String({ description: 'key' }),
   }),
   response: {
     200: ResponseSuccessSchema,
