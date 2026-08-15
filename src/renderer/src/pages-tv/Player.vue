@@ -493,32 +493,86 @@ const goBack = (): void => {
  * 这里用显式定时器实现"间隔递减"的连续 seek：首次立即触发，随后 380ms 开始重复，
  * 每次重复后把间隔乘以 0.8（下限 90ms），模拟 TVBox 长按越按越快的体感。
  */
+/** 点按跳转秒数 */
 const SEEK_STEP = 10;
-const SEEK_REPEAT_FIRST = 380;
-const SEEK_REPEAT_MIN = 90;
-const SEEK_REPEAT_DECAY = 0.8;
+/** 长按判定阈值（ms）：按下超过该时长视为长按滑动 */
+const LONG_PRESS_DELAY = 400;
+/** 长按滑动：每个 tick 累积的秒数（模拟滑动播放条） */
+const SEEK_SLIDE_STEP = 5;
+/** 长按滑动 tick 间隔（ms） */
+const SEEK_SLIDE_INTERVAL = 120;
 
-let seekTimer: number | undefined;
-let seekRepeat: number = SEEK_REPEAT_FIRST;
+/** 当前长按方向：1 快进 / -1 快退 / 0 无 */
+let seekDirection: 1 | -1 | 0 = 0;
+/** 长按预览目标时间（秒） */
+let seekPreviewTarget = 0;
+/** 长按判定定时器 */
+let longPressTimer: number | undefined;
+/** 长按滑动 tick 定时器 */
+let slideTimer: number | undefined;
 
-const startSeekLoop = (delta: number): void => {
-  // 立即触发一次
-  seekBy(delta);
-  stopSeekLoop();
-  seekRepeat = SEEK_REPEAT_FIRST;
-  const tick = (): void => {
-    seekBy(delta);
-    seekRepeat = Math.max(SEEK_REPEAT_MIN, seekRepeat * SEEK_REPEAT_DECAY);
-    seekTimer = window.setTimeout(tick, seekRepeat);
-  };
-  seekTimer = window.setTimeout(tick, SEEK_REPEAT_FIRST);
+const clampTime = (t: number): number => Math.max(0, Math.min(duration.value || 0, t));
+
+/**
+ * 按下方向键：
+ * - 点按（400ms 内松开）：立即跳 10s
+ * - 长按：进入滑动预览模式，期间只更新 OSD 目标时间、不实际 seek，
+ *   直到松开按键才真正 seek 到最终位置（避免长按期间反复跳转卡顿、白传流量）
+ */
+const startSeekPreview = (delta: 1 | -1): void => {
+  // keydown 会随按住持续重复触发，已在预览中则忽略
+  if (seekDirection !== 0) return;
+  seekDirection = delta;
+  seekPreviewTarget = clampTime(currentTime.value + delta * SEEK_STEP);
+
+  longPressTimer = window.setTimeout(() => {
+    longPressTimer = undefined;
+    // 进入长按滑动预览：只更新目标时间 OSD，不 seek
+    slideTimer = window.setInterval(() => {
+      seekPreviewTarget = clampTime(seekPreviewTarget + delta * SEEK_SLIDE_STEP);
+      showOsd(`${delta > 0 ? '⏩' : '⏪'} ${formatTime(seekPreviewTarget)}`, 800);
+    }, SEEK_SLIDE_INTERVAL);
+  }, LONG_PRESS_DELAY);
+};
+
+/** 松开方向键：点按立即跳 10s；长按 seek 到最终目标并停止预览 */
+const endSeekPreview = (): void => {
+  if (seekDirection === 0) return;
+  const delta = seekDirection;
+
+  if (longPressTimer !== undefined) {
+    // 点按：400ms 内松开，立即跳 10s
+    window.clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+    seekBy(delta * SEEK_STEP);
+  } else if (slideTimer !== undefined) {
+    // 长按：松开时 seek 到最终目标位置
+    window.clearInterval(slideTimer);
+    slideTimer = undefined;
+    const target = clampTime(seekPreviewTarget);
+    player()?.seek(target);
+    showOsd(`${delta > 0 ? '⏩' : '⏪'} ${formatTime(target)}`, 1000);
+  }
+
+  seekDirection = 0;
 };
 
 const stopSeekLoop = (): void => {
-  if (seekTimer !== undefined) {
-    window.clearTimeout(seekTimer);
-    seekTimer = undefined;
+  if (longPressTimer !== undefined) {
+    window.clearTimeout(longPressTimer);
+    longPressTimer = undefined;
   }
+  if (slideTimer !== undefined) {
+    window.clearInterval(slideTimer);
+    slideTimer = undefined;
+  }
+  seekDirection = 0;
+};
+
+/** keyup 兜底：松开左右方向键时结束长按预览（点按立即跳 10s / 长按 seek 到最终位置） */
+const onSeekKeyUp = (event: KeyboardEvent): void => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  endSeekPreview();
 };
 
 /**
@@ -594,12 +648,12 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
     case 'move-left':
       // 直播不支持快进/倍速：左右键切换同一频道的不同通道
       if (isLive.value) switchLine(-1);
-      else startSeekLoop(-SEEK_STEP);
+      else startSeekPreview(-1);
       raw.preventDefault();
       break;
     case 'move-right':
       if (isLive.value) switchLine(1);
-      else startSeekLoop(SEEK_STEP);
+      else startSeekPreview(1);
       raw.preventDefault();
       break;
     case 'confirm':
@@ -671,10 +725,13 @@ onMounted(async () => {
   requestAnimationFrame(() => {
     focusTo('ctrl-play');
   });
+  // 松开左右方向键 → 结束长按 seek 预览（点按立即跳 / 长按 seek 到最终位置）
+  window.addEventListener('keyup', onSeekKeyUp);
 });
 
 onBeforeUnmount(() => {
   restoreHandler?.();
+  window.removeEventListener('keyup', onSeekKeyUp);
   stopSeekLoop();
   clearLineTimeout();
   clearNoVideoCheck();

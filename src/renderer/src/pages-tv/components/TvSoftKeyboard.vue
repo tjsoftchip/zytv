@@ -3,16 +3,8 @@
     <div v-if="visible" class="tv-overlay">
       <div class="tv-keyboard">
         <div class="tv-keyboard__preview">
-          <input
-            ref="inputRef"
-            v-model="model"
-            class="tv-keyboard__input"
-            type="text"
-            :readonly="!physicalInput"
-            @input="onInput"
-            @keydown.enter="onEnter"
-            @focus="physicalInput = true"
-          />
+          <!-- 只读展示区：物理键盘输入由 onPhysicalKey 全局监听捕获，焦点始终在虚拟键盘上导航 -->
+          <input ref="inputRef" v-model="model" class="tv-keyboard__input" type="text" readonly />
         </div>
 
         <div v-if="showCandidates" class="tv-keyboard__candbar">
@@ -64,6 +56,11 @@ const props = withDefaults(
     initial?: string;
     /** 是否启用拼音候选联想（搜索框用 true，解析 URL 输入用 false） */
     suggest?: boolean;
+    /**
+     * 平台动态搜索推荐：输入首字母/关键词时回调，返回匹配片名列表。
+     * 提供后候选栏优先展示平台实时搜索结果（TVBox 同款），否则回退本地拼音词表。
+     */
+    suggestApi?: (q: string) => Promise<string[]>;
   }>(),
   { mode: 'text', initial: '', suggest: true },
 );
@@ -77,8 +74,6 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const model = ref(props.initial);
-/** 是否正在用物理键盘输入（input 获得焦点时置 true，虚拟键盘按键后回 false） */
-const physicalInput = ref(false);
 const inputRef = ref<HTMLInputElement | null>(null);
 
 interface KbKey {
@@ -126,8 +121,42 @@ const pending = computed(() => {
 
 const showCandidates = computed(() => props.suggest && props.mode === 'text' && pending.value.length >= 1);
 
+/** 平台动态推荐结果（suggestApi 提供时优先展示，否则回退本地拼音词表） */
+const dynamicCandidates = ref<string[]>([]);
+let suggestTimer: number | undefined;
+
+watch(
+  () => pending.value,
+  (q) => {
+    if (suggestTimer !== undefined) {
+      window.clearTimeout(suggestTimer);
+      suggestTimer = undefined;
+    }
+    if (!q || !props.suggestApi) {
+      dynamicCandidates.value = [];
+      return;
+    }
+    // 防抖 250ms 后请求平台搜索推荐，避免每个字符都发请求
+    suggestTimer = window.setTimeout(async () => {
+      try {
+        const list = await props.suggestApi!(q);
+        dynamicCandidates.value = Array.isArray(list) ? list.slice(0, 12) : [];
+      } catch {
+        dynamicCandidates.value = [];
+      }
+    }, 250);
+  },
+);
+
 const candidates = computed(() => {
   if (!showCandidates.value) return [];
+  // 平台动态推荐优先（实时搜索结果，覆盖新片），无结果时回退本地拼音词表
+  if (props.suggestApi) {
+    const dynamic = dynamicCandidates.value;
+    if (dynamic.length) return dynamic;
+    const fallback = searchCandidates(pending.value, 12);
+    return fallback.length ? fallback : dynamic;
+  }
   return searchCandidates(pending.value, 12);
 });
 
@@ -141,20 +170,38 @@ const pickCandidate = (cand: string): void => {
   requestAnimationFrame(() => focusTo('kb-0-0'));
 };
 
-/** 物理键盘 input 输入时同步 model 与父组件 */
-const onInput = (): void => {
+/**
+ * 物理键盘输入：焦点始终在虚拟键盘上（避免被输入框束缚），
+ * 这里通过全局 keydown 捕获可打印字符与 Backspace 输入到 model。
+ * 方向键/Enter/Escape 等语义键仍由 keymap 的 activeHandler 处理。
+ */
+const onPhysicalKey = (event: KeyboardEvent): void => {
+  const { key } = event;
+  // 只处理可打印字符与退格，其他交给语义键处理（方向/Enter/Escape/menu）
+  if (key === 'Backspace') {
+    if (model.value.length) {
+      model.value = model.value.slice(0, -1);
+      emit('input', model.value);
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (key.length !== 1) return;
+  // 语义键由 keymap 拦截（Enter/Space/Escape/方向键/menu 等），这里跳过
+  if (
+    ['Enter', ' ', 'Escape', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'm', 'M'].includes(key)
+  ) {
+    return;
+  }
+  model.value += key;
   emit('input', model.value);
-};
-
-/** 物理键盘 Enter：补全未完成拼音候选后确认 */
-const onEnter = (): void => {
-  if (candidates.value.length) replacePending(candidates.value[0]);
-  emit('confirm', model.value);
+  event.preventDefault();
+  event.stopPropagation();
 };
 
 const onKey = (key: KbKey): void => {
-  // 点击虚拟键盘按键时退出物理输入模式（焦点回到虚拟键盘导航）
-  physicalInput.value = false;
   if (key.type === 'char') {
     model.value += key.value ?? '';
     emit('input', model.value);
@@ -219,10 +266,25 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
       break;
     }
     case 'back':
-      close();
+      // 物理 Backspace：删除字符；Escape/遥控返回：关闭键盘
+      if (raw.key === 'Backspace') {
+        if (model.value.length) {
+          model.value = model.value.slice(0, -1);
+          emit('input', model.value);
+        }
+      } else {
+        close();
+      }
       raw.preventDefault();
       break;
     case 'menu':
+      // 物理键盘 M 键（KeyM）应输入字母 m/M，而不是触发菜单激活
+      if (raw.code === 'KeyM') {
+        model.value += raw.key;
+        emit('input', model.value);
+        raw.preventDefault();
+        return;
+      }
       if (isKbKey) {
         if (target?.closest('.tv-keyboard__candbar')) {
           const cand = target.dataset.cand ?? '';
@@ -265,13 +327,16 @@ watch(
       model.value = props.initial;
       rebuildIndex();
       restoreHandler = setTvKeyHandler(handleTvKey);
+      // 物理键盘输入监听：捕获可打印字符（方向/Enter/Escape 等语义键由 keymap 拦截）
+      window.addEventListener('keydown', onPhysicalKey, true);
       requestAnimationFrame(() => {
-        // 优先聚焦物理输入框（支持键盘直接打字），方向键会通过焦点导航自然移入虚拟键盘
-        inputRef.value?.focus();
+        // 焦点落在虚拟键盘首个按键上，方向键可自由在键盘内导航，不再被输入框束缚
+        focusTo('kb-0-0');
       });
     } else {
       restoreHandler?.();
       restoreHandler = null;
+      window.removeEventListener('keydown', onPhysicalKey, true);
     }
   },
   { immediate: true },

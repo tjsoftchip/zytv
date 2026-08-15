@@ -5,6 +5,7 @@
     <language v-if="!isFilter('language')" class="system-function" />
     <theme v-if="!isFilter('skin')" class="system-function" />
     <lab v-if="!isFilter('lab')" class="system-function" />
+    <tv v-if="!isFilter('tv')" class="system-function" />
     <setting v-if="!isFilter('setting')" class="system-function" />
   </div>
 </template>
@@ -26,6 +27,7 @@ import Language from './components/Language.vue';
 import Setting from './components/Setting.vue';
 import Sponsor from './components/Sponsor.vue';
 import Theme from './components/Theme.vue';
+import Tv from './components/Tv.vue';
 
 const isFilter = (name: string) => {
   return props.filter.includes(name);

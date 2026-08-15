@@ -20,6 +20,7 @@ export default {
     live: 'Live',
     parse: 'Parse',
     setting: 'Setting',
+    desktop: 'Desktop Mode',
   },
   pages,
   system,

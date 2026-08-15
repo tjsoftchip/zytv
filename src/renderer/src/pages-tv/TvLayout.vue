@@ -14,6 +14,11 @@
         <span>{{ t(item.label) }}</span>
       </div>
       <div class="tv-sidebar__foot"><t-icon name="control-platform" /> 遥控器 · OK 确认 / 返回退出</div>
+      <!-- 桌面模式切换：移除 ?mode=tv 整页刷新，router 按 isTvMode() 切回桌面路由表 -->
+      <div v-focusable="{ id: 'nav-desktop' }" class="tv-nav-item" @click="goDesktop">
+        <t-icon name="desktop" />
+        <span>{{ t('nav.desktop') }}</span>
+      </div>
     </aside>
 
     <main class="tv-content">
@@ -64,5 +69,14 @@ const activeId = computed(() => {
 const go = (item: NavItem): void => {
   if (route.fullPath === item.path) return;
   router.push(item.path);
+};
+
+/** 切回桌面模式：移除 ?mode=tv 后整页刷新（router 在创建时按 isTvMode() 选路由表，必须刷新） */
+const goDesktop = (): void => {
+  const { pathname, hash } = window.location;
+  const params = new URLSearchParams(window.location.search);
+  params.delete('mode');
+  const search = params.toString();
+  window.location.href = `${pathname}${search ? `?${search}` : ''}${hash}`;
 };
 </script>

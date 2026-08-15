@@ -20,6 +20,7 @@ export default {
     live: '直播',
     parse: '解析',
     setting: '設置',
+    desktop: '桌面模式',
   },
   pages,
   system,

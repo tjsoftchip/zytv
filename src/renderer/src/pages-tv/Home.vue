@@ -88,6 +88,7 @@
       v-model:visible="showKeyboard"
       mode="text"
       :initial="keyword"
+      :suggest-api="searchSuggest"
       @input="keyword = $event"
       @confirm="onSearchConfirm"
     />
@@ -145,6 +146,21 @@ const onSearchConfirm = (value: string): void => {
   keyword.value = value.trim();
   page.value = 1;
   load();
+};
+
+/** 平台动态搜索推荐：输入首字母/关键词时返回匹配片名列表（TVBox 同款实时推荐） */
+const searchSuggest = async (q: string): Promise<string[]> => {
+  const uuid = activeSource.value?.id;
+  const wd = (q || '').trim();
+  if (!uuid || !wd) return [];
+  try {
+    const resp = await fetchCmsSearch({ uuid, wd, page: 1 });
+    return (resp?.list ?? [])
+      .map((item: any) => String(item.vod_name ?? '').trim())
+      .filter((name: string) => name.length > 0);
+  } catch {
+    return [];
+  }
 };
 
 const clearSearch = (): void => {
