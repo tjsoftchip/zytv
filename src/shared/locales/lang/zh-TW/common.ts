@@ -10,6 +10,7 @@ export default {
   back: '返回',
   prev: '上一頁',
   next: '下一頁',
+  refresh: '刷新',
   playAll: '播放全部',
   noMore: '沒有更多了',
   loading: '加載中…',

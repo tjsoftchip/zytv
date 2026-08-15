@@ -4,7 +4,7 @@
       <div class="tv-keyboard">
         <div class="tv-keyboard__preview">
           <!-- 只读展示区：物理键盘输入由 onPhysicalKey 全局监听捕获，焦点始终在虚拟键盘上导航 -->
-          <input ref="inputRef" v-model="model" class="tv-keyboard__input" type="text" readonly />
+          <input v-model="model" class="tv-keyboard__input" type="text" readonly />
         </div>
 
         <div v-if="showCandidates" class="tv-keyboard__candbar">
@@ -19,6 +19,21 @@
             {{ cand }}
           </div>
           <div v-if="!candidates.length" class="tv-cand tv-cand--empty">{{ t('common.noCandidates') }}</div>
+        </div>
+
+        <!-- 键盘模式切换栏：拼音/英文 | 数字 | 符号 -->
+        <div class="tv-keyboard__modebar">
+          <div
+            v-for="(m, mIdx) in modeItems"
+            :key="m.value"
+            v-focusable="{ id: `kb-mode-${mIdx}` }"
+            class="tv-key"
+            :class="[{ 'is-active': m.value === keyboardMode }]"
+            :data-kb-mode="m.value"
+            @click="switchKeyboardMode(m.value)"
+          >
+            {{ m.label }}
+          </div>
         </div>
 
         <div class="tv-keyboard__rows">
@@ -74,7 +89,6 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const model = ref(props.initial);
-const inputRef = ref<HTMLInputElement | null>(null);
 
 interface KbKey {
   type: 'char' | 'action';
@@ -85,17 +99,79 @@ interface KbKey {
 
 const toChar = (value: string): KbKey => ({ type: 'char', value, label: value });
 
+/** 键盘模式：字母（拼音/英文）/ 数字 / 符号 */
+type KeyboardMode = 'abc' | 'num' | 'sym';
+
+const keyboardMode = ref<KeyboardMode>('abc');
+
+const modeItems = computed(() => [
+  { value: 'abc' as KeyboardMode, label: 'ABC' },
+  { value: 'num' as KeyboardMode, label: '123' },
+  { value: 'sym' as KeyboardMode, label: '#+=' },
+]);
+
+/** 符号键（中文输入场景常用标点与英文符号） */
+const SYMBOL_KEYS = [
+  '.',
+  ',',
+  ':',
+  ';',
+  '?',
+  '!',
+  '(',
+  ')',
+  '[',
+  ']',
+  '{',
+  '}',
+  '<',
+  '>',
+  '&',
+  '=',
+  '@',
+  '#',
+  '$',
+  '%',
+  '^',
+  '*',
+  '-',
+  '_',
+  '+',
+  '/',
+  '\\',
+  '|',
+  '~',
+  '`',
+  '"',
+  "'",
+];
+
 const rows = computed<KbKey[][]>(() => {
-  if (props.mode === 'number') {
+  if (keyboardMode.value === 'num') {
     return [
-      ['1', '2', '3', '4', '5'].map(toChar),
-      ['6', '7', '8', '9', '0'].map(toChar),
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map(toChar),
       [
         { type: 'action', label: t('common.clear'), action: 'clear' },
+        { type: 'action', label: t('common.backspace'), action: 'backspace' },
+        { type: 'action', label: t('common.space'), action: 'space' },
         { type: 'action', label: t('common.confirm'), action: 'confirm' },
       ],
     ];
   }
+  if (keyboardMode.value === 'sym') {
+    return [
+      SYMBOL_KEYS.slice(0, 12).map(toChar),
+      SYMBOL_KEYS.slice(12, 24).map(toChar),
+      SYMBOL_KEYS.slice(24).map(toChar),
+      [
+        { type: 'action', label: t('common.clear'), action: 'clear' },
+        { type: 'action', label: t('common.backspace'), action: 'backspace' },
+        { type: 'action', label: t('common.space'), action: 'space' },
+        { type: 'action', label: t('common.confirm'), action: 'confirm' },
+      ],
+    ];
+  }
+  // 字母键盘：拼音/英文（含数字行，便于 URL 输入）
   return [
     ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'].map(toChar),
     ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'].map(toChar),
@@ -150,14 +226,11 @@ watch(
 
 const candidates = computed(() => {
   if (!showCandidates.value) return [];
-  // 平台动态推荐优先（实时搜索结果，覆盖新片），无结果时回退本地拼音词表
-  if (props.suggestApi) {
-    const dynamic = dynamicCandidates.value;
-    if (dynamic.length) return dynamic;
-    const fallback = searchCandidates(pending.value, 12);
-    return fallback.length ? fallback : dynamic;
-  }
-  return searchCandidates(pending.value, 12);
+  // 本地拼音匹配优先：pinyin-pro 正确理解首字母/全拼/前缀，覆盖动态词表(近期热播/搜索)与静态词表
+  const local = searchCandidates(pending.value, 12);
+  if (local.length) return local;
+  // 本地无匹配时，用平台动态搜索兜底（可能覆盖词表外的片名；注意平台按关键词搜索，对拼音命中率有限）
+  return props.suggestApi ? dynamicCandidates.value : [];
 });
 
 const replacePending = (text: string): void => {
@@ -246,7 +319,7 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
     }
     case 'confirm': {
       if (!isKbKey) {
-        focusTo(props.suggest && showCandidates.value ? 'cand-0' : 'kb-0-0');
+        focusTo(props.suggest && showCandidates.value ? 'cand-0' : 'kb-mode-0');
         raw.preventDefault();
         return;
       }
@@ -258,6 +331,13 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
           raw.preventDefault();
           return;
         }
+      }
+      // 键盘模式切换栏内确认 → 切换模式
+      const mode = target?.dataset.kbMode;
+      if (mode === 'abc' || mode === 'num' || mode === 'sym') {
+        switchKeyboardMode(mode);
+        raw.preventDefault();
+        return;
       }
       const id = (target?.dataset.focusId ?? '') as string;
       const key = keysById.get(id);
@@ -314,11 +394,45 @@ const rebuildIndex = (): void => {
   });
 };
 
+/** 键盘模式切换：切到对应模式并重建按键索引，焦点回到该模式首个键 */
+const switchKeyboardMode = (mode: KeyboardMode): void => {
+  keyboardMode.value = mode;
+  rebuildIndex();
+  requestAnimationFrame(() => focusTo('kb-mode-0'));
+};
+
 const close = (): void => {
   emit('update:visible', false);
 };
 
 let restoreHandler: (() => void) | null = null;
+
+/** 聚焦定时器：键盘 DOM 可能延迟挂载，重试直到 kb-0-0 注册成功 */
+let focusTimer: number | undefined;
+const FOCUS_RETRY_COUNT = 10;
+const FOCUS_RETRY_INTERVAL = 50;
+
+const focusKeyboard = (): void => {
+  if (focusTimer !== undefined) {
+    window.clearTimeout(focusTimer);
+    focusTimer = undefined;
+  }
+  let retry = 0;
+  const attempt = (): void => {
+    // focusTo 对未注册 id 静默失败，这里先确认注册成功再聚焦
+    if (document.querySelector('[data-focus-id="kb-0-0"]')) {
+      focusTo('kb-0-0');
+      return;
+    }
+    retry += 1;
+    if (retry < FOCUS_RETRY_COUNT) {
+      focusTimer = window.setTimeout(attempt, FOCUS_RETRY_INTERVAL);
+    } else {
+      focusTimer = undefined;
+    }
+  };
+  attempt();
+};
 
 watch(
   () => props.visible,
@@ -330,13 +444,17 @@ watch(
       // 物理键盘输入监听：捕获可打印字符（方向/Enter/Escape 等语义键由 keymap 拦截）
       window.addEventListener('keydown', onPhysicalKey, true);
       requestAnimationFrame(() => {
-        // 焦点落在虚拟键盘首个按键上，方向键可自由在键盘内导航，不再被输入框束缚
-        focusTo('kb-0-0');
+        // 焦点落在虚拟键盘首个按键上（带重试，避免 DOM 未就绪时聚焦失败）
+        focusKeyboard();
       });
     } else {
       restoreHandler?.();
       restoreHandler = null;
       window.removeEventListener('keydown', onPhysicalKey, true);
+      if (focusTimer !== undefined) {
+        window.clearTimeout(focusTimer);
+        focusTimer = undefined;
+      }
     }
   },
   { immediate: true },
@@ -359,6 +477,19 @@ watch(candidates, () => {
   color: var(--tv-text-primary);
   font-size: var(--tv-font-body);
   caret-color: var(--td-brand-color, #0052d9);
+}
+
+/* 键盘模式切换栏 */
+.tv-keyboard__modebar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--tv-spacing-xs);
+}
+
+.tv-keyboard__modebar .tv-key.is-active {
+  background: var(--td-brand-color, #0052d9);
+  color: #fff;
 }
 
 /* 键盘候选栏 */

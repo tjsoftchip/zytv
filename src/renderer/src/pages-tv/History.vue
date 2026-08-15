@@ -27,8 +27,8 @@
           <img v-if="item.videoImage" :src="item.videoImage" :alt="item.videoName" loading="lazy" />
           <t-icon v-else name="image" style="font-size: 56px; color: var(--tv-text-secondary)" />
           <span class="tv-poster__badge">{{ typeLabel(item.type) }}</span>
-          <span v-if="!item.playEnd && item.watchTime > 0" class="tv-poster__badge tv-poster__badge--progress">
-            {{ formatProgress(item.watchTime, item.duration) }}
+          <span v-if="!item.playEnd && (item.watchTime ?? 0) > 0" class="tv-poster__badge tv-poster__badge--progress">
+            {{ formatProgress(item.watchTime ?? 0, item.duration ?? 0) }}
           </span>
         </div>
         <div class="tv-poster__name">{{ item.videoName }}</div>

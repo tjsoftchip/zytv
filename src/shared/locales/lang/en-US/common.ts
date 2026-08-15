@@ -10,6 +10,7 @@ export default {
   back: 'Back',
   prev: 'Previous Page',
   next: 'Next Page',
+  refresh: 'Refresh',
   playAll: 'Play All',
   noMore: 'No more',
   loading: 'Loading…',
