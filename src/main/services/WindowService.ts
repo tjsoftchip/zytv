@@ -457,7 +457,27 @@ export class WindowService {
 
   private setupWebContentsHandlers(mainWindow: BrowserWindow) {
     mainWindow.webContents.on('will-navigate', (event, url) => {
+      // 放行 dev server 导航
       if (url.includes('localhost:5173')) {
+        return;
+      }
+
+      // 放行同源/同文件导航（如桌面↔TV 模式切换的整页刷新），其余外部导航一律拦截
+      const currentUrl = mainWindow.webContents.getURL();
+      const isSameAppNavigation = (() => {
+        try {
+          const target = new URL(url);
+          const current = new URL(currentUrl);
+          if (target.protocol === 'file:' && current.protocol === 'file:') {
+            // 打包后 file:// 模式：仅放行指向同一 renderer index.html 的导航（带 ?mode=tv 的刷新）
+            return target.pathname === current.pathname;
+          }
+          return target.origin === current.origin;
+        } catch {
+          return false;
+        }
+      })();
+      if (isSameAppNavigation) {
         return;
       }
 

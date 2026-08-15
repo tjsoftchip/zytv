@@ -71,12 +71,12 @@ const go = (item: NavItem): void => {
   router.push(item.path);
 };
 
-/** 切回桌面模式：移除 ?mode=tv 后整页刷新（router 在创建时按 isTvMode() 选路由表，必须刷新） */
+/** 切回桌面模式：移除 ?mode=tv 并定位到桌面首页 hash（#/film）后整页刷新（router 在创建时按 isTvMode() 选路由表，必须刷新） */
 const goDesktop = (): void => {
-  const { pathname, hash } = window.location;
+  const { pathname } = window.location;
   const params = new URLSearchParams(window.location.search);
   params.delete('mode');
   const search = params.toString();
-  window.location.href = `${pathname}${search ? `?${search}` : ''}${hash}`;
+  window.location.href = `${pathname}${search ? `?${search}` : ''}#/film`;
 };
 </script>

@@ -11,7 +11,8 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { loggerService } from '@logger';
 import { configManager } from '@main/services/ConfigManager';
 import { Schema } from '@main/types/server';
-import { isDev, isHeadless } from '@main/utils/systemInfo';
+import { pathExist } from '@main/utils/file';
+import { isDev } from '@main/utils/systemInfo';
 import { APP_NAME, APP_VERSION } from '@shared/config/appInfo';
 import { PORT } from '@shared/config/env';
 import { LOG_MODULE } from '@shared/config/logger';
@@ -181,15 +182,18 @@ export class FastifyService {
     // Register multipart
     await this.server!.register(fastifyMultipart);
 
-    // Register static file serving for renderer (headless/server mode)
-    if (isHeadless) {
-      const rendererRoot = resolve(process.cwd(), 'out', 'renderer');
+    // Register static file serving for renderer
+    // 桌面/服务器模式都托管页面，局域网浏览器可访问（dev 下 out/renderer 可能缺失，缺失则跳过）
+    const rendererRoot = resolve(process.cwd(), 'out', 'renderer');
+    if (await pathExist(rendererRoot)) {
       await this.server!.register(fastifyStatic, {
         root: rendererRoot,
         prefix: '/',
         decorateReply: false,
       });
       logger.info(`Serving renderer static files from ${rendererRoot}`);
+    } else {
+      logger.warn(`Renderer static files not found at ${rendererRoot}, skip static serving`);
     }
 
     // Register cache
