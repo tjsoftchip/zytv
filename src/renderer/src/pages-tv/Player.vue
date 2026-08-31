@@ -10,7 +10,6 @@
       <div class="tv-player__title">{{ title }}</div>
       <div v-focusable="{ id: 'btn-exit' }" class="tv-page-btn" @click="goBack">
         <t-icon name="chevron-left" />
-        <span>{{ t('common.back') }}</span>
       </div>
     </div>
 
@@ -26,64 +25,79 @@
       <div class="tv-player__buttons">
         <div v-focusable="{ id: 'ctrl-play' }" class="tv-ctrl is-primary" @click="togglePlay">
           <t-icon :name="isPlaying ? 'pause' : 'play'" />
-          <span>{{ isPlaying ? t('common.pause') : t('common.play') }}</span>
         </div>
 
         <template v-if="isFilm">
           <div v-focusable="{ id: 'ctrl-prev' }" class="tv-ctrl" @click="prevEpisode">
             <t-icon name="previous" />
-            <span>{{ t('common.prevEpisode') }}</span>
           </div>
           <div v-focusable="{ id: 'ctrl-next' }" class="tv-ctrl" @click="nextEpisode">
             <t-icon name="next" />
-            <span>{{ t('common.nextEpisode') }}</span>
           </div>
         </template>
 
         <div v-focusable="{ id: 'ctrl-back10' }" class="tv-ctrl" @click="seekBy(-10)">
           <t-icon name="chevron-left-double" />
-          <span>-10s</span>
         </div>
         <div v-focusable="{ id: 'ctrl-fwd10' }" class="tv-ctrl" @click="seekBy(10)">
           <t-icon name="chevron-right-double" />
-          <span>+10s</span>
         </div>
 
-        <div v-if="isFilm" v-focusable="{ id: 'ctrl-rate' }" class="tv-ctrl" @click="cycleRate">
+        <div
+          v-if="isFilm"
+          v-focusable="{ id: 'ctrl-rate' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': playbackRate !== 1 }]"
+          @click="cycleRate"
+        >
           <t-icon name="time" />
-          <span>{{ rateLabel }}</span>
         </div>
 
         <div v-focusable="{ id: 'ctrl-volume-up' }" class="tv-ctrl" @click="changeVolume(0.05)">
-          <t-icon name="sound" />
-          <span>{{ t('common.volume') }}+</span>
+          <t-icon name="sound-up" />
         </div>
         <div v-focusable="{ id: 'ctrl-volume-down' }" class="tv-ctrl" @click="changeVolume(-0.05)">
           <t-icon name="sound-down" />
-          <span>{{ t('common.volume') }}-</span>
         </div>
-        <div v-focusable="{ id: 'ctrl-volume-mute' }" class="tv-ctrl" @click="toggleMute">
+        <div
+          v-focusable="{ id: 'ctrl-volume-mute' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': isMuted }]"
+          @click="toggleMute"
+        >
           <t-icon :name="isMuted ? 'sound-mute' : 'sound'" />
-          <span>{{ isMuted ? t('common.muted') : `${Math.round(volume * 100)}%` }}</span>
         </div>
 
-        <div v-focusable="{ id: 'ctrl-skip-start' }" class="tv-ctrl" @click="skipHead">
-          <t-icon name="forward" />
-          <span>{{ t('common.skipHead') }}</span>
+        <!-- 跳片头（场记板）/ 跳片尾（落幕）：记录点对整剧所有集生效，激活态高亮表示已记录 -->
+        <div
+          v-focusable="{ id: 'ctrl-skip-start' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': skipHeadTime > 0 }]"
+          @click="skipHead"
+        >
+          <t-icon name="movie-clapper" />
         </div>
-        <div v-focusable="{ id: 'ctrl-skip-end' }" class="tv-ctrl" @click="skipTail">
-          <t-icon name="forward" />
-          <span>{{ t('common.skipTail') }}</span>
+        <div
+          v-focusable="{ id: 'ctrl-skip-end' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': skipTailTime > 0 }]"
+          @click="skipTail"
+        >
+          <t-icon name="curtain" />
         </div>
 
-        <div v-if="isFilm" v-focusable="{ id: 'ctrl-decode' }" class="tv-ctrl" @click="cycleDecode">
+        <div
+          v-if="isFilm"
+          v-focusable="{ id: 'ctrl-decode' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': decodeSoft }]"
+          @click="cycleDecode"
+        >
           <t-icon name="setting" />
-          <span>{{ decodeLabel }}</span>
         </div>
 
         <div v-if="flagList.length > 1" v-focusable="{ id: 'ctrl-source' }" class="tv-ctrl" @click="cycleSource">
           <t-icon name="swap" />
-          <span>{{ t('common.source') }}:{{ currentFlag }}</span>
         </div>
 
         <div
@@ -93,12 +107,57 @@
           @click="switchLine(1)"
         >
           <t-icon name="swap" />
-          <span>{{ t('common.line') }} {{ episodeIndex + 1 }}/{{ episodes.length }}</span>
         </div>
 
         <div v-if="isFilm" v-focusable="{ id: 'ctrl-episodes' }" class="tv-ctrl" @click="showEpisodePanel">
           <t-icon name="view-list" />
-          <span>{{ t('common.episodes') }}</span>
+        </div>
+
+        <!-- DLNA 投屏（桌面壳内可用） -->
+        <div
+          v-if="isElectron"
+          v-focusable="{ id: 'ctrl-cast' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': !!currentCastDevice }]"
+          @click="openCastPanel"
+        >
+          <t-icon name="screencast" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 投屏设备浮层 -->
+    <div v-if="showCast" class="tv-overlay">
+      <div class="tv-overlay__panel">
+        <div class="tv-subtitle">{{ t('common.cast') }}</div>
+        <div v-if="castSearching" class="tv-empty">{{ t('common.castSearching') }}</div>
+        <div v-else-if="!castDevices.length" class="tv-empty">{{ t('common.castNoDevice') }}</div>
+        <div v-else class="tv-source-panel">
+          <div
+            v-for="(device, i) in castDevices"
+            :key="device.controlUrl"
+            v-focusable="{ id: `cdev-${i}` }"
+            class="tv-source-item"
+            :class="[{ 'is-active': currentCastDevice?.controlUrl === device.controlUrl }]"
+            @click="castTo(device)"
+          >
+            {{ device.name }}
+          </div>
+        </div>
+        <div class="tv-cast-actions">
+          <div v-focusable="{ id: 'btn-cast-refresh' }" class="tv-chip" @click="searchCastDevices">
+            <t-icon name="refresh" />
+            <span>{{ t('common.refresh') }}</span>
+          </div>
+          <div
+            v-if="currentCastDevice"
+            v-focusable="{ id: 'btn-cast-stop' }"
+            class="tv-chip is-active"
+            @click="stopCast"
+          >
+            <t-icon name="stop-circle" />
+            <span>{{ t('common.castStop') }}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -113,7 +172,9 @@
           :class="[{ 'is-current': flag === currentFlag }]"
           @click="switchFlag(flag)"
         >
-          {{ flag }}
+          <span class="tv-episode-panel__flag-name">{{ flag }}</span>
+          <span v-if="flagSpeeds[flag]" class="tv-episode-panel__flag-speed">{{ flagSpeeds[flag] }}ms</span>
+          <span v-else class="tv-episode-panel__flag-speed tv-episode-panel__flag-speed--checking">…</span>
         </div>
       </div>
       <div class="tv-episode-panel__scroll">
@@ -134,6 +195,9 @@
   </div>
 </template>
 <script setup lang="ts">
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
+import { isPositiveFiniteNumber } from '@shared/modules/validate';
+import type { IDlnaDevice } from '@shared/types/dlna';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -141,11 +205,16 @@ import { useRoute, useRouter } from 'vue-router';
 import { getSettingDetail } from '@/api/setting';
 import type { IMultiPlayerOptions, MultiPlayerInstance } from '@/components/multi-player';
 import { MultiPlayer } from '@/components/multi-player';
+import { useHistory } from '@/hooks/useHistory';
 import { getTvStore } from '@/store';
 import type { TvKeyEvent } from '@/tv/keymap';
 import { defaultTvKeyHandler, focusTo, setTvKeyHandler } from '@/tv/keymap';
 import type { PlaySession, PlaySessionEpisode } from '@/tv/play';
 import { parsePlayQuery, resolvePlayUrl } from '@/tv/play';
+import { useTvSeekPreview } from '@/tv/useTvSeekPreview';
+import { useTvSkipMarks } from '@/tv/useTvSkipMarks';
+import { bridge } from '@/utils/bridge';
+import { normalRequest } from '@/utils/request';
 
 const route = useRoute();
 const router = useRouter();
@@ -164,6 +233,8 @@ const flagList = ref<string[]>([]);
 const currentFlag = ref('');
 const episodeIndex = ref(0);
 const reverse = ref(false);
+/** 各播放源的连接速度（ms），选集面板 flagbar 展示 */
+const flagSpeeds = ref<Record<string, number>>({});
 
 const episodes = computed(() => {
   const list = episodesByFlag.value[currentFlag.value] ?? [];
@@ -185,6 +256,61 @@ const switchingLine = ref(false);
 /** 播放器内核类型（设置中可选择西瓜/艺术），custom 外部播放器在 TV 模式下回退 artplayer */
 const playerType = ref<'artplayer' | 'xgplayer'>('artplayer');
 
+/** DLNA 投屏（仅桌面壳内可用；Web/服务器模式无主进程） */
+const isElectron = bridge.isElectron;
+const showCast = ref(false);
+const castSearching = ref(false);
+const castDevices = ref<IDlnaDevice[]>([]);
+/** 当前投屏目标；null 表示未投屏 */
+const currentCastDevice = ref<IDlnaDevice | null>(null);
+let castStatusTimer: number | undefined;
+/** 最近一次成功解析的播放信息（换集后更新，投屏复用） */
+let lastResolved: { url: string; headers?: Record<string, string> } | null = null;
+
+/** 站点 key（播放历史的 relateId 存的是站点 key，与桌面端一致） */
+const siteKeyOf = (uuid?: string): string => tvStore.sources.find((site) => site.id === uuid)?.key ?? '';
+
+/** 当前集的续播基准：与历史记录同集时的上次观看进度（起播位置与保存兜底） */
+let episodeStartWatchTime = 0;
+
+/** 影视会话且站点/影片信息齐全时才持久化播放历史（直播/解析暂不写入） */
+const canPersistHistory = (): boolean => isFilm.value && !!session.value?.vodId && !!siteKeyOf(session.value.uuid);
+
+const {
+  historyData,
+  getHistoryData: getPlayHistory,
+  saveHistoryData: savePlayHistory,
+  throttleSaveHistory: throttleSavePlayHistory,
+} = useHistory({
+  source: session,
+  getQuery: (s) => ({
+    relateId: siteKeyOf(s?.uuid),
+    videoId: s?.vodId ?? '',
+    type: 1,
+  }),
+  createDoc: (s) => {
+    const ep = episodes.value[episodeIndex.value];
+    const watch = currentTime.value;
+    const dur = duration.value;
+    // 刚起播尚未产生进度时沿用历史值，避免节流首拍把已有进度清零
+    const watchTime = isPositiveFiniteNumber(watch) && watch > 0 ? watch : episodeStartWatchTime;
+    return {
+      type: 1,
+      relateId: siteKeyOf(s?.uuid),
+      siteSource: currentFlag.value,
+      playEnd: isPositiveFiniteNumber(dur) && dur > 0 && watchTime >= dur,
+      videoId: s?.vodId ?? '',
+      videoImage: s?.pic || historyData.value?.videoImage || '',
+      videoName: s?.name ?? '',
+      videoIndex: ep ? `${ep.text}$${ep.link}` : '',
+      watchTime,
+      duration: isPositiveFiniteNumber(dur) ? dur : 0,
+      skipTimeInStart: 0,
+      skipTimeInEnd: 0,
+    };
+  },
+});
+
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 let rateIndex = 2;
 
@@ -198,7 +324,18 @@ const progressPercent = computed(() => {
   return Math.min(100, Math.max(0, (currentTime.value / duration.value) * 100));
 });
 const rateLabel = computed(() => `x${playbackRate.value}`);
-const decodeLabel = computed(() => (decodeSoft.value ? t('common.decodeSoft') : t('common.decodeAuto')));
+
+/**
+ * 片头/片尾记录点（按 源+影片 维度整体存储一份，对该影片所有集生效）：
+ *   localStorage["tv-skip:<uuid>:<vodId>"] = { head, tail }
+ */
+const skipStorageKey = computed(() => {
+  const s = session.value;
+  if (!s) return '';
+  return `tv-skip:${s.uuid || 'parse'}:${s.vodId || s.name || ''}`;
+});
+
+const { skipHeadTime, skipTailTime, load: loadSkipMarks, set: setSkipMark } = useTvSkipMarks(skipStorageKey);
 
 const formatTime = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) return '00:00';
@@ -234,14 +371,45 @@ const resetHideTimer = (): void => {
   }, 6000);
 };
 
+/** 防止片尾记录点触发后重复切集 */
+let tailTriggered = false;
+
 const onTimeUpdate = ({ currentTime: cur, duration: dur }: { currentTime: number; duration: number }): void => {
   currentTime.value = Number.isFinite(cur) ? cur : 0;
   duration.value = Number.isFinite(dur) ? dur : 0;
+
+  // 持久化播放进度到历史记录（节流），供跨模式/重启后续播选集与进度
+  if (canPersistHistory()) throttleSavePlayHistory();
+
+  // 跳片尾记录点：播放进度到达记录点后自动切下一集（仅影视、非最后一集、非切换中）
+  if (
+    isFilm.value &&
+    skipTailTime.value > 0 &&
+    !tailTriggered &&
+    !switchingLine.value &&
+    Number.isFinite(cur) &&
+    cur >= skipTailTime.value &&
+    episodeIndex.value < episodes.value.length - 1
+  ) {
+    tailTriggered = true;
+    showOsd(`${t('common.skipTail')} ${t('common.autoNext')}`, 1500);
+    playIndex(episodeIndex.value + 1);
+  }
 };
+
+/**
+ * 给播放器内核实例挂事件。
+ *
+ * 换集/换线路走 multi-player 的 switchUrl 复用路径（不重建实例），
+ * 必须按实例幂等：只在实例变化时绑定一次，否则处理器逐集累积，
+ * video:ended 会并发触发多次自动切集、video:error 多次切线。
+ */
+let attachedInstance: any = null;
 
 const attachInstanceEvents = (): void => {
   const ins = player()?.instance?.() as any;
-  if (!ins) return;
+  if (!ins || ins === attachedInstance) return;
+  attachedInstance = ins;
   ins.on?.('video:playing', () => {
     isPlaying.value = true;
     clearLineTimeout();
@@ -257,6 +425,8 @@ const attachInstanceEvents = (): void => {
   });
   ins.on?.('video:ended', () => {
     isPlaying.value = false;
+    // 播完立即落库，标记 playEnd（时间更新里的节流可能来不及收尾）
+    if (canPersistHistory()) savePlayHistory();
     if (isFilm.value && episodeIndex.value < episodes.value.length - 1) {
       showOsd(t('common.autoNext'), 1500);
       playIndex(episodeIndex.value + 1);
@@ -357,16 +527,26 @@ const loadEpisode = async (index: number): Promise<void> => {
   const ep = episodes.value[index];
   if (!ep) return;
 
+  // 先复位片尾触发标记：resolve 失败早退时也不能让上一次的标记卡死后续自动切集
+  tailTriggered = false;
+
   const resolved = await resolvePlayUrl(s.uuid, currentFlag.value, ep.link);
   if (!resolved.url) {
     showOsd(t('pages.player.message.noPlayUrl'));
     return;
   }
+  // 供投屏复用：把当前直链与上游 headers 暂存
+  lastResolved = { url: resolved.url, headers: resolved.headers };
 
   episodeIndex.value = index;
   tvStore.markPlayed(s.vodId ?? '', `${ep.text}$${ep.link}`);
   switchingLine.value = false;
   clearNoVideoCheck();
+
+  // 同一集的历史进度作为起播基准（换集/首播则为 0）
+  const epKeyCurrent = `${ep.text}$${ep.link}`;
+  const historyWatch = historyData.value?.videoIndex === epKeyCurrent ? Number(historyData.value?.watchTime) : 0;
+  episodeStartWatchTime = isPositiveFiniteNumber(historyWatch) ? historyWatch : 0;
 
   const options: Partial<IMultiPlayerOptions> = {
     container: 'tv-player-mse',
@@ -375,16 +555,30 @@ const loadEpisode = async (index: number): Promise<void> => {
     isLive: isLive.value,
     next: false,
     autoplay: true,
-    startTime: 0,
+    // 片头记录点直接作为起播时间（新建内核路径原生生效）；
+    // 复用内核路径（switchUrl）会忽略 startTime，由 scheduleSkipHead 兜底
+    startTime: !isLive.value ? Math.max(skipHeadTime.value, episodeStartWatchTime) : 0,
     headers: resolved.headers,
   };
   await player()?.create(options, playerType.value);
   attachInstanceEvents();
   startLineTimeout();
+  syncAudioState();
 
   if (!isLive.value) {
     player()?.setPlaybackRate(playbackRate.value);
   }
+
+  // 跳片头记录点：换集/换源后自动从片头记录点继续播放
+  scheduleSkipHead();
+};
+
+/** 回读内核真实音量/静音态（内核创建时会从本地存储恢复，与页面初值可能不一致） */
+const syncAudioState = (): void => {
+  const vol = Number(player()?.volume?.());
+  // 内核未就绪时 volume() 兜底返回 0，避免把显示音量清零
+  if (Number.isFinite(vol) && vol > 0) volume.value = vol;
+  isMuted.value = !!player()?.muted?.();
 };
 
 const togglePlay = (): void => {
@@ -418,7 +612,7 @@ const cycleRate = (): void => {
   rateIndex = (rateIndex + 1) % RATES.length;
   playbackRate.value = RATES[rateIndex];
   player()?.setPlaybackRate(playbackRate.value);
-  showOsd(`倍速 x${playbackRate.value}`);
+  showOsd(`${t('common.playbackRate')} x${playbackRate.value}`);
 };
 
 const cycleDecode = (): void => {
@@ -444,7 +638,7 @@ const switchFlag = (flag: string): void => {
   const clamped = Math.min(Math.max(oldOriginal, 0), Math.max(newLen - 1, 0));
   const newDisplay = reverse.value ? newLen - 1 - clamped : clamped;
   currentFlag.value = flag;
-  showOsd(`换源：${flag}`, 1200);
+  showOsd(`${t('common.source')}: ${flag}`, 1200);
   loadEpisode(newDisplay);
 };
 
@@ -464,22 +658,171 @@ const playIndex = (index: number): void => {
   loadEpisode(index);
 };
 
+/** 测量单个播放源当前集的连接速度（ms），失败记 0（模板显示 …） */
+const measureFlagSpeed = async (flag: string): Promise<void> => {
+  const list = episodesByFlag.value[flag] ?? [];
+  const ep = list[Math.min(episodeIndex.value, list.length - 1)] ?? list[0];
+  if (!ep?.link) {
+    flagSpeeds.value[flag] = 0;
+    return;
+  }
+  try {
+    const start = Date.now();
+    await normalRequest.request({ url: ep.link, method: 'GET', headers: { Range: 'bytes=0-1' } });
+    flagSpeeds.value[flag] = Date.now() - start;
+  } catch {
+    flagSpeeds.value[flag] = 0;
+  }
+};
+
+/** 打开选集面板时逐源测速（并发，不阻塞 UI） */
+const measureAllFlagSpeeds = (): void => {
+  flagSpeeds.value = {};
+  for (const flag of flagList.value) {
+    measureFlagSpeed(flag);
+  }
+};
+
 const showEpisodePanel = (): void => {
   showEpisode.value = true;
   if (hideTimer) window.clearTimeout(hideTimer);
+  measureAllFlagSpeeds();
   requestAnimationFrame(() => focusTo('pep-0'));
 };
 
+/** 跳片头：点击记录当前位置为片头起点（再次点击取消），对该影片所有集生效 */
 const skipHead = (): void => {
-  const target = Math.min(90, Math.max(0, (duration.value || 0) - 10));
-  player()?.seek(target);
-  showOsd(`跳过片头 → ${formatTime(target)}`);
+  // 已记录 → 取消
+  if (skipHeadTime.value > 0) {
+    setSkipMark('head', 0);
+    showOsd(`${t('common.skipHead')} ${t('common.cancel')}`, 1200);
+    return;
+  }
+  const time = currentTime.value;
+  if (time <= 0) return;
+  setSkipMark('head', time);
+  showOsd(`${t('common.skipHead')} ${formatTime(time)}`, 1500);
 };
 
+/** 跳片尾：点击记录当前位置为片尾起点（再次点击取消），对该影片所有集生效 */
 const skipTail = (): void => {
-  const target = Math.max(0, (duration.value || 0) - 60);
-  player()?.seek(target);
-  showOsd(`跳过片尾 → ${formatTime(target)}`);
+  // 已记录 → 取消
+  if (skipTailTime.value > 0) {
+    setSkipMark('tail', 0);
+    showOsd(`${t('common.skipTail')} ${t('common.cancel')}`, 1200);
+    return;
+  }
+  const time = currentTime.value;
+  if (time <= 0) return;
+  setSkipMark('tail', time);
+  showOsd(`${t('common.skipTail')} ${formatTime(time)}`, 1500);
+};
+
+/** ================ DLNA 投屏（桌面壳内可用） ================ */
+
+const stopCastPoll = (): void => {
+  if (castStatusTimer !== undefined) {
+    window.clearInterval(castStatusTimer);
+    castStatusTimer = undefined;
+  }
+};
+
+const searchCastDevices = async (): Promise<void> => {
+  castSearching.value = true;
+  try {
+    const devices = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.DLNA_SEARCH);
+    castDevices.value = Array.isArray(devices) ? devices : [];
+  } catch {
+    castDevices.value = [];
+  } finally {
+    castSearching.value = false;
+    requestAnimationFrame(() => {
+      focusTo(castDevices.value.length ? 'cdev-0' : 'btn-cast-refresh');
+    });
+  }
+};
+
+const openCastPanel = (): void => {
+  showCast.value = true;
+  searchCastDevices();
+};
+
+const closeCastPanel = (): void => {
+  showCast.value = false;
+};
+
+/** 投到选中设备：主进程转局域网流代理地址后 SetAVTransportURI+Play */
+const castTo = async (device: IDlnaDevice): Promise<void> => {
+  if (!lastResolved?.url) {
+    showOsd(t('pages.player.message.noPlayUrl'));
+    return;
+  }
+  const ep = episodes.value[episodeIndex.value];
+  try {
+    const ok = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.DLNA_CAST, {
+      deviceId: device.id,
+      url: lastResolved.url,
+      headers: lastResolved.headers ?? {},
+      title: `${title.value}${ep ? ` · ${ep.text}` : ''}`,
+    });
+    if (!ok) throw new Error('cast rejected');
+    currentCastDevice.value = device;
+    // 本地静默暂停，避免电视/本机双声
+    player()?.pause();
+    isPlaying.value = false;
+    showOsd(`${t('common.cast')}: ${device.name}`, 2000);
+    stopCastPoll();
+    castStatusTimer = window.setInterval(async () => {
+      const status = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.DLNA_STATUS);
+      if (status?.connected && status.state === 'PLAYING') showOsd(t('common.castPlaying'), 1200);
+      if (!status?.connected) stopCastPoll();
+    }, 8000);
+  } catch {
+    showOsd(t('common.castFailed'), 1500);
+  }
+};
+
+const stopCast = async (): Promise<void> => {
+  try {
+    await window.electron.ipcRenderer.invoke(IPC_CHANNEL.DLNA_CONTROL, 'stop');
+  } finally {
+    currentCastDevice.value = null;
+    stopCastPoll();
+    showOsd(t('common.castStopped'), 1500);
+  }
+};
+
+/**
+ * 片头记录点应用（选集加载后调用）：自动 seek 到片头记录点。
+ *
+ * 不能只在 create 时传 startTime：
+ * 1. 复用内核的换集路径（switchUrl）不会应用 startTime；
+ * 2. 实例 metadata 未就绪时 seek 会被静默忽略（慢源加载常见）。
+ * 因此轮询等待 duration 就绪后再 seek；已就位则跳过，避免重复 OSD。
+ */
+let skipSeekGen = 0;
+
+const scheduleSkipHead = (): void => {
+  const time = skipHeadTime.value;
+  if (!isFilm.value || time <= 0) return;
+  const gen = ++skipSeekGen;
+  let tries = 0;
+  const trySeek = (): void => {
+    // 已切换到其它集/销毁：作废本轮轮询
+    if (gen !== skipSeekGen) return;
+    const tm = player()?.time?.() as { currentTime?: number; duration?: number } | undefined;
+    const dur = Number(tm?.duration);
+    // metadata 未就绪（duration 不可用）：继续等，最多约 10s
+    if (!Number.isFinite(dur) || dur <= 0) {
+      if (++tries <= 40) window.setTimeout(trySeek, 250);
+      return;
+    }
+    // 记录点超出本集时长（各集时长不一）或已就位：不 seek
+    if (time >= dur || Number(tm?.currentTime) >= time - 1.5) return;
+    player()?.seek(time);
+    showOsd(`${t('common.skipHead')} ${formatTime(time)}`, 1000);
+  };
+  window.setTimeout(trySeek, 300);
 };
 
 const goBack = (): void => {
@@ -487,93 +830,18 @@ const goBack = (): void => {
 };
 
 /**
- * 长按快进/快退的连续触发调度。
- *
- * 按住方向键时，浏览器会以 ~500ms 的 keydown 重复间隔（repeat=true）持续派发事件。
- * 这里用显式定时器实现"间隔递减"的连续 seek：首次立即触发，随后 380ms 开始重复，
- * 每次重复后把间隔乘以 0.8（下限 90ms），模拟 TVBox 长按越按越快的体感。
+ * 长按快进/快退的连续触发调度（点按跳 10s / 长按滑动预览、松手落点）。
  */
-/** 点按跳转秒数 */
-const SEEK_STEP = 10;
-/** 长按判定阈值（ms）：按下超过该时长视为长按滑动 */
-const LONG_PRESS_DELAY = 400;
-/** 长按滑动：每个 tick 累积的秒数（模拟滑动播放条） */
-const SEEK_SLIDE_STEP = 5;
-/** 长按滑动 tick 间隔（ms） */
-const SEEK_SLIDE_INTERVAL = 120;
-
-/** 当前长按方向：1 快进 / -1 快退 / 0 无 */
-let seekDirection: 1 | -1 | 0 = 0;
-/** 长按预览目标时间（秒） */
-let seekPreviewTarget = 0;
-/** 长按判定定时器 */
-let longPressTimer: number | undefined;
-/** 长按滑动 tick 定时器 */
-let slideTimer: number | undefined;
-
-const clampTime = (t: number): number => Math.max(0, Math.min(duration.value || 0, t));
-
-/**
- * 按下方向键：
- * - 点按（400ms 内松开）：立即跳 10s
- * - 长按：进入滑动预览模式，期间只更新 OSD 目标时间、不实际 seek，
- *   直到松开按键才真正 seek 到最终位置（避免长按期间反复跳转卡顿、白传流量）
- */
-const startSeekPreview = (delta: 1 | -1): void => {
-  // keydown 会随按住持续重复触发，已在预览中则忽略
-  if (seekDirection !== 0) return;
-  seekDirection = delta;
-  seekPreviewTarget = clampTime(currentTime.value + delta * SEEK_STEP);
-
-  longPressTimer = window.setTimeout(() => {
-    longPressTimer = undefined;
-    // 进入长按滑动预览：只更新目标时间 OSD，不 seek
-    slideTimer = window.setInterval(() => {
-      seekPreviewTarget = clampTime(seekPreviewTarget + delta * SEEK_SLIDE_STEP);
-      showOsd(`${delta > 0 ? '⏩' : '⏪'} ${formatTime(seekPreviewTarget)}`, 800);
-    }, SEEK_SLIDE_INTERVAL);
-  }, LONG_PRESS_DELAY);
-};
-
-/** 松开方向键：点按立即跳 10s；长按 seek 到最终目标并停止预览 */
-const endSeekPreview = (): void => {
-  if (seekDirection === 0) return;
-  const delta = seekDirection;
-
-  if (longPressTimer !== undefined) {
-    // 点按：400ms 内松开，立即跳 10s
-    window.clearTimeout(longPressTimer);
-    longPressTimer = undefined;
-    seekBy(delta * SEEK_STEP);
-  } else if (slideTimer !== undefined) {
-    // 长按：松开时 seek 到最终目标位置
-    window.clearInterval(slideTimer);
-    slideTimer = undefined;
-    const target = clampTime(seekPreviewTarget);
-    player()?.seek(target);
-    showOsd(`${delta > 0 ? '⏩' : '⏪'} ${formatTime(target)}`, 1000);
-  }
-
-  seekDirection = 0;
-};
-
-const stopSeekLoop = (): void => {
-  if (longPressTimer !== undefined) {
-    window.clearTimeout(longPressTimer);
-    longPressTimer = undefined;
-  }
-  if (slideTimer !== undefined) {
-    window.clearInterval(slideTimer);
-    slideTimer = undefined;
-  }
-  seekDirection = 0;
-};
-
-/** keyup 兜底：松开左右方向键时结束长按预览（点按立即跳 10s / 长按 seek 到最终位置） */
-const onSeekKeyUp = (event: KeyboardEvent): void => {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-  endSeekPreview();
-};
+const {
+  start: startSeekPreview,
+  onKeyUp: onSeekKeyUp,
+  stop: stopSeekLoop,
+} = useTvSeekPreview({
+  getTime: () => currentTime.value,
+  getDuration: () => duration.value,
+  seek: (target) => player()?.seek(target),
+  showOsd,
+});
 
 /**
  * 三态状态机驱动遥控按键，显式状态切换不依赖 document.activeElement：
@@ -591,6 +859,24 @@ const onSeekKeyUp = (event: KeyboardEvent): void => {
  *     menu/back → 关闭面板回 controls 态。
  */
 const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
+  // 投屏面板态：方向/确认在浮层内导航，menu/back 关闭
+  if (showCast.value) {
+    switch (event) {
+      case 'move-up':
+      case 'move-down':
+      case 'move-left':
+      case 'move-right':
+      case 'confirm':
+        defaultTvKeyHandler(event, raw);
+        return;
+      case 'back':
+      case 'menu':
+        closeCastPanel();
+        raw.preventDefault();
+        return;
+    }
+  }
+
   // 选集面板态
   if (showEpisode.value) {
     switch (event) {
@@ -694,7 +980,7 @@ onMounted(async () => {
       uuid: '',
       flag: '',
       flagList: [],
-      episodesByFlag: { '': [{ text: '正片', link: url }] },
+      episodesByFlag: { '': [{ text: t('common.featureFilm'), link: url }] },
       index: 0,
       name: '',
       type: (type === 'live' ? 'live' : 'parse') as 'live' | 'parse',
@@ -709,6 +995,8 @@ onMounted(async () => {
   episodeIndex.value = s.index ?? 0;
   reverse.value = !!s.reverse;
   title.value = s.name;
+  // 恢复该影片的历史片头/片尾记录点（须在首次 loadEpisode 前，起播即生效）
+  loadSkipMarks();
   restoreHandler = setTvKeyHandler(handleTvKey);
 
   // 读取播放器内核设置（西瓜/艺术），custom 回退 artplayer
@@ -718,6 +1006,12 @@ onMounted(async () => {
     if (type === 'xgplayer' || type === 'artplayer') playerType.value = type;
   } catch {
     // 读取失败用默认 artplayer
+  }
+
+  // 影视会话：预载持久化播放历史（选集/进度续播与回写都依赖它，须在首集起播前完成）
+  if (s.type === 'film' && s.vodId) {
+    await tvStore.ensureSites();
+    if (siteKeyOf(s.uuid)) await getPlayHistory();
   }
 
   await loadEpisode(episodeIndex.value);
@@ -733,10 +1027,14 @@ onBeforeUnmount(() => {
   restoreHandler?.();
   window.removeEventListener('keyup', onSeekKeyUp);
   stopSeekLoop();
+  skipSeekGen++; // 作废未完成的片头 seek 轮询
   clearLineTimeout();
   clearNoVideoCheck();
+  stopCastPoll(); // 清理投屏状态轮询（电视端继续播，仅停止本地跟踪）
   if (hideTimer) window.clearTimeout(hideTimer);
   if (osdTimer) window.clearTimeout(osdTimer);
+  // 退出前把最终进度落库（跳过节流）
+  if (canPersistHistory()) savePlayHistory();
   player()?.destroy();
 });
 </script>

@@ -40,9 +40,6 @@
   --tv-radius-sm: 8px;
   --tv-radius-md: 12px;
   --tv-radius-lg: 16px;
-
-  // TV 底部控制条
-  --tv-controlbar-h: 132px;
 }
 
 /**
@@ -282,6 +279,11 @@ body.tv-mode .tv-subtitle {
   border: 2px solid var(--td-brand-color, #0052d9);
 }
 
+/* 置灰不可用（如历史页无记录时的清空按钮）：可聚焦但不响应点击 */
+.tv-chip.is-disabled {
+  opacity: 0.35;
+}
+
 .tv-chip--source {
   max-width: 320px;
 }
@@ -360,10 +362,7 @@ body.tv-mode .tv-subtitle {
 }
 
 .tv-poster__badge--progress {
-  top: auto;
-  right: auto;
-  bottom: var(--tv-spacing-xs);
-  left: var(--tv-spacing-xs);
+  inset: auto auto var(--tv-spacing-xs) var(--tv-spacing-xs);
   background: color-mix(in srgb, #000 55%, transparent);
 }
 
@@ -696,9 +695,19 @@ body.tv-mode .tv-subtitle {
   white-space: nowrap;
 }
 
+/* 播放页顶栏返回键：纯图标方形按钮 */
 .tv-player__topbar .tv-page-btn {
+  width: 52px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: rgb(255 255 255 / 18%);
   color: #fff;
+}
+
+.tv-player__topbar .tv-page-btn .t-icon {
+  font-size: 28px;
 }
 
 .tv-player__controlbar {
@@ -757,24 +766,22 @@ body.tv-mode .tv-subtitle {
   display: flex;
   gap: var(--tv-spacing-sm);
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
+/* 纯图标控制按钮：紧凑方形，保证全部按钮单行放下 */
 .tv-player .tv-ctrl {
-  min-height: 56px;
-  min-width: 72px;
-  padding: 0 var(--tv-spacing-md);
+  width: 52px;
+  height: 48px;
+  padding: 0;
   border-radius: var(--tv-radius-sm);
   background: rgb(255 255 255 / 14%);
   color: #fff;
-  font-size: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--tv-spacing-xs);
   cursor: pointer;
   user-select: none;
-  white-space: nowrap;
 }
 
 .tv-player .tv-ctrl .t-icon {
@@ -785,8 +792,24 @@ body.tv-mode .tv-subtitle {
   background: var(--td-brand-color, #0052d9);
 }
 
+/* 激活态：倍速≠1 / 静音 / 软解 / 已记录片头片尾 */
+.tv-player .tv-ctrl.is-active {
+  background: rgb(255 255 255 / 26%);
+}
+
+.tv-player .tv-ctrl.is-active .t-icon {
+  color: var(--td-brand-color, #0052d9);
+}
+
 .tv-player .tv-ctrl.is-pressed {
   background: color-mix(in srgb, var(--td-brand-color, #0052d9) 45%, #fff);
+}
+
+/* 投屏面板操作行 */
+.tv-cast-actions {
+  display: flex;
+  gap: var(--tv-spacing-sm);
+  margin-top: var(--tv-spacing-md);
 }
 
 /* 播放 OSD 提示（音量/倍速/进度） */
@@ -846,6 +869,24 @@ body.tv-mode .tv-subtitle {
   align-items: center;
   cursor: pointer;
   user-select: none;
+}
+
+/* 源按钮：源名 + 连接速度并排 */
+.tv-episode-panel__flag-name {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tv-episode-panel__flag-speed {
+  margin-left: var(--tv-spacing-sm);
+  font-size: 16px;
+  opacity: 0.75;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tv-episode-panel__flag-speed--checking {
+  opacity: 0.45;
 }
 
 .tv-episode-panel__flag.is-current {
