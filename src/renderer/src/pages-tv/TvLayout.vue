@@ -1,7 +1,7 @@
 <template>
   <div class="tv-shell">
     <aside class="tv-sidebar">
-      <div class="tv-sidebar__logo">TVBox</div>
+      <div class="tv-sidebar__logo">zytv</div>
       <div
         v-for="item in navItems"
         :key="item.id"
