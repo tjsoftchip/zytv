@@ -3,7 +3,7 @@ import minimist from 'minimist';
 
 export const parseCLIArgs = (): NativeParsedArgs => {
   return minimist(process.argv, {
-    string: ['user-data-dir', 'locale', 'js-flags', 'crash-reporter-directory'],
+    string: ['user-data-dir', 'locale', 'js-flags', 'crash-reporter-directory', 'mode'],
     boolean: ['disable-chromium-sandbox'],
     default: {
       sandbox: true,

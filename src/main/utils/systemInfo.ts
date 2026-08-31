@@ -6,6 +6,8 @@ import type { IArch, IPlatform, ISystemInfo } from '@shared/types/systemInfo';
 import { app } from 'electron';
 import macosRelease from 'macos-release';
 
+import { parseCLIArgs } from './argv';
+
 export const platform: IPlatform = (() => {
   const plat = process.platform as NodeJS.Platform | 'ohos' | 'openharmony' | 'harmonyos';
   if (plat === 'win32') return 'win32';
@@ -77,6 +79,11 @@ export const isProd: boolean = process.env.NODE_ENV === 'production';
  * 通过环境变量 ZYFUN_HEADLESS=true 启用，用于 Server 部署场景。
  */
 export const isHeadless: boolean = process.env.ZYFUN_HEADLESS === 'true';
+/**
+ * TV 模式：遥控器交互 + 全屏显示。
+ * 通过启动参数 --mode=tv 或环境变量 ZYFUN_TV_MODE=true 启用。
+ */
+export const isTvMode: boolean = process.env.ZYFUN_TV_MODE === 'true' || parseCLIArgs().mode === 'tv';
 export const isPortable: boolean = isWindows && 'PORTABLE_EXECUTABLE_DIR' in process.env; // only available on Windows
 export const isPackaged: boolean = app.isPackaged;
 

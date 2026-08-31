@@ -12,6 +12,7 @@ import {
   isMacOS,
   isMacOSTahoe,
   isPackaged,
+  isTvMode,
   isWindows,
   isWindows22H2,
 } from '@main/utils/systemInfo';
@@ -717,13 +718,14 @@ export class WindowService {
   public createMainWindow(): BrowserWindow {
     const windowName = WINDOW_NAME.MAIN;
 
+    // TV 模式：全屏显示，不使用 windowStateKeeper 的小窗口尺寸
     const mainWindowState = windowStateKeeper({
       path: APP_DATABASE_PATH,
       file: `${windowName}-window-state.json`,
       defaultWidth: this.getWindowSize(windowName, 'default').width,
       defaultHeight: this.getWindowSize(windowName, 'default').height,
-      fullScreen: false,
-      maximize: false,
+      fullScreen: isTvMode,
+      maximize: isTvMode,
     });
 
     const mainWindow = this.createWindow(windowName, {
@@ -766,12 +768,20 @@ export class WindowService {
 
     mainWindow.once('ready-to-show', () => {
       mainWindow.show();
+      // TV 模式启动后进入全屏
+      if (isTvMode) {
+        mainWindow.setFullScreen(true);
+      }
     });
 
+    // TV 模式：加载带 ?mode=tv 的 URL，使 router 切换到 TV 路由表
+    const tvModeQuery = isTvMode ? '?mode=tv' : '';
     if (!isPackaged && process.env.ELECTRON_RENDERER_URL) {
-      mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
+      mainWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}${tvModeQuery}`);
     } else {
-      mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+      mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'), {
+        search: isTvMode ? 'mode=tv' : undefined,
+      });
     }
 
     // init webview useragent
