@@ -112,6 +112,7 @@
     "@swc/core": "^1.15.43",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.7",
     "@tdesign-vue-next/chat": "^0.5.2",
+    "@testing-library/jest-dom": "^7.0.1",
     "@types/adm-zip": "^0.5.8",
     "@types/electron-localshortcut": "^3",
     "@types/fluent-ffmpeg": "^2.1.28",

@@ -56,13 +56,13 @@
   </teleport>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { moveFocus } from '@/tv/focus';
 import type { TvKeyEvent } from '@/tv/keymap';
 import { focusTo, setTvKeyHandler } from '@/tv/keymap';
-import { searchCandidates } from '@/tv/pinyin';
+import { mergeCandidates, searchCandidates } from '@/tv/pinyin';
 
 const props = withDefaults(
   defineProps<{
@@ -226,11 +226,11 @@ watch(
 
 const candidates = computed(() => {
   if (!showCandidates.value) return [];
-  // 本地拼音匹配优先：pinyin-pro 正确理解首字母/全拼/前缀，覆盖动态词表(近期热播/搜索)与静态词表
+  // 平台实时搜索结果优先：直连源站搜索接口（源站数据库自带拼音索引，TVBox 同款），
+  // 覆盖本地词表外的热播新片（如 frxxz → 凡人修仙传）；本地拼音候选即时兜底补齐。
   const local = searchCandidates(pending.value, 12);
-  if (local.length) return local;
-  // 本地无匹配时，用平台动态搜索兜底（可能覆盖词表外的片名；注意平台按关键词搜索，对拼音命中率有限）
-  return props.suggestApi ? dynamicCandidates.value : [];
+  const site = props.suggestApi ? dynamicCandidates.value : [];
+  return mergeCandidates(site, local, 12);
 });
 
 const replacePending = (text: string): void => {
@@ -249,6 +249,9 @@ const pickCandidate = (cand: string): void => {
  * 方向键/Enter/Escape 等语义键仍由 keymap 的 activeHandler 处理。
  */
 const onPhysicalKey = (event: KeyboardEvent): void => {
+  // 语义键已由先注册的 keymap 监听处理并 preventDefault，这里只补录可打印字符，
+  // 否则同一 Backspace 会被两处各删一次字符
+  if (event.defaultPrevented) return;
   const { key } = event;
   // 只处理可打印字符与退格，其他交给语义键处理（方向/Enter/Escape/menu）
   if (key === 'Backspace') {
@@ -434,6 +437,21 @@ const focusKeyboard = (): void => {
   attempt();
 };
 
+/** 还原全局按键处理器与物理键盘监听，清掉挂起的定时器 */
+const teardown = (): void => {
+  restoreHandler?.();
+  restoreHandler = null;
+  window.removeEventListener('keydown', onPhysicalKey, true);
+  if (focusTimer !== undefined) {
+    window.clearTimeout(focusTimer);
+    focusTimer = undefined;
+  }
+  if (suggestTimer !== undefined) {
+    window.clearTimeout(suggestTimer);
+    suggestTimer = undefined;
+  }
+};
+
 watch(
   () => props.visible,
   (visible) => {
@@ -448,13 +466,7 @@ watch(
         focusKeyboard();
       });
     } else {
-      restoreHandler?.();
-      restoreHandler = null;
-      window.removeEventListener('keydown', onPhysicalKey, true);
-      if (focusTimer !== undefined) {
-        window.clearTimeout(focusTimer);
-        focusTimer = undefined;
-      }
+      teardown();
     }
   },
   { immediate: true },
@@ -464,6 +476,10 @@ watch(
 watch(candidates, () => {
   if (props.visible) rebuildIndex();
 });
+
+// 组件卸载兜底：键盘可见状态下路由切换时，visible watcher 不会触发 false 分支，
+// 不清理会永久劫持 TV 按键映射并泄漏全局监听
+onUnmounted(teardown);
 </script>
 <style lang="less" scoped>
 /* 物理键盘输入框（预览区） */

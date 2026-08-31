@@ -1,10 +1,9 @@
 /**
  * 拼音辅助：基于 pinyin-pro 的 中文/首字母 输入候选与本地匹配。
  *
- * - searchCandidates: 输入的字母（首字母或全拼）→ 可选中文词/单字
- * - pinYinFilter: 用拼音/首字母对已有列表做本地过滤（用于搜索结果为空时的兜底）
+ * searchCandidates: 输入的字母（首字母或全拼）→ 可选中文词/单字
  */
-import { match, pinyin } from 'pinyin-pro';
+import { match, pinyin, polyphonic } from 'pinyin-pro';
 
 /** 常见片名/词组（按拼音匹配候选，兼容首字母与全拼） */
 const PHRASES = [
@@ -277,13 +276,7 @@ const PHRASES = [
   '中国',
   '香港',
   '台湾',
-  '新闻',
-  '体育',
-  '电影',
   '电视',
-  '电视剧',
-  '综艺',
-  '动漫',
   '动画',
 
   '儿童',
@@ -296,23 +289,14 @@ const PHRASES = [
   '旅游',
   '美食',
   '购物',
-  '天气',
   '财经',
 
   '军事',
   '国际',
   '综合',
   '高清',
-  '我们',
-  '你们',
-  '他们',
   '大家',
-  '今天',
-  '明天',
-  '昨天',
-  '现在',
 
-  '时间',
   '世界',
   '人民',
   '国家',
@@ -324,9 +308,113 @@ const PHRASES = [
   '深圳',
 ];
 
+/** 常用词组（日常输入高频词，全拼/首字母均可命中；与片名词组并列供候选，内部已去重） */
+const COMMON_PHRASES = [
+  '我们',
+  '你们',
+  '他们',
+  '咱们',
+  '自己',
+  '别人',
+  '什么',
+  '怎么',
+  '怎么样',
+  '为什么',
+  '哪个',
+  '哪里',
+  '哪些',
+  '谁',
+  '多少',
+  '怎样',
+  '知道',
+  '可以',
+  '需要',
+  '应该',
+  '可能',
+  '谢谢',
+  '再见',
+  '你好',
+  '早上好',
+  '晚上好',
+  '晚安',
+  '请问',
+  '对不起',
+  '没关系',
+  '帮助',
+  '喜欢',
+  '想要',
+  '觉得',
+  '认为',
+  '希望',
+  '欢迎',
+  '恭喜',
+  '快乐',
+  '幸福',
+  '健康',
+  '平安',
+  '顺利',
+  '成功',
+  '加油',
+  '努力',
+  '奋斗',
+  '坚持',
+  '注意',
+  '小心',
+  '放心',
+  '开心',
+  '高兴',
+  '生气',
+  '难过',
+  '害怕',
+  '担心',
+  '着急',
+  '麻烦',
+  '辛苦',
+  '不好意思',
+  '没问题',
+  '开始',
+  '结束',
+  '继续',
+  '暂停',
+  '播放',
+  '退出',
+  '返回',
+  '首页',
+  '搜索',
+  '设置',
+  '下载',
+  '收藏',
+  '历史',
+  '直播',
+  '电影',
+  '电视剧',
+  '综艺',
+  '动漫',
+  '体育',
+  '新闻',
+  '天气',
+  '时间',
+  '今天',
+  '明天',
+  '昨天',
+  '现在',
+  '马上',
+  '一会儿',
+  '等一下',
+  '好的',
+  '不行',
+  '随便',
+  '算了',
+  '拜拜',
+];
+
 /** 常用汉字（用于单字候选，运行时按拼音自动分组） */
 const HANZI_COMMON =
-  '的一是不在有人和这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近矿千周委素技备半办青省列习响约支般史感劳便团往酸历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严龙飞大小中上下左右东西南北前后春夏秋冬红黄蓝绿白黑金木水火土风云雷电雪霜雨晴阴晴明暗光明黑暗青山白云蓝天海洋江河湖海城市乡村田野生灵树林草木花鸟兽鱼虫马牛羊鸡犬猪鸭猫兔虎狮象狼狐狸熊猴蛇龟虾蟹';
+  '的一是不在有人和这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近矿千周委素技备半办青省列习响约支般史感劳便团往酸历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严龙飞大小中上下左右东西南北前后春夏秋冬红黄蓝绿白黑金木水火土风云雷电雪霜雨晴阴晴明暗光明黑暗青山白云蓝天海洋江河湖海城市乡村田野生灵树林草木花鸟兽鱼虫马牛羊鸡犬猪鸭猫兔虎狮象狼狐狸熊猴蛇龟虾蟹' +
+  // 补充常用字（家庭/生活/动作/情绪/问答等高频字，按常用度补充）
+  '爸妈哥姐弟妹爷爷奶奶叔叔阿姨舅舅姑姑丈夫妻子儿子女儿孩子朋友同学老师医生护士警察司机工人农民老板员工公司学校医院银行商店超市市场车站机场酒店饭店餐厅厨房客厅卧室阳台窗户房门桌椅板凳床铺被子枕头衣服裤子鞋子袜子帽子手套毛巾牙刷杯子筷子碗盘锅铲勺饭茶肉菜蛋奶果糖盐醋油酱酒烟药车船飞机路桥城乡镇村省市县区街道楼房房间隔壁邻居左右前后上下里外东西南北春夏秋冬早晚午夜里外中间旁边上面下面前面后面左边右边这边那边这里那里哪里什么怎么怎样多少几些哪谁自己别人大家我们你们他们咱们这那该要能会想觉得知道认为希望喜欢需要应该可以可能必须愿意打算准备开始结束继续完成停止帮助支援照顾保护爱护教育培养训练锻炼休息睡觉醒来起床吃饭喝水洗澡洗衣服打扫收拾整理放拿给送接还借要买卖开关开关门窗灯电器电视电脑手机电话网络游戏音乐电影视频照片信件快递包裹礼物祝贺恭喜快乐幸福健康平安顺利成功失败错误问题答案方法思路想法计划目标方向未来现在过去时间日期年月日星期时分秒早晨上午中午下午傍晚晚上半夜凌晨天气温度冷热暖凉晴阴雨雪风霜雷电云雾霞虹空气阳光月光星光风景颜色红橙黄绿青蓝紫黑白灰金银铜铁锡铅锌铝镁钠钙钾硅磷硫碳氮氧氢氦氖氩氪氙氡水火山石沙泥尘灰垃圾废物垃圾袋垃圾桶洗手间卫生间厕所厨房阳台楼道电梯楼梯台阶坡路桥涵洞隧道地铁公交出租自行车摩托车三轮车卡车客车轿车跑车越野房车救护车消防车警车军车坦克飞机直升机火箭卫星飞船空间站宇航员航天员飞行员船长水手士兵将军警察法官律师医生护士教师学生教授博士硕士学士专家学者作家诗人画家音乐家歌唱家演员导演编剧摄影师记者编辑出版发行印刷书籍报纸杂志期刊文章段落章节页数目录序言前言后记附录索引参考文献注释脚注标题主题内容概要摘要简介评论评价批评表扬赞美鼓励支持反对同意否定肯定确认否定疑问陈述感叹命令请求建议提醒警告通知告知说明讲解演示实验观察测量计算分析比较判断决策选择决定安排计划组织管理指挥协调配合合作交流沟通联系交往互动参与贡献付出努力奋斗拼搏进取开拓创新改革革命建设发展进步提高增长增加减少降低提升改善优化调整适应配合协作团结互助友爱和平幸福快乐健康长寿安康吉祥如意万事顺利心想事成美梦成真生日快乐新年快乐圣诞快乐节日快乐' +
+  // 补充第二批常用字（校验遗漏的常用字）
+  '笔跟随短慢坏旧昨谢谢谊谅谅打扰麻烦辛苦劳累疲惫饥饿渴困乏懒勤勇敢胆小聪明愚蠢善良恶毒温柔暴躁谦虚骄傲诚实虚伪朴素华丽整洁凌乱清楚模糊简单复杂容易困难轻松紧张严肃活泼安静热闹冷清干净肮脏新鲜腐烂香甜苦涩辛辣咸淡浓稀厚薄深浅宽窄长短高低胖瘦强弱软硬干湿滑涩锋利迟钝灵巧笨拙美丽丑陋年轻年老成熟幼稚先进落后发达贫穷富裕繁忙空闲忙碌悠闲迅速缓慢立即马上经常偶尔总是常常一直从未忽然突然仍然依然终于最后最初首先其次然后并且或者因为所以虽然但是然而如果假如否则既然即使尽管无论不管只要除非不仅而且还是或是以及及其关于对于按照通过根据依靠依赖使用运用利用作用效果影响变化发展运动静止存在消失出现产生形成造成导致引起发生进行完成结束开始继续停止休息工作学习生活娱乐旅游度假休息放松充电恢复更新升级改进改善优化调整适应配合协作团结互助和平幸福快乐健康长寿平安顺利成功失败错误正确准确精确细致认真仔细马虎草率随便严肃严谨规范标准合格优秀良好一般较差低劣中等上等一等二等三等甲等乙等丙等丁等高级中级低级顶级超极超等超值特价优惠打折促销活动福利奖励惩罚表扬批评指责称赞羡慕嫉妒仇恨愤怒悲伤忧愁烦恼痛苦快乐幸福高兴开心兴奋激动紧张害怕恐惧担心焦虑不安平静安宁宁静淡泊从容洒脱豁达开朗乐观积极消极被动主动自动手动遥控智能智慧聪明才智能力本领技术技能知识学问见识阅历经验教训启发教导指导指引引领带头示范榜样模范先锋典型代表象征标志符号信号信息数据资料文档文件档案记录登记注册登录退出关闭打开保存删除修改添加编辑复制粘贴剪切撤销重做查找替换选择全部取消确定返回前进后退上一步下一步首页末页上一页下一页翻页跳转刷新停止加载等待处理完成';
 
 let syllableToChars: Record<string, string[]> | null = null;
 
@@ -370,44 +458,154 @@ function getSyllableToChars(): Record<string, string[]> {
   return map;
 }
 
-/** 是否为纯 latin 字母的待拼写片段 */
-export function isPendingPinyin(text: string): boolean {
-  return /^[a-z0-9]+$/i.test(text);
+/** 候选名音节缓存：仅对命中候选懒计算，避免每次键入都全量转换词表 */
+const syllableCache = new Map<string, string[]>();
+
+function getSyllables(name: string): string[] {
+  const hit = syllableCache.get(name);
+  if (hit) return hit;
+  const syls = pinyin(name, { type: 'array', toneType: 'none' });
+  if (syllableCache.size > 5000) syllableCache.clear();
+  syllableCache.set(name, syls);
+  return syls;
 }
 
-/** 输入字母（首字母/全拼）→ 中文候选（词语优先，其次单字） */
+/**
+ * 候选名多音字读音集合缓存：pinyin-pro 默认只取单读音（"传"→chuan），
+ * 多音字（"传"还读 zhuàn、"没"读 mò、"大"读 dài）的其它读音需要
+ * polyphonic 才能拿到——否则"凡人修仙传"的 z 首字母永远无法对齐。
+ * polyphonic 对非汉字（"A"、数字）原样透传，对含字母的片名（"哆啦A梦"）也安全。
+ */
+const variantCache = new Map<string, string[][]>();
+
+function getSyllableVariants(name: string): string[][] {
+  const hit = variantCache.get(name);
+  if (hit) return hit;
+  let syls: string[][];
+  try {
+    // type: 'array' 返回每字读音集合 [["chuan","zhuan"]]；
+    // 缺省时返回扁平 ["chuan zhuan"]（多读音空格连接在单个字符串里）
+    syls = polyphonic(name, { type: 'array', toneType: 'none' });
+  } catch {
+    syls = getSyllables(name).map((s) => [s]);
+  }
+  // 非汉字字符（A、数字等）不是音节，过滤掉避免首字母误匹配
+  const clean = syls
+    .filter((variants) => variants.length > 0)
+    .map((variants) => variants.filter((v) => /^[a-z]+$/.test(v)));
+  if (variantCache.size > 5000) variantCache.clear();
+  variantCache.set(name, clean);
+  return clean;
+}
+
+/**
+ * 把查询字母贪心对齐到音节读音序列（每个位置可取该字任一读音），优先级：
+ * 整音节(全拼) > 音节前缀收尾(全拼输入中途) > 首字母。
+ * 返回被跳过的音节数：0 = 查询字母严格按顺序逐字命中开头连续音节
+ * （如输入 fr → 夫人 fu+ren、芙蓉 fu+rong）；>0 = 中间跳过了音节
+ * （如 非自然死亡 fei·zi·ran 命中 fr）；null = 无法对齐。
+ * 多音字按所有读音尝试（如"传" chuan/zhuàn 均可命中 c/z），避免"凡人修仙传 frxxz"漏配。
+ */
+function alignQuery(variants: string[][], q: string): number | null {
+  let qi = 0;
+  let skips = 0;
+  for (const vs of variants) {
+    if (qi >= q.length) break;
+    let matched = false;
+    for (const syl of vs) {
+      // 整个音节匹配（全拼）
+      if (q.startsWith(syl, qi)) {
+        qi += syl.length;
+        matched = true;
+        break;
+      }
+      // 查询剩余部分是当前音节的前缀（全拼输入到一半），消费后即结束
+      const rest = q.slice(qi);
+      if (rest.length < syl.length && syl.startsWith(rest)) {
+        qi = q.length;
+        matched = true;
+        break;
+      }
+      // 首字母匹配
+      if (q[qi] === syl[0]) {
+        qi += 1;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) skips += 1;
+  }
+  return qi >= q.length ? skips : null;
+}
+
+/**
+ * 输入字母（首字母/全拼）→ 中文候选，严格按拼音顺序排列：
+ * 1. 与输入逐字对应的组合优先（fr → f 开头字 + r 开头字的组合），
+ *    跳过音节的宽泛命中（非自然死亡 f·z·r 命中 fr）一律排后；
+ * 2. 同级内按整词无调拼音的字母序排列（faren 法人 < fanren 犯人 < feiren 飞人 < furen 夫人）。
+ */
 export function searchCandidates(letters: string, limit = 14): string[] {
   const q = (letters || '').trim().toLowerCase();
   if (!q) return [];
-  const result: string[] = [];
 
-  // 1. 动态词表优先：站点热播/搜索结果注入的片名，覆盖最新内容（TVBox 同款思路）
-  for (const name of dynamicNames) {
-    if (result.length >= limit) break;
-    if (name.length > 1 && match(name, q) && !result.includes(name)) result.push(name);
-  }
+  // 词组匹配要求从词首开始（match 返回位置数组含 0 才是前缀匹配）。
+  // pinyin-pro 的 match 是任意位置子串匹配：输入 men 会命中"哆啦A梦/盗梦空间"
+  // （"梦"拼音 meng 含 men）等无关词，必须过滤。
+  const prefixMatch = (name: string): boolean => {
+    const pos = match(name, q);
+    return Array.isArray(pos) && pos.length > 0 && pos[0] === 0;
+  };
 
+  // 先全量收集去重再统一排序——不能边收集边截断，否则顺序由词表注入顺序决定
+  const seen = new Set<string>();
+  const pool: string[] = [];
+  const collect = (names: string[]): void => {
+    for (const name of names) {
+      if (pool.length >= 200) break;
+      if (name.length <= 1 || seen.has(name) || !prefixMatch(name)) continue;
+      seen.add(name);
+      pool.push(name);
+    }
+  };
+  // 1. 动态词表优先收集：站点热播/搜索结果注入的片名，覆盖最新内容
+  collect(dynamicNames);
   // 2. 静态常见片名兜底
-  for (const phrase of PHRASES) {
-    if (result.length >= limit) break;
-    if (phrase.length > 1 && !result.includes(phrase) && match(phrase, q)) result.push(phrase);
+  collect(PHRASES);
+  // 2.5 日常高频词组（什么/怎么/为什么/谢谢/再见 等）
+  collect(COMMON_PHRASES);
+
+  // 3. 单字候选：输入恰好是完整音节时（如 men → 门/们；多音字按首个读音命中）
+  let chars: string[] = [];
+  if (/^[a-z]+$/.test(q)) {
+    chars = getSyllableToChars()[q] ?? [];
   }
 
-  if (result.length < limit) {
-    const chars = getSyllableToChars()[q] ?? [];
-    for (const ch of chars) {
-      if (result.length >= limit) break;
-      if (!result.includes(ch)) result.push(ch);
+  // 统一打分排序：跳过音节数升序 → 整词无调拼音字母序；对齐失败（多音字）保留但垫底
+  const scored = [...pool, ...chars].map((name) => {
+    const variants = getSyllableVariants(name);
+    return {
+      name,
+      skips: alignQuery(variants, q) ?? Number.MAX_SAFE_INTEGER,
+      key: variants.map((vs) => vs[0] ?? '').join(''),
+    };
+  });
+  scored.sort((a, b) => a.skips - b.skips || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return scored.slice(0, limit).map((c) => c.name);
+}
+
+/**
+ * 候选合并：源站实时搜索结果在前、本地拼音候选兜底在后，去重保序并截断。
+ * TVBox 同款实时搜索依赖源站拼音索引，本地词表只做即时补位，
+ * 因此源站结果不能被本地结果遮蔽（旧逻辑 local 非空即 return 会吞掉实时结果）。
+ */
+export function mergeCandidates(site: string[], local: string[], limit = 12): string[] {
+  const seen = new Set<string>();
+  const merged: string[] = [];
+  for (const name of [...site, ...local]) {
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      merged.push(name);
     }
   }
-  return result;
+  return merged.slice(0, limit);
 }
-
-/** 用拼音/首字母对本地列表做过滤（返回命中的名称集合） */
-export function pinYinFilter<T = string>(names: string[], letters: string): T[] {
-  const q = (letters || '').trim().toLowerCase();
-  if (!q) return names as T[];
-  return names.filter((name) => match(name, q)) as T[];
-}
-
-export { match };
