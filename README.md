@@ -1,70 +1,25 @@
-<div align="right">
-  <details>
-    <summary >🌐 Language</summary>
-    <div>
-      <div align="center">
-        <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=en">English</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=zh-CN">简体中文</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=zh-TW">繁體中文</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=ja">日本語</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=ko">한국어</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=hi">हिन्दी</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=th">ไทย</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=fr">Français</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=de">Deutsch</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=es">Español</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=it">Italiano</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=ru">Русский</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=pt">Português</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=nl">Nederlands</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=pl">Polski</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=ar">العربية</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=fa">فارسی</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=tr">Türkçe</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=vi">Tiếng Việt</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=id">Bahasa Indonesia</a>
-        | <a href="https://openaitx.github.io/view.html?user=Hiram-Wong&project=zyfun&lang=as">অসমীয়া</
-      </div>
-    </div>
-  </details>
-</div>
-
-<p align="center">
-  <a href="https://github.com/Hiram-Wong/zyfun/releases">
-    <!-- <img src="https://github.com/Hiram-Wong/zyfun/blob/main/build/icon.png?raw=true" width="150" height="150" alt="banner" /> -->
-    <img width="128" src="https://s2.loli.net/2024/02/29/7Q1nVbhkHdSmo5D.png">
-    <br>
-  </a>
-</p>
-
 <div align="center">
 
-[![][github-release-shield]][github-release-link]
-[![][github-nightly-shield]][github-nightly-link]
-[![][github-license-shield]][github-license-link]
-[![][fossa-shield]][fossa-link]
-[![][telegram-shield]][telegram-link]
-[![][sponsor-shield]][sponsor-link]
+# 🎬 zytv
 
-</div>
-<div align="center">
+**一款免费、极简、全能的跨平台影音管家**
 
-[![][readmex-shield]][readmex-link]
-[![][deepwiki-shield]][deepwiki-link]
-[![][zread-shield]][zread-link]
+一站式管理 T1-T4 全类型影视资源，内置多核播放器随心切换，支持桌面 / Server / TV 三种运行模式。用观影发现世界！
 
-</div>
-<div align="center">
-
-[![][rank-hellogithub-shield]][rank-hellogithub-link]
-[![][rank-trendshift-shield]][rank-trendshift-link]
-[![][rank-producthunt-shield]][rank-producthunt-link]
+[![GitHub Release](https://img.shields.io/github/v/release/tjsoftchip/zytv?label=Release&logo=github)](https://github.com/tjsoftchip/zytv/releases)
+[![GitHub License](https://img.shields.io/github/license/tjsoftchip/zytv?label=License&logo=gnu)](https://github.com/tjsoftchip/zytv/blob/main/LICENSE.txt)
 
 </div>
 
-# 软件介绍
+## 📖 软件介绍
 
-zyfun是一款免费、极简、全能的跨平台影音管家，一站式管理 T1-T4 全类型资源，内置多核播放器随心切换。独家老板键，一键隐身摸鱼无忧。用观影发现世界！
+zytv 是基于 [zyfun](https://github.com/Hiram-Wong/zyfun) 深度定制的跨平台影音播放工具，延续了原项目的极简理念与强大的资源聚合能力，并在此基础上：
+
+- 新增 **TV 模式**：面向电视终端的遥控器交互界面，支持 HDMI 电视 + 遥控器使用
+- 新增 **Server / Headless 模式**：可在无桌面环境的服务器上运行，浏览器访问全部功能
+- 新增 **DLNA 投屏**：局域网发现电视/音箱设备，一键投屏播放
+- 新增 **TVBox 网关**：将本机影视源/解析源/直播以 TVBox 标准格式输出，Android 端 TVBox 类 App 可直接接入
+- 新增 **极简门户（legacy）**：服务端渲染纯 HTML，老电视自带浏览器可直接使用
 
 <details>
 <summary>展开查看软件截图</summary>
@@ -77,13 +32,23 @@ zyfun是一款免费、极简、全能的跨平台影音管家，一站式管理
 
 </details>
 
+## ✨ 功能特性
+
+- **全类型资源聚合**：支持 T1-T4 全类型资源（XML / JSON / CatVod / DrPy / Alist 等），内置多核播放器随心切换
+- **三模式一体**：桌面（默认）/ Server（headless）/ TV 三种运行模式共用一套代码，环境变量与 URL 参数一键切换
+- **TV 模式遥控交互**：方向键焦点导航、软键盘拼音搜索（支持多音字）、跳片头/片尾记录点、播放源测速、DLNA 投屏
+- **Server 模式**：无桌面服务器部署，浏览器使用全部功能，支持 Bearer token 鉴权与 Docker 一键部署
+- **TVBox 网关**：输出标准 TVBox 配置，Android 端 App 直接填地址接入
+- **极简门户**：老电视浏览器零 JS 访问
+- **独家老板键**：一键隐身，摸鱼无忧
+- **跨平台**：Windows / macOS / Linux
+
 ## 🌴 注意事项
 
-- 仅此Github发布，请勿上当受骗；请各管理者不要宣传及引流本软件。
-- 强烈倡导合法观影，本软件仅作为播放工具，不涉及资源存储或分发。
-- 仅供个人学习交流之用，24小时内请自觉卸载，勿作商业用途。
-- 前身来源于[ZY-Player](https://github.com/Hunlongyu/ZY-Player)，图标由@fourbeauty设计。
+- 强烈倡导合法观影，本软件仅作为**播放工具**，不涉及资源存储或分发。
+- 仅供个人学习交流之用，24 小时内请自觉卸载，勿作商业用途。
 - 在开始使用前，请务必详读并同意用户协议，确保遵守相关规定。
+- 本项目为个人学习项目，请在遵守当地法律法规的前提下使用。
 
 ## 💻 跨平台说明
 
@@ -96,22 +61,16 @@ zyfun是一款免费、极简、全能的跨平台影音管家，一站式管理
 - **Windows**:
   - 数据库/文件/插件/日志 路径: `%USERPROFILE%\AppData\Roaming\zyfun\`
   - 二进制 路径: `%USERPROFILE%\.zy\bin\`
-  <!-- - **OpenHarmony**:
-  - 数据库/文件/插件/日志 路径: `/data/storage/zyfun/base/files/log`
-  - 二进制 路径: `~/.zy/bin/`-->
 
 ## 🛠️ 下载安装
 
-> **开发版下载**: 需登录Github账号
+> **最低要求**: 和 chromium 内核要求保持一致
 
-> **最低要求**: 和chromium内核要求保持一致
-
-| 操作系统 | x64 | arm64 | loong64 | 发行版                                                                                                                                                                                                                      | 开发版                                                                            | 最低要求   |
-| :------: | :-: | :---: | :-----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------- |
-| Windows  | ✅  |  ✅   |   ➖    | [GitHub](https://github.com/Hiram-Wong/zyfun/releases)                                                                                                                                                                      | [GitHub](https://github.com/Hiram-Wong/zyfun/actions/workflows/nightly-build.yml) | >= win10   |
-|  MacOS   | ✅  |  ✅   |   ➖    | [GitHub](https://github.com/Hiram-Wong/zyfun/releases)                                                                                                                                                                      | [GitHub](https://github.com/Hiram-Wong/zyfun/actions/workflows/nightly-build.yml) | >= macOS12 |
-|  Linux   | ✅  |  ✅   |   ❌    | [GitHub](https://github.com/Hiram-Wong/zyfun/releases) <br/> [如意玲珑应用商店](https://store.linyaps.org.cn/) <br/> [AUR软件包](https://aur.archlinux.org/packages?O=0&SeB=nd&K=zyfun&outdated=&SB=p&SO=d&PP=50&submit=Go) | [GitHub](https://github.com/Hiram-Wong/zyfun/actions/workflows/nightly-build.yml) |            |
-| Harmony  | ❌  |  ❌   |   ➖    |                                                                                                                                                                                                                             |                                                                                   |
+| 操作系统 | x64 | arm64 | 发行版 | 最低要求 |
+| :------: | :-: | :---: | ------ | -------- |
+| Windows  | ✅  |  ✅   | [GitHub Releases](https://github.com/tjsoftchip/zytv/releases) | >= win10 |
+|  MacOS   | ✅  |  ✅   | [GitHub Releases](https://github.com/tjsoftchip/zytv/releases) | >= macOS12 |
+|  Linux   | ✅  |  ✅   | [GitHub Releases](https://github.com/tjsoftchip/zytv/releases) | |
 
 <details>
 <summary>展开查看安装问题</summary>
@@ -173,6 +132,183 @@ sudo yum install xdg-utils
 ```
 
 </details>
+
+## 🚀 运行模式
+
+本项目支持三种运行模式，共用一套代码，通过环境变量和 URL 参数切换。
+
+### 模式总览
+
+| 模式 | 启动命令 | 用户访问方式 | 适用场景 |
+|------|---------|------------|---------|
+| 桌面模式（默认） | `pnpm dev` | Electron 窗口 | 本地日常使用、开发调试 |
+| Server / Headless 模式 | `pnpm dev:server` | 浏览器访问 `http://server:9978/` | Ubuntu Server 部署、对外 Web 服务 |
+| TV 模式 | `pnpm dev:tv` | HDMI 电视 + 遥控器 | 电视终端、无完整桌面环境 |
+
+> 需要 Node ≥24.11.1 <24.16.0、pnpm 11.8.0（见 `package.json` `engines` 与 `packageManager`）。首次使用前务必 `cp .env.example .env`。
+
+### 一、桌面模式（默认）
+
+原有 Electron 桌面应用模式，代码路径完全不变。
+
+```bash
+pnpm install          # 首次安装依赖
+pnpm dev              # 启动开发服务器，自动打开 Electron 窗口
+```
+
+- Fastify HTTP 服务监听 `http://127.0.0.1:9978`（端口由 `.env` 的 `VITE_API_PORT` 控制）。
+- Electron 主窗口加载渲染层，前端通过 HTTP 调用后端 API。
+- 系统级功能（托盘、菜单、全局快捷键、原生文件对话框）全部可用。
+
+#### 生产构建
+
+```bash
+pnpm build            # typecheck + electron-vite build
+pnpm build:win        # 构建 Windows 安装包
+pnpm build:mac        # 构建 macOS（dmg/zip）
+pnpm build:linux      # 构建 Linux（AppImage/deb/rpm）
+```
+
+#### 测试与质量检查
+
+```bash
+pnpm test             # vitest run --silent，多项目（main/renderer/shared/scripts）
+pnpm lint             # eslint --max-warnings 0（零容忍）
+pnpm stylelint        # 样式检查
+pnpm typecheck        # tsgo + vue-tsc 类型检查
+pnpm build:check      # lint + test（提交前必跑）
+```
+
+### 二、Server / Headless 模式
+
+在无桌面环境的服务器上运行，对外提供 Web 服务。用户通过浏览器使用全部功能。
+
+#### 开发
+
+```bash
+pnpm dev:server       # 等价于 ZYFUN_HEADLESS=true ELECTRON_DISABLE_SANDBOX=1 electron-vite dev
+```
+
+启动后：
+- 跳过 `BrowserWindow` / 托盘 / 菜单创建。
+- Fastify 监听 `0.0.0.0:9978`，对外可访问。
+- 渲染产物通过 `@fastify/static` 托管在 `/`。
+
+**dev 模式访问地址**：
+- 渲染层（Vite dev server，实时 HMR）：`http://localhost:5173/`
+- Fastify 静态托管（需已产出 `out/renderer`）：`http://localhost:9978/`
+
+#### 启用 API 鉴权
+
+```bash
+ZYFUN_HEADLESS=true \
+ZYFUN_API_TOKEN=your-secret-token \
+pnpm dev:server
+```
+
+- 仅 `/api/*` 路由需要 Bearer token；静态资源（`/`、`/assets/`）、Swagger（`/docs`）不鉴权。
+- 前端请求需在 header 带 `Authorization: Bearer your-secret-token`。
+
+#### 生产构建与运行
+
+```bash
+pnpm build:server          # 等价于 ZYFUN_HEADLESS=true pnpm build
+pnpm build:linux:server    # 构建 Linux 安装包（AppImage + deb，x64 + arm64）
+pnpm build:linux:server:x64  # 仅 x64
+
+# 运行构建产物
+ZYFUN_HEADLESS=true \
+ZYFUN_API_TOKEN=your-secret \
+./zyfun
+```
+
+#### Docker 一键部署
+
+```bash
+# 构建镜像
+docker build -t zyfun:server .
+
+# 运行容器
+docker run -d \
+  --name zyfun \
+  -p 9978:9978 \
+  -e ZYFUN_API_TOKEN=your-secret \
+  -v zyfun-data:/var/lib/zyfun \
+  zyfun:server
+
+# 查看日志 / 停止
+docker logs -f zyfun
+docker stop zyfun && docker rm zyfun
+```
+
+- 镜像基于 `node:24-bookworm-slim`，数据持久化在 `/var/lib/zyfun`，已内置 `ELECTRON_DISABLE_SANDBOX=1`。
+
+#### Headless 模式功能降级说明
+
+| 功能 | 状态 | 说明 |
+|------|------|------|
+| 影视/直播/解析/AI/历史/收藏 | ✅ 完整 | HTTP API + Web 前端 |
+| AI 联网搜索 | ⚠️ 降级 | 用 `fetch` 替代 Chromium 渲染，JS 渲染类站点结果质量下降 |
+| 网页嗅探 / CDP 截图 | ❌ 不可用 | 依赖 `BrowserWindow`，headless 模式返回 503 |
+| 系统快捷键 / 托盘 / 菜单 | ❌ 不可用 | 无窗口，无意义 |
+| 原生文件对话框 | ❌ 不可用 | Server 无桌面，改用 Web `<input type="file">` |
+| 调用外部播放器 | ❌ 不可用 | 浏览器不能启动本地 exe |
+
+### 三、TV 模式
+
+在无完整桌面环境的 Ubuntu 系统上运行，接 HDMI 电视，用遥控器交互。
+
+```bash
+pnpm dev:tv          # 等价于 electron-vite dev -- --mode=tv
+```
+
+浏览器访问 `http://localhost:5173/?mode=tv`（Vite dev server 端口）即可看到 TV 界面。
+
+**生产构建后通过参数启动**：
+
+```bash
+./zyfun --mode=tv
+# 或通过环境变量
+ZYFUN_TV_MODE=true ./zyfun
+```
+
+#### TV 模式判定逻辑
+
+- URL 带 `?mode=tv` 参数或启动参数 `--mode=tv` / 环境变量 `ZYFUN_TV_MODE=true` 时，`isTvMode()` 返回 `true`。
+- 路由表切换为 TV 路由表，加载 `tv-theme.less` 主题并安装遥控器键盘映射。
+- 页面元素用 `v-focusable` 指令注册到焦点栈。
+
+#### 遥控器键码映射
+
+| 遥控器按键 | 键盘事件 | 语义动作 |
+|-----------|---------|---------|
+| 方向键 | `ArrowUp/Down/Left/Right` | 焦点上/下/左/右移 |
+| OK / 确认 | `Enter` | 激活焦点元素（`el.click()`） |
+| 返回 | `Escape` / `Backspace` | 触发 `tv:back` 事件，路由后退 |
+| Android TV DPAD | `KEYCODE_DPAD_*` | 浏览器层面已转为 ArrowUp 等 |
+
+#### TV 播放器控制
+
+Player.vue 集成 ArtPlayer，焦点可控按钮：播放/暂停、快退/快进 10s、音量加减、静音、字幕切换；并支持**跳片头/跳片尾记录点**（切换选集自动跳过片头、到达片尾自动切下一集）、**播放源测速**与 **DLNA 投屏**。
+
+#### Ubuntu Server 部署流程
+
+```bash
+# 1. 安装最小桌面环境（约 200MB，不含 GNOME/KDE）
+sudo apt install xorg openbox
+
+# 2. 构建 TV 模式
+pnpm build:tv
+
+# 3. 配置 openbox 自启 zyfun
+mkdir -p ~/.config/openbox
+echo './zyfun &' >> ~/.config/openbox/autostart
+
+# 4. 接 HDMI 电视，启动 X 会话
+startx
+
+# 5. 用 USB/蓝牙遥控器交互（映射为键盘事件）
+```
 
 ## 📚 数据结构
 
@@ -241,120 +377,61 @@ sudo yum install xdg-utils
       "type": 1, // 适配器类型(0=T0_XML,1=T1_JSON,6=T4_DRPYS,7=T3_DRPY,8=T4_CATVOD,9=T3_XBPQ,10=T3_XYQ,11=T3_APPYSV2,12=T3_PY,13=T3_ALIST)
       "ext": "", // 扩展参数
       "categories": "电视,影视", // 按顺序展示所配置的分类 不配置则默认展示所有分类[string]
-      "isActive": true // 是否启用(true=启用,false=禁用)
+      "isActive": true, // 是否启用(true=启用,false=禁用)
       "createdAt": 1768310498000, // <3.4.1 启用> 创建时间戳(ms)
       "updatedAt": 1768310498000 // <3.4.1 启用> 更新时间戳(ms)
     }
   ],
-  "drive": [
-    {
-      "id": "fddfb425-6fd9-0b39-459f-a21f69739a6e", // 数据唯一uuidv4标识(不可重复)
-      "key": "51793af6-c923-5504-85db-0ef686624dec", // <3.4.0 启用> 业务唯一标识(不可重复)
-      "name": "alist", // 名称(展示用)
-      "server": "http://alist.xxx.pro/", // 网盘地址
-      "showAll": false, // 是否展示全部(true=全部,false=仅视频)
-      "startPage": "", // 开始页路径
-      "search": false, // 是否支持搜索(true=启用,false=禁用)
-      "headers": "{}", // 请求头(预留字段)
-      "params": "{}", // 参数(预留字段)
-      "isActive": true // 是否启用(true=启用,false=禁用)
-    }
-  ], // <3.4.1 **弃用**>
   "setting": [
     {
       "version": "3.3.2", // <3.2.2 启用> 当前版本(一定要根据实际填写,不然数据库执行会报错)
-      "theme": "system", // 主题 (<=3.4.0: auto=跟随系统,light=亮色,dark=暗色 | system=跟随系统,light=亮色,dark=暗色)
-      "lang": "zh_CN", // <3.3.4 启用> 语言(<=3.4.0: zh_CN=简体中文,en_US=英文 | system=更随系统,zh_CN=简体中文,zh_TW=繁体中文,en_US=英文)
-      "zoom": 1, // <3.4.1 启用> 界面缩放比例(预留)
+      "theme": "system", // 主题 (system=跟随系统,light=亮色,dark=暗色)
+      "lang": "zh_CN", // <3.3.4 启用> 语言(system=跟随系统,zh_CN=简体中文,zh_TW=繁体中文,en_US=英文)
       "proxy": {
         "type": "system", // 代理类型(system=系统代理,custom=自定义代理,direct=直连)
         "url": "", // 代理地址(支持socks5/http/https协议)
         "bypass": "" // 忽略主机名
-      }, <3.4.1 启用> 代理设置
-      "defaultHot": "kylive", // <3.4.1 **弃用**> 热搜(kylive=酷云数据,enlightent=云合数据)
-      "hot": "kylive", // <3.4.1 启用> 热搜(douban=豆瓣,enlightent=云合,komect=移动爱家,hisense=海信,kylive=酷云)
-      "association": "douban", // <3.4.4 启用> 搜索联想(douban=豆瓣,hisense=海信,snm=喜粤TV)
-      "defaultSearchRecommend": "site", // 搜索推荐 site:站点 quark:夸克 baidu:百度 douban:豆瓣  弃用
-      "defaultSearchType": "site", // <3.4.1 **弃用**> 全局搜索模式 site:本站 group:组内 all:全部
-      "defaultFilterType": false, // <3.3.7 启用, 3.4.1 **弃用**> 影视搜索过滤关键词
+      }, // 代理设置
+      "hot": "kylive", // 热搜(douban=豆瓣,enlightent=云合,komect=移动爱家,hisense=海信,kylive=酷云)
+      "association": "douban", // 搜索联想(douban=豆瓣,hisense=海信,snm=喜粤TV)
       "site": {
         "searchMode": "site", // 全局搜索模式 site:本站 group:组内 all:全部
         "filterMode": false, // 影视搜索过滤关键词
-      }, // <3.4.1 启用> 影视设置
-      "defaultIptvEpg": "https://epg.112114.eu.org/?ch={name}&date={date}", // <3.4.1 **弃用**> iptv电子节目单(name=频道名称 date=日期)
-      "defaultIptvLogo": "https://epg.112114.eu.org/logo/{name}.png", // <3.4.1 **弃用**> iptv台标(name=频道名称)
-      "iptvSkipIpv6": true, // <3.3.8 **弃用**> iptv是否跳过ipv6节目
-      "iptvMarkIp": true, // <3.3.8 启用, 3.4.1 **弃用**> iptv标识IP类型
-      "iptvThumbnail": true, // <3.4.1 **弃用**> iptv是否显示缩略图
-      "iptvStatus": true, // <3.3.8 **弃用**> iptv是否检测延迟
-      "iptvDelay": true, // <3.3.8 启用, 3.4.1 **弃用**> iptv是否检测延迟
+      }, // 影视设置
       "live": {
         "ipMark": true, // IP类型
         "thumbnail": false, // 缩略图
         "delay": false, // 延迟测速
-        "epg": "https://epg.112114.eu.org/?ch={name}&date={date}", // 电子节目单(name=频道名称 date=日期)
-        "logo": "https://epg.112114.eu.org/logo/{name}.png", // 台标(name=频道名称)
-      }, // <3.4.1 启用> 直播设置
+        "epg": "https://epg.112114.eu.org/?ch={name}&date={date}", // 电子节目单
+        "logo": "https://epg.112114.eu.org/logo/{name}.png", // 台标
+      }, // 直播设置
       "defaultSite": "51793af6-c923-5504-85db-0ef686624dec", // site 默认源标识
       "defaultIptv": "993841fe-5e91-5e5d-35d6-5be81822960b", // iptv 默认源标识
       "defaultAnalyze": "fddfb425-6fd9-0b39-459f-a21f69739a6e", // analyze 默认源标识
-      "defaultDrive": "3293dc45-cf14-9c66-3028-5b7765b240b7", // <3.4.1 **弃用**> drive 默认源标识
-      "defaultViewCasual": "", // <3.3.4 启用 3.3.5 **弃用**> 随心看
       "barrage": {
         "url": "", // 弹幕地址
         "id": "name", // 弹幕接口返回数据对应的id
         "key": "danmuku", // 弹幕接口返回数据对应的key
         "support": ["qq", "qiyi", "youku", "mgtv"], // 弹幕支持的线路
-        "start": "0", <3.4.1 **弃用**> // 返回数据对应的开始时间下标
-        "time": 0, // <3.4.1 启用> 返回数据对应的开始时间下标
-        "mode": "1", // <3.4.1 **弃用**> 返回数据对应的位置下标
-        "type": 1, // <3.4.1 启用> 返回数据对应的位置下标
-        "color": 2, // 返回数据对应的颜色下标(<=3.4.0: string | >=3.4.1: number)
-        "content": "4" // <3.4.1 **弃用**> 返回数据对应的内容下标
-        "text": 4 // <3.4.1 启用> 返回数据对应的内容下标
-      }, // <3.3.4 启用> 弹幕参数
-      "analyzeFlag": ["youku", "qq", "iqiyi", "qiyi", "letv", "leshi", "sohu", "tudou", "pptv", "mgtv", "imgo"], // <3.4.1 **弃用**> 解析标识
-      "broadcasterType": "xgplayer", // <3.3.4 **弃用**> 播放器(xgplayer=西瓜播放器,dplayer=呆呆播放器,custom=调外部播放器)
-      "externalPlayer": "", // <3.3.4 **弃用**> 调外部播放器(类型为custom启用)
-      "playerMode": {
-        "type": "xgplayer", // 播放器(xgplayer=西瓜播放器,artplayer=艺术播放器,custom=调外部播放器)
-        "external": "" // 调外部播放器(类型为custom启用)
-      }, // <3.3.4 启用, 3.4.1 **弃用**>
+        "time": 0, // 返回数据对应的开始时间下标
+        "type": 1, // 返回数据对应的位置下标
+        "color": 2, // 返回数据对应的颜色下标
+        "text": 4 // 返回数据对应的内容下标
+      }, // 弹幕参数
       "player": {
         "type": "xgplayer", // 播放器(xgplayer=西瓜播放器,artplayer=艺术播放器,custom=调外部播放器)
         "external": "" // 调外部播放器(类型为custom启用)
-      }, // <3.4.1 启用>
-      "softSolution": false, // 软解(预留字段 true=启用,false=禁用)
-      "skipStartEnd": false, // <3.3.5 **弃用**> 是否跳过首尾空白
-      "agreementMask": true, // <3.4.1 **弃用**> 是否同意协议
-      "disclaimer": true, // <3.4.1 启用> 是否同意协议
-      "recordShortcut": "Shift+Command+Z", // <3.4.1 **弃用**> 老板键
-      "bossKey": "Shift+Command+Z", // <3.4.1 启用> 老板键
-      "snifferType": "pie", // <3.3.4 **弃用**> 嗅探模式(pie=内置嗅探,iframe=原生嗅探)
-      "snifferMode": {
-        "type": "pie", // 嗅探模式(pie=内置嗅探,custom=三方嗅探)
-        "url": "" // 三方嗅探接口(类型为custom时启用)
-      }, // <3.3.4 启用, 3.4.1 **弃用**>
+      },
+      "disclaimer": true, // 是否同意协议
+      "bossKey": "Shift+Command+Z", // 老板键
       "sniffer": {
         "type": "cdp", // 嗅探模式(cdp=内置嗅探,custom=三方嗅探)
         "url": "" // 三方嗅探接口(类型为custom时启用)
-      }, // <3.4.1 启用>
-      "selfBoot": false, // <3.4.1 **弃用**> 是否开机自启动
-      "autoStart": false, // <3.4.1 启用> 是否开机自启动
+      },
+      "autoStart": false, // 是否开机自启动
       "hardwareAcceleration": true, // 是否启用硬件加速
       "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36", // User-Agent
-      "dns": "" // <3.3.7 启用> DNS-over-HTTP
-      "webdavUrl": "https://dav.jianguoyun.com/dav/", // <3.3.4 **弃用**> webdav同步盘地址
-      "webdavUsername": "", // <3.3.4 **弃用**> webdeav用户名
-      "webdavPassword": "", // <3.3.4 **弃用**> webdav密码
-      "webdav": {
-        "sync": false, // 自动同步
-        "data": {
-          "url": "https://dav.jianguoyun.com/dav/", // webdav同步盘地址
-          "user": "", // webdav用户名
-          "password": "" // webdav密码
-        }
-      }, // <3.3.4 启用, 3.4.1 **弃用**>
+      "dns": "", // DNS-over-HTTP
       "cloud": {
         "sync": false, // 自动同步
         "type": "webdav", // 备份类型(webdav=webdav同步盘, icloud=icloud云盘仅mac)
@@ -363,36 +440,26 @@ sudo yum install xdg-utils
           "user": "", // webdav用户名
           "password": "" // webdav密码
         } // 仅类型为webdav启用
-      }, // <3.4.1 启用>
-      "ai": {
-        "server": "",  // AI服务器地址
-        "key": "", // API密钥
-        "model": "gpt-3.5-turbo" // 模型名称
-      }, // <3.3.5 启用, 3.4.1 **弃用**>
+      },
       "aigc": {
         "type": "openai", // AI类型(仅支持openai)
-        "server": "",  // AI服务器地址
+        "server": "", // AI服务器地址
         "key": "", // API密钥
         "model": "gpt-3.5-turbo" // 模型名称
-      }, // <3.4.1 启用> AI设置
-      "timeout": 5000, // <3.3.5 启用> 全局请求超时(ms)
-      "restoreWindowPositionAndSize": false, // <3.3.7 **弃用**> 是否记录窗口位置
+      }, // AI设置
+      "timeout": 5000, // 全局请求超时(ms)
       "windowPosition": {
         "status": false, // 是否记录窗口位置
-        "position": {
-          "width": 1000,
-          "height": 640
-        }, // <3.3.7 **弃用**> 窗口位置
         "position_main": {
           "width": 1000,
           "height": 640
-        }, // <3.3.7 启用> 记录主窗口位置
+        }, // 记录主窗口位置
         "position_play": {
           "width": 875,
           "height": 550
-        } // <3.3.7 启用> 记录播放窗口位置
-      }, // <3.4.1 **弃用**>
-      "debug": false, // <3.3.7 启用> 用于部分调试
+        } // 记录播放窗口位置
+      },
+      "debug": false // 用于部分调试
     }
   ]
 }
@@ -400,65 +467,85 @@ sudo yum install xdg-utils
 
 </details>
 
+## 🔧 环境变量参考
+
+| 变量 | 默认值 | 作用 |
+|------|-------|------|
+| `ZYFUN_HEADLESS` | （未设置） | `true` 时启用 headless 模式，跳过窗口创建 |
+| `ZYFUN_TV_MODE` | （未设置） | `true` 时启用 TV 模式（等价于 `--mode=tv` 启动参数） |
+| `ZYFUN_API_TOKEN` | （未设置） | 配置后启用 Bearer token 鉴权，保护 `/api/*` |
+| `ELECTRON_DISABLE_SANDBOX` | （未设置） | `1` 时禁用 SUID sandbox（headless/容器必须设置，否则 Ubuntu 上启动即 FATAL） |
+| `VITE_API_PORT` | `9978` | Fastify HTTP 服务端口（来自 `.env`，缺失时监听随机端口） |
+| `VITE_API_URL` | `http://127.0.0.1:9978` | 渲染层调用后端的 base URL |
+| `VITE_API_URL_PREFIX` | `/api` | API 路由前缀 |
+| `NODE_ENV` | `development` | `production` 时启用生产优化 |
+
+> **必须存在 `.env` 文件**：`pnpm dev:server` / `pnpm build` 依赖 `.env` 中的 `VITE_API_PORT` / `VITE_API_URL`。首次使用前执行 `cp .env.example .env`（`.env` 已被 gitignore，不入库）。
+
+## 🩺 故障排查
+
+### SUID sandbox 启动即 FATAL 退出
+
+Ubuntu 上 Electron 启动报 `The SUID sandbox helper binary was found, but is not configured correctly`：
+
+- 原因：`chrome-sandbox` 需 root:root 所有 + 4755 权限，普通用户环境通常不满足。
+- 解决：headless/Server 模式用 `pnpm dev:server`（已内置 `ELECTRON_DISABLE_SANDBOX=1`）；生产运行前设置 `ELECTRON_DISABLE_SANDBOX=1`。
+- 如需保留 sandbox：`sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox`（注意 pnpm install 后权限会重置）。
+
+### Fastify 监听随机端口而非 9978
+
+- 原因：`.env` 缺失，`VITE_API_PORT` 为 undefined。
+- 解决：`cp .env.example .env` 后重启。
+
+### TV 模式焦点不工作
+
+- 确认 URL 带 `?mode=tv`。
+- 检查 `document.body.classList.contains('tv-mode')` 是否为 `true`。
+- 确认元素是否有 `v-focusable` 指令。
+
+### Server 模式浏览器访问 401
+
+- 确认 `ZYFUN_API_TOKEN` 是否设置。
+- 请求头是否带 `Authorization: Bearer <token>`。
+- 静态资源（`/`、`/assets/`）不需要鉴权，API 才需要。
+
+### Docker 容器无法启动
+
+```bash
+# 查看容器日志
+docker logs zyfun
+
+# 端口映射是否正确
+docker port zyfun
+
+# 健康检查状态
+docker inspect --format '{{.State.Health.Status}}' zyfun
+```
+
 ## 🤝 参与贡献
 
 以下是您可以做出贡献的一些方式：
 
-- **贡献代码**：开发新功能或优化现有代码 <[开发文档](docs/Develop.md)> <[Mcp文档](docs/Mcp.md)>
-- **修复错误**：提交您发现的任何错误的修复 <[提交规范](docs/Conventional_Commits.md)>
-- **维护问题**：帮助管理GitHub问题
+- **贡献代码**：开发新功能或优化现有代码
+- **修复错误**：提交您发现的任何错误的修复
+- **维护问题**：帮助管理 GitHub 问题
 - **产品设计**：参与设计讨论
 - **编写文档**：改进用户手册和指南
 - **社区参与**：加入讨论并帮助用户
 
-[![][github-contributors-shield]][github-contributors-link]
+提交代码请遵循 [Conventional Commits](docs/Conventional_Commits.md) 规范，提交前务必通过 `pnpm build:check`（lint + test）。
 
-## 🌟 Star历史
+## 🙏 致谢
 
-<a href="https://www.star-history.com/#Hiram-Wong/zyfun&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Hiram-Wong/zyfun&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Hiram-Wong/zyfun&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Hiram-Wong/zyfun&type=Date" />
- </picture>
-</a>
+zytv 是在以下优秀开源项目的基础上发展而来的，由衷感谢它们的作者与社区：
 
-## 💰 金主爸爸
+- **[zyfun](https://github.com/Hiram-Wong/zyfun)**：本项目的前身与代码基础，其极简的影音管家设计与强大的 T1-T4 资源聚合能力是本项目最核心的资产。
+- **[ZY-Player](https://github.com/Hunlongyu/ZY-Player)**：zyfun 的前身，奠定了跨平台影音播放工具的基本架构。
+- 应用图标由 **@fourbeauty** 设计。
+- 感谢所有为本项目及其前身贡献过代码、翻译、测试与建议的开发者。
 
-- [NodeSupport](https://github.com/NodeSeekDev/NodeSupport) 赞助了本项目
-- [![image](https://s2.loli.net/2025/04/09/JMyQZUKY2bX4G3q.png)](https://yxvm.com/)
+本项目仅用于个人学习与交流，请遵守所在地法律法规，支持正版内容。
 
-<!-- Links & Images -->
+## License
 
-[github-release-shield]: https://img.shields.io/github/v/release/Hiram-Wong/zyfun?label=Release&logo=github
-[github-release-link]: https://github.com/Hiram-Wong/zyfun/releases
-[github-nightly-shield]: https://img.shields.io/github/actions/workflow/status/Hiram-Wong/zyfun/nightly-build.yml?label=NightlyBuild&logo=github
-[github-nightly-link]: https://github.com/Hiram-Wong/zyfun/actions/workflows/nightly-build.yml
-[github-contributors-shield]: https://openomy.app/svg?repo=Hiram-Wong/zyfun&chart=bubble&latestMonth=12
-[github-contributors-link]: https://openomy.app/github/Hiram-Wong/zyfun
-[github-license-shield]: https://img.shields.io/github/license/Hiram-Wong/zyfun?label=License&logo=gnu
-[github-license-link]: https://github.com/Hiram-Wong/zyfun/blob/main/LICENSE.txt
-[fossa-shield]: https://app.fossa.com/api/projects/git%2Bgithub.com%2FHiram-Wong%2Fzyfun.svg?type=shield
-[fossa-link]: https://app.fossa.com/projects/git%2Bgithub.com%2FHiram-Wong%2Fzyfun?ref=badge_shield
-[sponsor-shield]: https://img.shields.io/badge/赞助支持-FF6699.svg?logo=githubsponsors&logoColor=white
-[sponsor-link]: https://ko-fi.com/hiramwong
-[telegram-shield]: https://img.shields.io/badge/IM-Telegram-0088CC?logo=telegram
-[telegram-link]: https://t.me/+IOovrYLP7gYwYmNl
-
-<!-- Links & Images -->
-
-[readmex-shield]: https://raw.githubusercontent.com/CodePhiliaX/resource-trusteeship/main/readmex.svg
-[readmex-link]: https://readmex.com/Hiram-Wong/ZyPlayer
-[deepwiki-shield]: https://deepwiki.com/badge.svg
-[deepwiki-link]: https://deepwiki.com/Hiram-Wong/zyfun
-[zread-shield]: https://img.shields.io/badge/Ask_Zread-_.svg?style=flat&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff
-[zread-link]: https://zread.ai/Hiram-Wong/zyfun
-
-<!-- Links & Images -->
-
-[rank-hellogithub-shield]: https://api.hellogithub.com/v1/widgets/recommend.svg?rid=c54bf4d457b64ee7a84fd1ea0b36419a
-[rank-hellogithub-link]: https://hellogithub.com/repository/Hunlongyu/ZY-Player
-[rank-trendshift-shield]: https://trendshift.io/api/badge/repositories/20293
-[rank-trendshift-link]: https://trendshift.io/repositories/20293
-[rank-producthunt-shield]: https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1019733&theme=light
-[rank-producthunt-link]: https://www.producthunt.com/products/zyfun?embed=true&utm_source=badge-featured&utm_medium=badge&utm_source=badge-zyfun
+[GPL-3.0](https://github.com/tjsoftchip/zytv/blob/main/LICENSE.txt)
