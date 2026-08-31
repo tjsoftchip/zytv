@@ -19,7 +19,7 @@
       </div>
     </div>
 
-    <div v-if="loading" class="tv-empty">加载中…</div>
+    <div v-if="loading" class="tv-empty">{{ t('common.loading') }}</div>
 
     <div v-else-if="!items.length" class="tv-empty">{{ t('common.empty') }}</div>
 
@@ -74,7 +74,7 @@
             :key="site.id"
             v-focusable="{ id: `src-${idx}` }"
             class="tv-source-item"
-            :class="[{ 'is-active': site.id === activeSource?.id }]"
+            :class="[{ 'is-active': site.id === tvStore.uuid }]"
             @click="changeSource(site)"
           >
             {{ site.name }}
@@ -95,13 +95,16 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
-import { fetchCmsHomeVod, fetchCmsSearch, fetchSiteActive } from '@/api/film';
+import { fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
+import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import { seedPinyinNames } from '@/tv/pinyin';
+import { useTvOverlay } from '@/tv/useTvOverlay';
+import type { TvFilmItem } from '@/types/tv';
 
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
 
@@ -110,19 +113,11 @@ interface SiteItem {
   name: string;
 }
 
-interface FilmItem {
-  id: string;
-  name: string;
-  cover?: string;
-  remarks?: string;
-}
-
 const { t } = useI18n();
 const router = useRouter();
+const tvStore = getTvStore();
 
-const sources = ref<SiteItem[]>([]);
-const activeSource = ref<SiteItem | null>(null);
-const items = ref<FilmItem[]>([]);
+const items = ref<TvFilmItem[]>([]);
 const keyword = ref('');
 const page = ref(1);
 const pagecount = ref(1);
@@ -130,11 +125,13 @@ const loading = ref(false);
 const showSource = ref(false);
 const showKeyboard = ref(false);
 
-const activeSourceName = computed(() => activeSource.value?.name || t('nav.film'));
+/** 影视源状态统一走 tvStore（与 List/Detail 页共享同一"当前源"） */
+const sources = computed<SiteItem[]>(() => tvStore.sources.map((s) => ({ id: s.id, name: s.name })));
+const activeSourceName = computed(() => tvStore.sourceName || t('nav.film'));
 const isSearching = computed(() => keyword.value.trim().length > 0);
 
-const goDetail = (item: FilmItem): void => {
-  router.push(`/tv/film/detail?id=${item.id}&uuid=${activeSource.value?.id ?? ''}&from=cat-movie`);
+const goDetail = (item: TvFilmItem): void => {
+  router.push(`/tv/film/detail?id=${item.id}&uuid=${tvStore.uuid}&from=cat-movie`);
 };
 
 const openSearch = (): void => {
@@ -150,7 +147,7 @@ const onSearchConfirm = (value: string): void => {
 
 /** 平台动态搜索推荐：输入首字母/关键词时返回匹配片名列表（TVBox 同款实时推荐） */
 const searchSuggest = async (q: string): Promise<string[]> => {
-  const uuid = activeSource.value?.id;
+  const uuid = tvStore.uuid;
   const wd = (q || '').trim();
   if (!uuid || !wd) return [];
   try {
@@ -175,20 +172,8 @@ const changePage = (next: number): void => {
   load();
 };
 
-const loadSources = async (): Promise<void> => {
-  try {
-    const resp = await fetchSiteActive();
-    const list = (resp?.list ?? []).map((item: any) => ({ id: item.id ?? '', name: item.name ?? '' }));
-    sources.value = list;
-    const defaultSite = resp?.default?.id ? resp.default : (list?.[0] ?? null);
-    activeSource.value = defaultSite ? { id: defaultSite.id, name: defaultSite.name ?? '' } : null;
-  } catch {
-    sources.value = [];
-  }
-};
-
 const load = async (): Promise<void> => {
-  const uuid = activeSource.value?.id;
+  const uuid = tvStore.uuid;
   if (!uuid) return;
   loading.value = true;
   try {
@@ -220,28 +205,24 @@ const load = async (): Promise<void> => {
   }
 };
 
-const changeSource = (site: SiteItem): void => {
+const changeSource = async (site: SiteItem): Promise<void> => {
   showSource.value = false;
-  activeSource.value = site;
+  if (site.id === tvStore.uuid) return;
+  await tvStore.setActive(site.id, site.name);
   keyword.value = '';
   page.value = 1;
   load();
 };
 
-// 打开源选择浮层时进入浮层焦点；关闭时回到源按钮
-watch(
-  () => showSource.value,
-  (visible) => {
-    requestAnimationFrame(() => {
-      if (visible) focusTo('src-0');
-      else focusTo('btn-source');
-    });
+// 源选择浮层：打开进浮层焦点，关闭回到源按钮，back 统一关闭
+useTvOverlay({
+  visible: showSource,
+  openedId: 'src-0',
+  closedId: 'btn-source',
+  onClose: () => {
+    showSource.value = false;
   },
-);
-
-const onOverlayBack = (): void => {
-  showSource.value = false;
-};
+});
 
 watch(
   () => showKeyboard.value,
@@ -251,12 +232,7 @@ watch(
 );
 
 onMounted(async () => {
-  await loadSources();
+  await tvStore.ensureSites();
   await load();
-  window.addEventListener('tv:overlay-back', onOverlayBack);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('tv:overlay-back', onOverlayBack);
 });
 </script>

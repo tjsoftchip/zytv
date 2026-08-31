@@ -1,7 +1,8 @@
 /**
  * TV 焦点管理 - Vue 指令封装
  *
- * 用法：<div v-focusable="item-id">...</div>
+ * 用法：<div v-focusable="{ id: 'item-0' }">...</div>
+ * id 缺省时依次回退 data-focus-id 属性、随机生成 id。
  * 指令注册元素到焦点栈，卸载时自动注销。
  */
 

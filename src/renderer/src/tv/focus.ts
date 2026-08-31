@@ -5,7 +5,7 @@
  * 不依赖第三方库，避免引入额外 npm 依赖与 patches 管理成本。
  */
 
-import { reactive, readonly } from 'vue';
+import { reactive } from 'vue';
 
 export interface FocusableItem {
   id: string;
@@ -26,11 +26,6 @@ const state = reactive<FocusState>({
   items: new Map(),
 });
 
-export const focusState = readonly(state);
-
-let nextSeq = 0;
-const seqById = new Map<string, number>();
-
 /** 焦点作用域：浮层/面板内的元素自成一组，方向键导航互不串扰 */
 const SCOPE_SELECTOR = '.tv-overlay, .tv-episode-panel';
 
@@ -45,7 +40,6 @@ export function registerFocusable(id: string, el: HTMLElement): () => void {
     el,
     rect: el.getBoundingClientRect(),
   });
-  seqById.set(id, nextSeq++);
 
   // 首个注册元素自动获得焦点
   if (state.activeId === null) {
@@ -55,7 +49,6 @@ export function registerFocusable(id: string, el: HTMLElement): () => void {
 
   return () => {
     state.items.delete(id);
-    seqById.delete(id);
     if (state.activeId === id) {
       state.activeId = null;
     }
@@ -67,13 +60,6 @@ export function setActive(id: string): void {
   if (!state.items.has(id)) return;
   state.activeId = id;
   applyFocus(id);
-}
-
-/** 清空焦点栈（页面卸载时用） */
-export function clearFocus(): void {
-  state.activeId = null;
-  state.items.clear();
-  seqById.clear();
 }
 
 /**

@@ -7,15 +7,11 @@
         <t-icon name="chevron-down" />
       </div>
 
-      <div
-        v-for="(g, gIdx) in groups"
-        :key="g"
-        v-focusable="{ id: `grp-${gIdx}` }"
-        class="tv-chip"
-        :class="[{ 'is-active': g === activeGroup }]"
-        @click="selectGroup(g)"
-      >
-        {{ g === '' ? t('common.all') : g }}
+      <!-- 分类默认折叠：工具栏只保留一个分类按钮，点击弹出分类浮层（默认全部） -->
+      <div v-focusable="{ id: 'btn-group' }" class="tv-chip tv-chip--source" @click="showGroup = true">
+        <t-icon name="category" />
+        <span>{{ activeGroup === '' ? t('common.all') : activeGroup }}</span>
+        <t-icon name="chevron-down" />
       </div>
     </div>
 
@@ -56,16 +52,36 @@
         </div>
       </div>
     </div>
+
+    <!-- 分类浮层：默认折叠，点击分类按钮展开 -->
+    <div v-if="showGroup" class="tv-overlay">
+      <div class="tv-overlay__panel">
+        <div class="tv-subtitle">{{ t('common.select') }} · {{ t('common.group') }}</div>
+        <div class="tv-source-panel">
+          <div
+            v-for="(g, idx) in groupOptions"
+            :key="g"
+            v-focusable="{ id: `grp-${idx}` }"
+            class="tv-source-item"
+            :class="[{ 'is-active': g === activeGroup }]"
+            @click="selectGroup(g)"
+          >
+            {{ g === '' ? t('common.all') : g }}
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import { fetchChannelPage, fetchIptvActive, putIptvDefault } from '@/api/live';
 import { focusTo } from '@/tv/keymap';
 import { buildPlayQuery } from '@/tv/play';
+import { useTvOverlay } from '@/tv/useTvOverlay';
 
 interface IptvSource {
   id: string;
@@ -87,13 +103,23 @@ const { t } = useI18n();
 
 const sources = ref<IptvSource[]>([]);
 const activeIptv = ref('');
-const sourceName = ref(t('nav.live'));
 const groups = ref<string[]>([]);
 const activeGroup = ref('');
 const channels = ref<TvChannel[]>([]);
 const allChannels = ref<TvChannel[]>([]);
 const loading = ref(true);
 const showSource = ref(false);
+const showGroup = ref(false);
+
+/** 分类浮层选项：始终包含"全部"，其余按频道分组去重 */
+const groupOptions = computed<string[]>(() => {
+  const set = new Set<string>(groups.value);
+  set.add('');
+  return Array.from(set);
+});
+
+/** 当前直播源名（computed 随语言/源切换实时更新） */
+const sourceName = computed(() => sources.value.find((s) => s.id === activeIptv.value)?.name || t('nav.live'));
 
 const play = (ch: TvChannel): void => {
   // 直播频道聚合：同名的多条线路合并为一个 episode 列表
@@ -114,19 +140,20 @@ const play = (ch: TvChannel): void => {
 };
 
 const selectGroup = (g: string): void => {
+  showGroup.value = false;
   activeGroup.value = g;
   channels.value = g === '' ? allChannels.value : allChannels.value.filter((ch) => ch.group === g);
+  requestAnimationFrame(() => {
+    if (channels.value.length) focusTo('ch-0');
+    else focusTo('btn-group');
+  });
 };
 
 const loadSources = async (): Promise<void> => {
   try {
     const resp = await fetchIptvActive();
     sources.value = (resp?.list ?? []).map((item: any) => ({ id: item.id ?? '', name: item.name ?? '' }));
-    const defId = resp?.default ?? sources.value[0]?.id ?? '';
-    activeIptv.value = defId;
-    if (sources.value.find((s) => s.id === defId)?.name) {
-      sourceName.value = sources.value.find((s) => s.id === defId)!.name;
-    }
+    activeIptv.value = resp?.default ?? sources.value[0]?.id ?? '';
   } catch {
     sources.value = [];
   }
@@ -178,8 +205,9 @@ const changeSource = async (site: IptvSource): Promise<void> => {
   try {
     await putIptvDefault(site.id);
     activeIptv.value = site.id;
-    sourceName.value = site.name;
     await loadChannels();
+  } catch {
+    // 切源失败：保持原源不变（sourceName 由 computed 随 activeIptv 恢复）
   } finally {
     loading.value = false;
     requestAnimationFrame(() => {
@@ -189,31 +217,31 @@ const changeSource = async (site: IptvSource): Promise<void> => {
   }
 };
 
-watch(
-  () => showSource.value,
-  (visible) => {
-    requestAnimationFrame(() => {
-      if (visible) focusTo('src-0');
-      else focusTo('btn-source');
-    });
+// 直播源/分类浮层：打开进浮层焦点，关闭回到触发按钮，back 统一关闭全部浮层
+useTvOverlay({
+  visible: showSource,
+  openedId: 'src-0',
+  closedId: 'btn-source',
+  onClose: () => {
+    showSource.value = false;
   },
-);
+});
 
-const onOverlayBack = (): void => {
-  showSource.value = false;
-};
+useTvOverlay({
+  visible: showGroup,
+  openedId: 'grp-0',
+  closedId: 'btn-group',
+  onClose: () => {
+    showGroup.value = false;
+  },
+});
 
 onMounted(async () => {
   await Promise.all([loadSources(), loadChannels()]);
   loading.value = false;
-  window.addEventListener('tv:overlay-back', onOverlayBack);
   requestAnimationFrame(() => {
     if (channels.value.length) focusTo('ch-0');
     else focusTo('btn-source');
   });
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('tv:overlay-back', onOverlayBack);
 });
 </script>

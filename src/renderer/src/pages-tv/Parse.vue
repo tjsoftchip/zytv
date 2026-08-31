@@ -19,9 +19,9 @@
         <span v-else>{{ t('pages.parse.input.placeholder') }}</span>
       </div>
 
-      <div v-focusable="{ id: 'btn-parse' }" class="tv-chip is-active" @click="parse">
-        <t-icon name="play-circle" />
-        <span>{{ t('common.confirm') }}</span>
+      <div v-focusable="{ id: 'btn-parse' }" class="tv-chip is-active" @click="openInWebview">
+        <t-icon name="browse" />
+        <span>{{ t('pages.parse.openInWebview') }}</span>
       </div>
     </div>
 
@@ -107,7 +107,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -117,6 +117,7 @@ import { china as CN_PLATFORM, other as OTHER_PLATFORM } from '@/config/parse';
 import { useSettingStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import { buildPlayQuery } from '@/tv/play';
+import { useTvOverlay } from '@/tv/useTvOverlay';
 
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
 
@@ -141,9 +142,7 @@ const resultUrl = ref('');
 const showLine = ref(false);
 const showKeyboard = ref(false);
 
-const siteName = computed(
-  () => t(`pages.parse.platform.${activeSite.value}`) || sites.value[0]?.id || t('common.auto'),
-);
+const siteName = computed(() => (activeSite.value ? t(`pages.parse.platform.${activeSite.value}`) : t('common.auto')));
 const lineName = computed(() => lines.value.find((l) => l.id === activeLine.value)?.name || t('common.auto'));
 
 const onUrlConfirm = (value: string): void => {
@@ -160,7 +159,7 @@ const selectLine = (line: { id: string; name: string }): void => {
 const selectSite = (site: { id: string; url: string; search?: string }): void => {
   showSite.value = false;
   activeSite.value = site.id;
-  activeSiteUrl.value = site.url;
+  loadWebview(site.url);
   url.value = site.url;
 };
 
@@ -171,6 +170,30 @@ const webviewGo = (action: 'back' | 'forward' | 'refresh'): void => {
   if (action === 'back') wv.goBack?.();
   else if (action === 'forward') wv.goForward?.();
   else wv.reload?.();
+};
+
+/**
+ * 把地址加载进 webview（补全协议后同时更新地址状态与内核导航）。
+ * WebviewView 只在挂载时读取一次 src prop，后续导航必须显式调用其 loadUrl。
+ */
+const loadWebview = (target: string): void => {
+  if (!target || target === 'about:blank') return;
+  let next = target.trim();
+  // 自动补全协议
+  if (!/^https?:\/\//i.test(next)) next = `https://${next}`;
+  activeSiteUrl.value = next;
+  const wv = webviewRef.value as any;
+  if (wv?.loadUrl) wv.loadUrl(next);
+  else wv?.loadURL?.(next);
+};
+
+/** 确定键：把地址栏中的网站在 webview 中打开（与桌面模式一致） */
+const openInWebview = (): void => {
+  if (!url.value || url.value === 'about:blank') {
+    showOsd(t('pages.parse.message.invalidAddress'));
+    return;
+  }
+  loadWebview(url.value);
 };
 
 /** 解析当前 webview 页面：读取当前 URL 调解析接口（与普通模式一致） */
@@ -232,7 +255,7 @@ const play = (target: string): void => {
     uuid: '',
     flag: '',
     flagList: [],
-    episodesByFlag: { '': [{ text: '正片', link: target }] },
+    episodesByFlag: { '': [{ text: t('common.featureFilm'), link: target }] },
     index: 0,
     name: url.value,
     type: 'parse' as const,
@@ -243,44 +266,33 @@ const play = (target: string): void => {
 
 onMounted(async () => {
   activeSite.value = sites.value[0]?.id ?? '';
-  activeSiteUrl.value = sites.value[0]?.url ?? '';
-  // 默认平台网址自动填入解析地址并显示（与桌面模式一致）
   url.value = sites.value[0]?.url ?? '';
+  // 默认平台网址自动填入解析地址并直接加载进 webview（与桌面模式一致）
+  loadWebview(url.value);
   await loadLines();
   requestAnimationFrame(() => {
     focusTo('btn-url');
   });
-  window.addEventListener('tv:overlay-back', onOverlayBack);
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener('tv:overlay-back', onOverlayBack);
+// 线路/平台浮层：打开进浮层焦点，关闭回到触发按钮，back 统一关闭全部浮层
+useTvOverlay({
+  visible: showLine,
+  openedId: 'line-0',
+  closedId: 'btn-line',
+  onClose: () => {
+    showLine.value = false;
+  },
 });
 
-watch(
-  () => showLine.value,
-  (visible) => {
-    requestAnimationFrame(() => {
-      if (visible) focusTo('line-0');
-      else focusTo('btn-line');
-    });
+useTvOverlay({
+  visible: showSite,
+  openedId: 'site-0',
+  closedId: 'btn-site',
+  onClose: () => {
+    showSite.value = false;
   },
-);
-
-watch(
-  () => showSite.value,
-  (visible) => {
-    requestAnimationFrame(() => {
-      if (visible) focusTo('site-0');
-      else focusTo('btn-site');
-    });
-  },
-);
-
-const onOverlayBack = (): void => {
-  showLine.value = false;
-  showSite.value = false;
-};
+});
 
 watch(
   () => showKeyboard.value,

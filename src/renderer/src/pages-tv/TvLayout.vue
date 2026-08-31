@@ -13,7 +13,7 @@
         <t-icon :name="item.icon" />
         <span>{{ t(item.label) }}</span>
       </div>
-      <div class="tv-sidebar__foot"><t-icon name="control-platform" /> 遥控器 · OK 确认 / 返回退出</div>
+      <div class="tv-sidebar__foot"><t-icon name="control-platform" /> {{ t('common.tvRemoteHint') }}</div>
       <!-- 桌面模式切换：移除 ?mode=tv 整页刷新，router 按 isTvMode() 切回桌面路由表 -->
       <div v-focusable="{ id: 'nav-desktop' }" class="tv-nav-item" @click="goDesktop">
         <t-icon name="desktop" />
@@ -44,9 +44,10 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { id: 'nav-home', icon: 'home', label: 'nav.home', path: '/tv' },
-  { id: 'nav-history', icon: 'history', label: 'pages.moment.history.title', path: '/tv/history' },
+  { id: 'nav-film', icon: 'film', label: 'nav.film', path: '/tv/film/list' },
   { id: 'nav-live', icon: 'play-circle', label: 'nav.live', path: '/tv/live' },
   { id: 'nav-parse', icon: 'link', label: 'nav.parse', path: '/tv/parse' },
+  { id: 'nav-history', icon: 'history', label: 'pages.moment.history.title', path: '/tv/history' },
   { id: 'nav-setting', icon: 'setting', label: 'nav.setting', path: '/tv/setting' },
 ];
 
@@ -54,12 +55,13 @@ const activeId = computed(() => {
   const path = route.path;
   if (path === '/tv') return 'nav-home';
   if (path === '/tv/film/detail') {
-    const from = (route.query.from as string) || 'nav-home';
-    // 播放记录进入的详情页 → 高亮播放记录
+    const from = (route.query.from as string) || 'nav-film';
+    // 播放记录进入的详情页 → 高亮播放记录，其余（首页/分类）→ 高亮影视
     if (from === 'history') return 'nav-history';
-    return 'nav-home';
+    return 'nav-film';
   }
   if (path === '/tv/history') return 'nav-history';
+  if (path.startsWith('/tv/film')) return 'nav-film';
   if (path === '/tv/live') return 'nav-live';
   if (path === '/tv/parse') return 'nav-parse';
   if (path === '/tv/setting') return 'nav-setting';

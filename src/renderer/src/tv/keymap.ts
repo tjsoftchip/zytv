@@ -2,8 +2,8 @@
  * TV 遥控器键码映射 + 全局键盘事件转换器
  *
  * 将遥控器/键盘事件统一转换为方向移动、确认、返回三类语义事件。
- * 在 TV 模式入口（router 切到 pages-tv 后）调用 installTvKeymap() 启用，
- * 切回桌面模式调用 uninstallTvKeymap() 关闭。
+ * TV 模式为独立入口（URL ?mode=tv，切回桌面走整页刷新），因此在应用启动时
+ * 于 main.ts 调用 installTvKeymap() 安装一次即可，随进程生命周期存续。
  */
 
 import { getActiveEl, moveFocus, setActive } from './focus';
@@ -137,7 +137,7 @@ function keydownListener(event: KeyboardEvent): void {
   event.stopPropagation();
 }
 
-/** 安装 TV 键盘映射，返回卸载函数 */
+/** 安装 TV 键盘映射（应用启动时调用一次），返回卸载函数 */
 export function installTvKeymap(handler: TvKeyHandler = defaultTvKeyHandler): () => void {
   if (installed) return () => uninstallTvKeymap();
   activeHandler = handler;

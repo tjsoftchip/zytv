@@ -19,12 +19,10 @@ if (isTvMode()) {
   import('@/style/tv-theme.less');
   document.body.classList.add('tv-mode');
   installTvKeymap();
-  // ESC/返回键触发 tv:back 事件（见 keymap.ts），执行路由后退
+  // ESC/返回键触发 tv:back 事件（见 keymap.ts），执行路由后退；已在 TV 首页时忽略
   window.addEventListener('tv:back', () => {
     if (router.currentRoute.value.path !== '/tv') {
       router.back();
-    } else {
-      router.push('/tv');
     }
   });
 }

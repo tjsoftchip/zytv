@@ -95,27 +95,17 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { fetchCmsCategory, fetchCmsHome, fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
+import { useTvOverlay } from '@/tv/useTvOverlay';
+import type { TvCmsClass, TvFilmItem } from '@/types/tv';
 
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
-
-interface CmsClass {
-  type_id: string;
-  type_name: string;
-}
-
-interface FilmItem {
-  id: string;
-  name: string;
-  cover?: string;
-  remarks?: string;
-}
 
 const { t } = useI18n();
 const route = useRoute();
@@ -124,9 +114,9 @@ const tvStore = getTvStore();
 
 const sourceName = computed(() => tvStore.sourceName || t('nav.film'));
 
-const classes = ref<CmsClass[]>([]);
+const classes = ref<TvCmsClass[]>([]);
 const activeClass = ref('');
-const items = ref<FilmItem[]>([]);
+const items = ref<TvFilmItem[]>([]);
 const page = ref(1);
 const pagecount = ref(1);
 const loading = ref(false);
@@ -142,14 +132,14 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'cat-anime': ['动漫'],
 };
 
-const matchClass = (categories: CmsClass[]): string => {
+const matchClass = (categories: TvCmsClass[]): string => {
   const navCategory = (route.query.category as string) || 'cat-movie';
   const keywords = CATEGORY_KEYWORDS[navCategory] || [];
   const hit = categories.find((c) => keywords.some((k) => c.type_name.includes(k)));
   return hit?.type_id ?? categories[0]?.type_id ?? '';
 };
 
-const goDetail = (item: FilmItem): void => {
+const goDetail = (item: TvFilmItem): void => {
   router.push(`/tv/film/detail?id=${item.id}&uuid=${tvStore.uuid}&from=${route.query.category || 'cat-movie'}`);
 };
 
@@ -201,7 +191,7 @@ const load = async (): Promise<void> => {
   }
 };
 
-const selectClass = (cls: CmsClass): void => {
+const selectClass = (cls: TvCmsClass): void => {
   activeClass.value = cls.type_id;
   keyword.value = '';
   page.value = 1;
@@ -230,19 +220,15 @@ const changeSource = async (site: { id: string; name: string }): Promise<void> =
   await load();
 };
 
-watch(
-  () => showSource.value,
-  (visible) => {
-    requestAnimationFrame(() => {
-      if (visible) focusTo('src-0');
-      else focusTo('btn-source');
-    });
+// 源选择浮层：打开进浮层焦点，关闭回到源按钮，back 统一关闭
+useTvOverlay({
+  visible: showSource,
+  openedId: 'src-0',
+  closedId: 'btn-source',
+  onClose: () => {
+    showSource.value = false;
   },
-);
-
-const onOverlayBack = (): void => {
-  showSource.value = false;
-};
+});
 
 watch(
   () => showKeyboard.value,
@@ -255,10 +241,5 @@ onMounted(async () => {
   await tvStore.ensureSites();
   await loadClasses();
   await load();
-  window.addEventListener('tv:overlay-back', onOverlayBack);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('tv:overlay-back', onOverlayBack);
 });
 </script>
