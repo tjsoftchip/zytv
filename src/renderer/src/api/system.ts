@@ -16,6 +16,14 @@ export function getIp() {
   });
 }
 
+/** 本机网卡局域网 IPv4 地址列表（私有网段优先）；/system/ip 返回的是公网出口 IP，不能用于局域网互访 */
+export function getLanAddresses() {
+  return request.request<{ addresses: string[] }>({
+    url: '/v1/system/lan',
+    method: 'get',
+  });
+}
+
 export function systemInitiateReq(doc) {
   return request.request({
     url: '/v1/system/req',

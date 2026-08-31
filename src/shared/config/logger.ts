@@ -62,6 +62,10 @@ export enum LOG_MODULE {
   FILM_REC_BARRAGE = 'FilmRecBarrage',
   FILM_CMS = 'FilmCms',
 
+  DLNA = 'Dlna',
+  LEGACY = 'LegacyPortal',
+  TVBOX_GATEWAY = 'TvboxGateway',
+
   AIGC_HELPER = 'AigcHelper',
   DATA_HELPER = 'DataHelper',
   PARSE_HELPER = 'ParseHelper',

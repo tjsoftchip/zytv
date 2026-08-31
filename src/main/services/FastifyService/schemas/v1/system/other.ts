@@ -45,6 +45,20 @@ const IpResponseSchema = Type.Object(
   { description: 'Response schema for ip' },
 );
 
+const LanSchema = Type.Object({
+  addresses: Type.Array(Type.String({ description: 'lan ipv4 address' }), {
+    description: 'usable lan ipv4 addresses (private ranges first)',
+  }),
+});
+
+const LanResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: LanSchema,
+  },
+  { description: 'Response schema for lan addresses' },
+);
+
 const RequestSchmea = Type.Object({
   code: Type.Integer({ format: 'int32', description: 'response code' }),
   data: Type.Any({ description: 'response data' }),
@@ -82,6 +96,16 @@ export const ipSchema = {
   ),
   response: {
     200: IpResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export const lanSchema = {
+  tags: [API_PREFIX],
+  summary: 'Get server lan addresses',
+  description: 'Usable lan ipv4 addresses of the server NICs (for lan device access tips).',
+  response: {
+    200: LanResponseSchema,
     500: ResponseErrorSchema,
   },
 };
@@ -170,3 +194,4 @@ export type SystemIpQuery = Static<typeof ipSchema.querystring>;
 export type SystemReqBody = Static<typeof reqSchema.body>;
 export type SystemM3u8AdRemoveQuery = Static<typeof m3u8AdRemoveSchema.querystring>;
 export type SystemLogQuery = Static<typeof logSchema.querystring>;
+export type SystemLanAddresses = Static<typeof LanSchema>;

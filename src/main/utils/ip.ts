@@ -1,3 +1,5 @@
+import { networkInterfaces } from 'node:os';
+
 import { request } from '@main/utils/request';
 import { getIPInfo, isValidIP } from '@shared/modules/ip';
 
@@ -53,6 +55,34 @@ export const getIP = async (preferIPv6: boolean = true): Promise<string> => {
   }
 
   return '';
+};
+
+/**
+ * 枚举本机局域网 IPv4 地址（排除回环/链路本地/虚拟容器常见无效项）。
+ * 私有网段（10/172.16-31/192.168）排前，供"局域网访问地址"类提示使用。
+ * 注意与 getIP 的区别：getIP 返回的是公网出口 IP，不能用于局域网设备互访。
+ * @returns LAN IPv4 address list, empty when no usable NIC
+ */
+export const getLanAddresses = (): string[] => {
+  const result = new Set<string>();
+
+  for (const interfaces of Object.values(networkInterfaces())) {
+    for (const item of interfaces ?? []) {
+      if (item.family !== 'IPv4' || item.internal) continue;
+      if (!isValidIP(item.address)) continue;
+      // 排除链路本地地址（169.254.x.x，未连接/自分配，不可用于互访）
+      if (item.address.startsWith('169.254.')) continue;
+      result.add(item.address);
+    }
+  }
+
+  const privateFirst = (ip: string): number => {
+    if (ip.startsWith('192.168.') || ip.startsWith('10.')) return 0;
+    if (/^172\.(?:1[6-9]|2\d|3[01])\./.test(ip)) return 0;
+    return 1;
+  };
+
+  return [...result].sort((a, b) => privateFirst(a) - privateFirst(b));
 };
 
 /**
@@ -114,4 +144,5 @@ export default {
   getIP,
   getLocation,
   getNetwork,
+  getLanAddresses,
 };

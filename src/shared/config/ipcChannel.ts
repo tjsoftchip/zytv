@@ -20,6 +20,12 @@ export enum IPC_CHANNEL {
   // binary
   BINARY_INSTALL = 'binary:install',
 
+  // dlna
+  DLNA_SEARCH = 'dlna:search',
+  DLNA_CAST = 'dlna:cast',
+  DLNA_CONTROL = 'dlna:control',
+  DLNA_STATUS = 'dlna:status',
+
   // business
   BROWSER_NAVIGATE = 'business:browser-navigate',
   CALL_PLAYER = 'business:call-player',

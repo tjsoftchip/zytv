@@ -7,6 +7,7 @@ import { appService } from '@main/services/AppService';
 import AppUpdater from '@main/services/AppUpdater';
 import { binaryService } from '@main/services/BinaryService';
 import { configManager } from '@main/services/ConfigManager';
+import { dlnaService } from '@main/services/DlnaService';
 import { fastifyService } from '@main/services/FastifyService';
 import { fileStorage } from '@main/services/FileStorage';
 import { menuService } from '@main/services/MenuService';
@@ -36,7 +37,9 @@ import {
   isObjectEmpty,
   isPositiveFiniteNumber,
   isSecurityScheme,
+  isString,
 } from '@shared/modules/validate';
+import type { IDlnaAction } from '@shared/types/dlna';
 import type { ProxyConfig } from 'electron';
 import { BrowserWindow, ipcMain, shell, webContents } from 'electron';
 import { getDomain } from 'tldts';
@@ -128,6 +131,26 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
   // binary
   ipcMain.handle(IPC_CHANNEL.BINARY_INSTALL, async (_, binaryName: string[]) => {
     return await binaryService.installBinary(binaryName);
+  });
+
+  // dlna
+  ipcMain.handle(IPC_CHANNEL.DLNA_SEARCH, async (_, timeout?: number) => {
+    return await dlnaService.search(timeout);
+  });
+
+  ipcMain.handle(IPC_CHANNEL.DLNA_CAST, async (_, payload) => {
+    if (!payload || !isString(payload?.deviceId) || !isString(payload?.url) || !isHttp(payload.url)) return false;
+    if (payload.headers && typeof payload.headers !== 'object') return false;
+    return await dlnaService.cast(payload);
+  });
+
+  ipcMain.handle(IPC_CHANNEL.DLNA_CONTROL, async (_, action: string) => {
+    if (!['play', 'pause', 'toggle', 'stop'].includes(action)) return false;
+    return await dlnaService.control(action as IDlnaAction);
+  });
+
+  ipcMain.handle(IPC_CHANNEL.DLNA_STATUS, async () => {
+    return await dlnaService.status();
   });
 
   // business

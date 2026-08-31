@@ -3,16 +3,24 @@ import { join } from 'node:path';
 import readline from 'node:readline';
 
 import TailFile from '@logdna/tail-file';
-import { getNetwork } from '@main/utils/ip';
+import { getLanAddresses, getNetwork } from '@main/utils/ip';
 import { APP_LOG_PATH } from '@main/utils/path';
 import { request } from '@main/utils/request';
 import type {
   SystemIpQuery,
+  SystemLanAddresses,
   SystemLogQuery,
   SystemM3u8AdRemoveQuery,
   SystemReqBody,
 } from '@server/schemas/v1/system/other';
-import { healthSchema, ipSchema, logSchema, m3u8AdRemoveSchema, reqSchema } from '@server/schemas/v1/system/other';
+import {
+  healthSchema,
+  ipSchema,
+  lanSchema,
+  logSchema,
+  m3u8AdRemoveSchema,
+  reqSchema,
+} from '@server/schemas/v1/system/other';
 import { APP_VERSION } from '@shared/config/appInfo';
 import type { ILogModuleType, LogLevel } from '@shared/config/logger';
 import { LEVEL_MAP, LOG_MODULE } from '@shared/config/logger';
@@ -60,6 +68,23 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         const { preferIPv6 = true } = req.query;
         const resp = await getNetwork(preferIPv6);
         return reply.code(200).send({ code: 0, msg: 'ok', data: resp });
+      } catch (error) {
+        fastify.log.error(error);
+        return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
+      }
+    },
+  );
+
+  // 本机网卡局域网地址（区别于 /ip 的公网出口 IP）：供"局域网访问/TVBox 接入"类提示使用
+  fastify.get(
+    `/${API_PREFIX}/lan`,
+    {
+      schema: lanSchema,
+    },
+    async (_req, reply) => {
+      try {
+        const addresses = getLanAddresses();
+        return reply.code(200).send({ code: 0, msg: 'ok', data: { addresses } satisfies SystemLanAddresses });
       } catch (error) {
         fastify.log.error(error);
         return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
