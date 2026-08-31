@@ -1,6 +1,7 @@
 export default {
   title: '解析',
   play: '播放',
+  openInWebview: '打开网站',
   input: {
     placeholder: '输入解析地址',
   },

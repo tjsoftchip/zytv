@@ -1,6 +1,7 @@
 export default {
   title: 'Parse',
   play: 'Play',
+  openInWebview: 'Open Website',
   input: {
     placeholder: 'Enter parse address',
   },

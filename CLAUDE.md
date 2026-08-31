@@ -1,55 +1,77 @@
 # AI Assistant Guide
 
-Guidance for AI coding assistants in this repository. See also `CLAUDE.md` (legacy duplicate) — this file is the source of truth.
+`AGENTS.md` is a symlink to this file — they are the same document.
 
 ## Stack & Architecture
 
 Electron 41 desktop app (movie discovery/player) built with `electron-vite` + Vue 3 + TypeScript. Three-process layout under `src/`:
 
-- `src/main/` — Electron main process. Entry `index.ts`; IPC in `ipc.ts`. All filesystem access goes through the `application` singleton.
+- `src/main/` — Electron main process. Entry `index.ts`; IPC in `ipc.ts`.
 - `src/preload/` — preload script; renderer↔main bridge via `contextBridge` only.
-- `src/renderer/` — Vue 3 renderer (`src/renderer/src/`). Pages in `pages/`, Pinia stores in `store/`, auto-imported TDesign components.
+- `src/renderer/src/` — Vue 3 renderer: `pages/` (desktop) + `pages-tv/` (TV mode), Pinia stores in `store/modules/`.
 - `src/shared/` — types/config shared across processes.
 
-Main-process services of note: `FastifyService/` (embedded HTTP server with `routes/v1/...` versioned API), `DbService/` (libsql + drizzle, migrations in `DbService/migrations/migrate-X_Y_Z.ts`), `LoggerService`, `ProxyManager`, `BinaryService` (manages ffmpeg/ffprobe/uv binaries).
+Main-process services of note: `FastifyService/` (embedded HTTP server, versioned API in `routes/v1/...`, TypeBox schemas in `schemas/v1/...`), `DbService/` (libsql + drizzle, migrations in `DbService/migrations/migrate-X_Y_Z.ts`), `LoggerService`, `ProxyManager`, `BinaryService` (manages ffmpeg/ffprobe/uv binaries).
 
-Workspace packages (`pnpm-workspace.yaml`, excludes `packages/vlc`): `@zy/crypto` at `packages/crypto/`.
+Workspace packages (`pnpm-workspace.yaml`): `@zy/crypto` at `packages/crypto/`. `packages/vlc/` is **excluded** from the workspace and has its own build (`tsdown` + Rust/NAPI native layer) and its own `AGENTS.md` — read it before touching VLC code.
+
+## Run Modes
+
+Three modes share one codebase; see `docs/running-modes.md`:
+
+- **Desktop** (default): `pnpm dev`
+- **Server / headless**: `pnpm dev:server` (`ZYFUN_HEADLESS=true`; no windows/tray, serves renderer via Fastify on `0.0.0.0:$VITE_API_PORT`). Container deploy via `Dockerfile`; server packages via `build:linux:server*`.
+- **TV**: `pnpm dev:tv` (`--mode=tv`; focus/keymap infra in `src/renderer/src/tv/`)
 
 ## Commands
 
 Requires Node ≥24.11.1 <24.16.0, pnpm 11.8.0 (see `package.json` `engines` + `packageManager`). Run `pnpm install` first.
 
-- `pnpm dev` — dev with `dotenv` env loaded.
+- **Copy `.env.example` to `.env` before dev/build** — otherwise `VITE_API_PORT` is undefined and Fastify binds a random port instead of 9978.
+- `pnpm dev` / `dev:server` / `dev:tv` — all load `.env` via `dotenv`.
 - `pnpm lint` — eslint `--max-warnings 0` (zero tolerance).
 - `pnpm stylelint` / `pnpm stylelint:fix` — stylesheets (less/sass/vue/html).
-- `pnpm test` — `vitest run --silent` across 4 projects: `main`, `renderer` (jsdom), `shared`, `scripts`. Per-project: `pnpm test:main`, etc.
-- `pnpm typecheck` — runs `tsgo` (native TS preview) for node, `vue-tsc` for web, and `@zy/crypto` typecheck. NOT part of `pnpm lint`.
-- `pnpm build:check` — **required before commits** = `pnpm lint && pnpm test`.
-- `pnpm build:<platform>` — `electron-builder` builds; prefix `dotenv` loads `.env`.
+- `pnpm test` — vitest across 4 projects: `main`, `renderer` (jsdom), `shared`, `scripts`. Per-project: `pnpm test:main`, etc. Single file: `vitest run <path>` (add `--project main` etc. if ambiguous).
+- `pnpm test:update` — update renderer snapshots only.
+- `pnpm typecheck` — runs `tsgo` for node, `vue-tsc` for web, and `@zy/crypto` typecheck. NOT part of `pnpm lint` — run both.
+- `pnpm build:check` — **required before commits** = `pnpm lint && pnpm test`. Note `pnpm build` also runs full typecheck.
+- `pnpm build:<platform>` — `electron-builder`; the script prefix `dotenv` loads `.env`.
 
 ## Non-Obvious Gotchas
 
-- **Vite is rolldown-vite** — `vite` resolves to `npm:rolldown-vite@7.3.0` (workspace override). Don't assume stock Vite behavior.
-- **Typechecking uses `tsgo`** (`@typescript/native-preview`), not `tsc`. The `typecheck` script is separate from `lint` — run both.
-- **Three tsconfigs**: `tsconfig.node.json` (main), `tsconfig.web.json` (renderer), root `tsconfig.json` is a project-references shell with `experimentalDecorators`.
-- **Patch before upgrade** — `patches/` customizes `@libsql/client`, `@tdesign-vue-next/chat`, `artplayer`, `electron-updater`, `electron-devtools-installer`, `atomically`, `file-stream-rotator`. `pnpm-workspace.yaml` `patchedDependencies` lists them.
-- **Path access** — main process: `import { application } from '@application'` then `application.getPath('namespace.key', filename?)`. Never `app.getPath()` / `os.homedir()` / ad-hoc path joins. Utilities: `getSystemPath`, `getUserPath` from `@main/utils/path`.
-- **Logging** — `import { loggerService } from '@logger'`; `loggerService.withContext('moduleName')`. Renderer must call `loggerService.initWindowSource('windowName')` first. Never `console.log` in main.
-- **Aliases** (see `electron.vite.config.ts`): `@main`, `@shared`, `@db`, `@server`, `@logger`, `@pkg`, renderer `@`/`@renderer`/`@shared`.
-- **Multiple main entry points** — `film_cms_adapter_t3_drpy_worker` and `film_cms_adapter_t3_catopen_worker` are separate Rollup inputs (worker bundles).
-- **`@ncurc.yaml` reject list** — many pinned deps (electron, libsql, vitest, undici, typescript) are excluded from `ncu -u` upgrades. Respect the pins.
-- **Conventional Commits enforced** — `commitlint` + husky `commit-msg`/`pre-commit`/`prepare-commit-msg` hooks. `lint-staged` runs prettier+eslint on staged files.
-- **Sign commits** — use `git commit --signoff`. Keep history linear: `git pull --rebase`, never plain `git pull` on shared branches.
+- **Vite is rolldown-vite** — `vite` resolves to `npm:rolldown-vite@7.3.0` (workspace override). Don't assume stock Vite behavior/config options.
+- **Typechecking uses `tsgo`** (`@typescript/native-preview`) for node-side code, not `tsc`.
+- **Three tsconfigs**: root `tsconfig.json` is a project-references shell; `tsconfig.node.json` (main/preload) and `tsconfig.web.json` (renderer).
+- **Patch before upgrade** — `patches/` customizes `@libsql/client`, `@tdesign-vue-next/chat`, `artplayer`, `electron-updater`, `electron-devtools-installer`, `atomically`, `file-stream-rotator`; pinned versions in `pnpm-workspace.yaml` `patchedDependencies`.
+- **Path access** — main process: use `getSystemPath` / `getUserPath` / `getHomePath` from `@main/utils/path` (also exposed over IPC in `ipc.ts`). Avoid ad-hoc path joins around `app.getPath()`.
+- **Logging** — `import { loggerService } from '@logger'`; per-module context comes from the `LOG_MODULE` enum in `src/shared/config/logger.ts`: `loggerService.withContext(LOG_MODULE.X)`. The renderer logger must call `initWindowSource(...)` first. Don't use raw `console.*` in main-process code.
+- **Aliases** (see `electron.vite.config.ts`): `@main`, `@shared`, `@server` (FastifyService), `@logger`, `@pkg` (root package.json); renderer adds `@` (= `src/renderer/src`) and `@renderer`.
+- **Multiple main entry points** — besides `index`, `film_cms_adapter_t3_drpy_worker` and `film_cms_adapter_t3_catopen_worker` are separate Rollup inputs (worker bundles under `FastifyService/routes/v1/film/cms/adapter/`).
+- **Generated files** — root and renderer `auto-imports.d.ts` / `components.d.ts` are generated by unplugin; never hand-edit.
+- **i18n** — three locales must stay in sync: `src/shared/locales/lang/{en-US,zh-CN,zh-TW}/`.
+- **`@ncurc.yaml` reject list** — many deps (electron, libsql, vitest, undici, typescript, vite…) are excluded from `ncu -u` upgrades. Respect the pins.
+
+## Commits
+
+- Conventional Commits enforced by commitlint; allowed types include `types` beyond the standard set (see `commitlint.config.js`). Scopes follow area names seen in history: `feat(tv):`, `fix(server):`, `fix(cms):`, …
+- Husky hooks: `commit-msg` (commitlint), `pre-commit` (lint-staged: prettier+eslint), `prepare-commit-msg` (interactive git-cz; skipped in CI/non-TTY).
+- Use `git commit --signoff`; keep history linear with `git pull --rebase`.
 
 ## Conventions
 
-- Vue components: `PascalCase.tsx` (JSX). Services/hooks/utils: `camelCase.ts`.
+- JSX components: `PascalCase.tsx`. SFCs live as `index.vue` inside kebab-case dirs. In templates, components are kebab-case (lint-enforced). Services/hooks/utils: `camelCase.ts`.
+- Vue SFC block order is enforced: `template` → `script` (lang=ts) → `style`; style blocks must be `scoped` (lint-enforced).
 - Tests: `*.test.ts` / `*.spec.ts` alongside source or in `__tests__/`.
-- Type definitions centralized in `src/renderer/src/types/` and `src/shared/`.
-- UI library: TDesign (`tdesign-vue-next` + `@tdesign-vue-next/chat`), auto-imported — don't manually import TDesign components.
+- Type definitions centralized in `src/renderer/src/types/` and `src/shared/types/`.
+- UI library: TDesign (`tdesign-vue-next` + `@tdesign-vue-next/chat`), auto-imported — don't manually import TDesign components or APIs resolved by unplugin.
+
+## Testing Quirks
+
+- Setup files apply global mocks automatically (`tests/main.setup.ts`, `tests/renderer.setup.ts`): `@logger` is mocked in both projects; `electron` (`app.getPath`, ipcMain, …) partially mocked for main; `axios`/`uuid` mocked for renderer; styled-components snapshot serializer registered.
+- Renderer tests run in jsdom with web-worker support (`@vitest/web-worker`); global timeout is 20s.
+- Main-process tests import real modules that alias `@logger` — rely on the setup mock rather than re-mocking it.
 
 ## Security
 
-- Never expose Node.js APIs directly to renderer; use `contextBridge` in preload.
-- Validate all IPC inputs in main process handlers.
-- URL sanitization via `strict-url-sanitise`.
+- Never expose Node.js APIs directly to renderer; bridge via `contextBridge` in preload.
+- Validate all IPC inputs in main process handlers (`src/main/ipc.ts`) and Fastify route params against the TypeBox schemas.

@@ -180,7 +180,10 @@ pnpm dev:tv          # 等价于 electron-vite dev -- --mode=tv
 ```
 
 浏览器访问 `http://localhost:5173/?mode=tv`（Vite dev server 端口）即可看到 TV 界面。
-
+# 生产构建后通过参数启动                                                                                                                                                                                                          
+    ./zyfun --mode=tv
+# 或通过环境变量                                                                                                                                                                                                                  
+    ZYFUN_TV_MODE=true ./zyfun
 ### TV 模式判定逻辑
 
 - URL 带 `?mode=tv` 参数时，`isTvMode()` 返回 `true`。

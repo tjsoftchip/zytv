@@ -7,8 +7,8 @@ export default {
       live: '直播',
     },
     base: {
-      zoom: '缩放',
       hardwareAcceleration: '硬件加速',
+      autoLaunch: '开机自启',
     },
     play: {
       player: '播放器',
@@ -16,6 +16,19 @@ export default {
     },
     live: {
       defaultIptv: '默认 IPTV 源',
+    },
+    source: {
+      defaultSite: '默认影视源',
+      defaultAnalyze: '默认解析源',
+      importType: '导入类型',
+      importPutType: '导入方式',
+      import: '配置导入',
+    },
+    web: {
+      tip: '浏览器访问 {0} 可观影和设置（同一局域网内任意设备）',
+      tvbox: 'TVBox 接入：{0}（在 TVBox/影视仓等 App 的配置地址中填入，即可使用本机已启用的影视、直播与解析源）',
+
+      portal: '极简门户：{0}（老电视自带浏览器直接打开，即可浏览和播放本机影视源）',
     },
   },
   nav: {

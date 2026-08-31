@@ -7,8 +7,8 @@ export default {
       live: 'Live',
     },
     base: {
-      zoom: 'Zoom',
       hardwareAcceleration: 'Hardware Acceleration',
+      autoLaunch: 'Auto Launch',
     },
     play: {
       player: 'Player',
@@ -16,6 +16,21 @@ export default {
     },
     live: {
       defaultIptv: 'Default IPTV Source',
+    },
+    source: {
+      defaultSite: 'Default Film Source',
+      defaultAnalyze: 'Default Parse Source',
+      importType: 'Import Type',
+      importPutType: 'Import Mode',
+      import: 'Import Config',
+    },
+    web: {
+      tip: 'Visit {0} in a browser to watch and configure (any device on the same LAN)',
+      tvbox:
+        'TVBox config: {0} (paste into TVBox-compatible apps to use the film, live and parse sources enabled on this machine)',
+
+      portal:
+        'Legacy portal: {0} (open it in the built-in browser of old TVs to browse and play sources on this machine)',
     },
   },
   nav: {
