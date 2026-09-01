@@ -46,6 +46,7 @@ const navItems: NavItem[] = [
   { id: 'nav-home', icon: 'home', label: 'nav.home', path: '/tv' },
   { id: 'nav-film', icon: 'film', label: 'nav.film', path: '/tv/film/list' },
   { id: 'nav-live', icon: 'play-circle', label: 'nav.live', path: '/tv/live' },
+  { id: 'nav-library', icon: 'folder', label: 'pages.library.title', path: '/tv/library' },
   { id: 'nav-parse', icon: 'link', label: 'nav.parse', path: '/tv/parse' },
   { id: 'nav-history', icon: 'history', label: 'pages.moment.history.title', path: '/tv/history' },
   { id: 'nav-setting', icon: 'setting', label: 'nav.setting', path: '/tv/setting' },
@@ -63,6 +64,7 @@ const activeId = computed(() => {
   if (path === '/tv/history') return 'nav-history';
   if (path.startsWith('/tv/film')) return 'nav-film';
   if (path === '/tv/live') return 'nav-live';
+  if (path === '/tv/library') return 'nav-library';
   if (path === '/tv/parse') return 'nav-parse';
   if (path === '/tv/setting') return 'nav-setting';
   return 'nav-home';

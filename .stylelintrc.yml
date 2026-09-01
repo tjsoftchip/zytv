@@ -18,6 +18,15 @@ rules:
     - ignorePseudoClasses:
         - deep
 
+  # Electron <webview> 是合法元素（Parse.vue 解析页使用），放行类型选择器校验；
+  # 保留标准配置的自定义元素（t-chat-* 等带连字符的组件标签）忽略项
+  selector-type-no-unknown:
+    - true
+    - ignore:
+        - custom-elements
+      ignoreTypes:
+        - webview
+
   # 官方说明：以下规则仅适用于原生 CSS，预处理器（Less）应关闭
   media-query-no-invalid: null
   declaration-property-value-no-unknown: null

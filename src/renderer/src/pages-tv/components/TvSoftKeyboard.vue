@@ -383,7 +383,8 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
   }
 };
 
-// 候选栏变化时重新合并 rows + candidates 索引
+// 候选栏变化时重建按键索引（候选键在 handleTvKey 里走 data-cand 分支直接选中，
+// 无需登记进 keysById，避免与普通字符键混淆）
 const keysById = new Map<string, KbKey>();
 const rebuildIndex = (): void => {
   keysById.clear();
@@ -391,9 +392,6 @@ const rebuildIndex = (): void => {
     row.forEach((key, kIdx) => {
       keysById.set(`kb-${rIdx}-${kIdx}`, key);
     });
-  });
-  candidates.value.forEach((_, cIdx) => {
-    keysById.set(`cand-${cIdx}`, { type: 'char', value: '', label: candidates.value[cIdx] });
   });
 };
 
@@ -515,6 +513,7 @@ onUnmounted(teardown);
   gap: var(--tv-spacing-xs);
   min-height: 52px;
 }
+
 .tv-cand {
   min-width: 96px;
   padding: var(--tv-spacing-sm) var(--tv-spacing-md);
@@ -528,9 +527,32 @@ onUnmounted(teardown);
   cursor: pointer;
   user-select: none;
 }
+
 .tv-cand--empty {
   width: 100%;
   color: var(--tv-text-secondary);
   background: transparent;
+}
+
+/* 低分辨率（720p 等 ≤800px 高）紧凑适配：缩小候选栏/模式栏/预览区，与主题媒体查询一致 */
+@media (height <= 800px) {
+  .tv-keyboard__input {
+    font-size: 20px;
+  }
+
+  .tv-keyboard__modebar {
+    gap: 6px;
+  }
+
+  .tv-keyboard__candbar {
+    gap: 6px;
+    min-height: 36px;
+  }
+
+  .tv-cand {
+    min-width: 72px;
+    padding: 4px 10px;
+    font-size: 19px;
+  }
 }
 </style>

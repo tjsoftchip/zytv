@@ -126,6 +126,8 @@ const play = (ch: TvChannel): void => {
   // uuid 留空 → Player.vue 的 resolvePlayUrl 直接用 link 作为播放地址
   const links = ch.urls.length ? ch.urls : [ch.api];
   const episodes = links.map((url, i) => ({ text: `${ch.name}-${i + 1}`, link: url }));
+  // 同源频道列表：播放界面上下键/确定键 tvbox 式切换频道
+  const channelList = channels.value.length ? channels.value : allChannels.value;
   const session = {
     uuid: '',
     flag: '',
@@ -135,6 +137,8 @@ const play = (ch: TvChannel): void => {
     name: ch.name,
     type: 'live' as const,
     reverse: false,
+    channels: channelList.map((c) => ({ name: c.name, urls: c.urls.length ? c.urls : [c.api] })),
+    channelIndex: channelList.findIndex((c) => c.id === ch.id),
   };
   router.push(`/tv/player?data=${buildPlayQuery(session)}`);
 };

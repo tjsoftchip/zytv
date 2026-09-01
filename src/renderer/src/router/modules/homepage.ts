@@ -35,6 +35,19 @@ export default [
         component: () => import('@/pages/live/index.vue'),
       },
       {
+        path: 'library',
+        name: 'Library',
+        meta: {
+          title: {
+            'zh-CN': '媒体库',
+            'zh-TW': '媒體庫',
+            'en-US': 'Library',
+          },
+          icon: 'folder',
+        },
+        component: () => import('@/pages/library/index.vue'),
+      },
+      {
         path: 'parse',
         name: 'Parse',
         meta: {

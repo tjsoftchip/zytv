@@ -14,6 +14,9 @@ export const SITE_TYPE = {
   T3_APPGET: 15,
   T3_APPQI: 16,
   T3_APPFOX: 17,
+  T5_LOCAL: 18,
+  T5_WEBDAV: 19,
+  T5_SMB: 20,
 } as const;
 import { LOG_MODULE } from './logger';
 
@@ -36,6 +39,9 @@ export const SITE_LOGGER_MAP = {
   [SITE_TYPE.T3_APPGET]: `${LOG_MODULE.FILM_CMS}<t3_appget>`,
   [SITE_TYPE.T3_APPQI]: `${LOG_MODULE.FILM_CMS}<t3_appqi>`,
   [SITE_TYPE.T3_APPFOX]: `${LOG_MODULE.FILM_CMS}<t3_appfox>`,
+  [SITE_TYPE.T5_LOCAL]: `${LOG_MODULE.FILM_CMS}<t5_local>`,
+  [SITE_TYPE.T5_WEBDAV]: `${LOG_MODULE.FILM_CMS}<t5_webdav>`,
+  [SITE_TYPE.T5_SMB]: `${LOG_MODULE.FILM_CMS}<t5_smb>`,
 };
 
 export const SITE_API_MAP = {
@@ -54,4 +60,7 @@ export const SITE_API_MAP = {
   [SITE_TYPE.T3_APPGET]: 'csp_AppGet',
   [SITE_TYPE.T3_APPQI]: 'csp_AppQi',
   [SITE_TYPE.T3_APPFOX]: 'csp_AppFox',
+  [SITE_TYPE.T5_LOCAL]: '',
+  [SITE_TYPE.T5_WEBDAV]: '',
+  [SITE_TYPE.T5_SMB]: '',
 };

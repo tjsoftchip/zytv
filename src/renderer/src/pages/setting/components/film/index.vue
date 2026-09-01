@@ -35,6 +35,9 @@
         <span v-else-if="row.type === SITE_TYPE.T3_APPGET">{{ $t('pages.film.field.typeMap.t3-csp_appget') }}</span>
         <span v-else-if="row.type === SITE_TYPE.T3_APPQI">{{ $t('pages.film.field.typeMap.t3-csp_appqi') }}</span>
         <span v-else-if="row.type === SITE_TYPE.T3_APPFOX">{{ $t('pages.film.field.typeMap.t3-csp_appfox') }}</span>
+        <span v-else-if="row.type === SITE_TYPE.T5_LOCAL">{{ $t('pages.film.field.typeMap.t5-local') }}</span>
+        <span v-else-if="row.type === SITE_TYPE.T5_WEBDAV">{{ $t('pages.film.field.typeMap.t5-webdav') }}</span>
+        <span v-else-if="row.type === SITE_TYPE.T5_SMB">{{ $t('pages.film.field.typeMap.t5-smb') }}</span>
       </template>
       <template #op="slotProps">
         <t-space size="small">

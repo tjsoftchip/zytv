@@ -102,7 +102,7 @@ import { useRouter } from 'vue-router';
 import { fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
-import { seedPinyinNames } from '@/tv/pinyin';
+import { searchCandidates, seedPinyinNames } from '@/tv/pinyin';
 import { useTvOverlay } from '@/tv/useTvOverlay';
 import type { TvFilmItem } from '@/types/tv';
 
@@ -140,18 +140,26 @@ const openSearch = (): void => {
 
 const onSearchConfirm = (value: string): void => {
   showKeyboard.value = false;
-  keyword.value = value.trim();
+  // 拼音直搜兜底：软键盘确认键已会补全候选，这里再防一层——纯拼音输入（如词库漏词/候选为空）
+  // 时尝试本地转中文，命中则用中文名搜索，避免把拼音原文发给只支持中文匹配的源站
+  const kw = value.trim();
+  keyword.value = /^[a-z0-9 ]+$/i.test(kw) ? searchCandidates(kw, 1)[0] || kw : kw;
   page.value = 1;
   load();
 };
 
-/** 平台动态搜索推荐：输入首字母/关键词时返回匹配片名列表（TVBox 同款实时推荐） */
+/** 平台动态搜索推荐：输入首字母/关键词时返回匹配片名列表（TVBox 同款实时推荐）。
+ * 网络优先：先把拼音转成中文候选，用中文名调源站搜索（多数源站按中文匹配、不支持拼音）；
+ * 本地词库只是兜底——转不出中文时（词库不全的新片）才把拼音原文发给源站（部分源站支持拼音索引）。 */
 const searchSuggest = async (q: string): Promise<string[]> => {
   const uuid = tvStore.uuid;
   const wd = (q || '').trim();
   if (!uuid || !wd) return [];
+  // 拼音 → 中文：取最匹配的一个候选作为源站搜索词（避免单字母误转，如 f → 发）
+  const query = wd.length >= 2 ? searchCandidates(wd, 1)[0] : '';
+  const finalWd = query || wd;
   try {
-    const resp = await fetchCmsSearch({ uuid, wd, page: 1 });
+    const resp = await fetchCmsSearch({ uuid, wd: finalWd, page: 1 });
     return (resp?.list ?? [])
       .map((item: any) => String(item.vod_name ?? '').trim())
       .filter((name: string) => name.length > 0);

@@ -10,6 +10,9 @@ import T3XyqAdapter from './t3Xyq';
 import T4CatvodAdapter from './t4Catvod';
 import T4DrpyJs0Adapter from './t4DrpyJs0';
 import T4DrpysAdapter from './t4Drpys';
+import T5LocalAdapter from './t5Local';
+import T5SmbAdapter from './t5Smb';
+import T5WebdavAdapter from './t5Webdav';
 
 export {
   T0Adapter,
@@ -24,4 +27,7 @@ export {
   T4CatvodAdapter,
   T4DrpyJs0Adapter,
   T4DrpysAdapter,
+  T5LocalAdapter,
+  T5SmbAdapter,
+  T5WebdavAdapter,
 };

@@ -467,6 +467,95 @@ startx
 
 </details>
 
+## 🗂️ T5 本地/局域网文件源（本地文件 / WebDAV / SMB）
+
+> 与 Kodi 的「文件模式」对标：直接把本地硬盘、局域网共享（WebDAV/SMB）作为影视站点接入，
+> 无需刮削即可浏览目录并直接播放；配合「媒体库」可对本地目录做刮削入库、海报墙展示。
+
+### 站点类型
+
+| 类型 | `type` 值 | 说明 |
+|------|-----------|------|
+| `T5_LOCAL` | `18` | 本地硬盘目录浏览，播放走主进程文件流代理（支持 Range 拖进度） |
+| `T5_WEBDAV` | `19` | WebDAV 服务器（如 Alist、群晖 WebDAV），列目录/搜索/带鉴权播放 |
+| `T5_SMB` | `20` | SMB 共享（家庭 NAS、Windows 共享），列目录/搜索/带鉴权播放 |
+
+### 配置方式（设置 → 影视配置 → 添加）
+
+#### T5[本地文件]（type=18）
+
+`ext` 填 JSON，`roots` 为要暴露的本地目录绝对路径列表：
+
+```json
+{
+  "roots": ["/home/user/Videos", "/mnt/nas/movies"],
+  "showHidden": false,
+  "showAll": false
+}
+```
+
+- `showHidden`：是否显示隐藏文件/目录（默认 `false`）
+- `showAll`：为 `true` 时显示所有文件（默认只显示视频文件 + 文件夹）
+
+浏览器效果：站点首页展示各 root 目录，点击进入文件夹（面包屑导航），视频文件直接点击播放。
+
+#### T5[WebDAV]（type=19）
+
+`ext` 填 JSON：
+
+```json
+{
+  "server": "http://192.168.1.100:5244/dav",
+  "username": "admin",
+  "password": "123456",
+  "root": "/",
+  "showAll": false
+}
+```
+
+- `server`：WebDAV 服务器地址（Alist 填 `http://ip:5244/dav`，群晖填 `http://ip:5005` 等）
+- `username` / `password`：WebDAV 账号（公开服务器可留空）
+- `root`：起始目录（默认 `/`）
+- 播放时主进程代理流式转发并透传 Basic 鉴权头，支持 Range 拖进度
+
+#### T5[SMB]（type=20）
+
+`ext` 填 JSON：
+
+```json
+{
+  "server": "192.168.1.100",
+  "share": "videos",
+  "username": "nas",
+  "password": "123456",
+  "domain": "",
+  "root": "\\",
+  "showAll": false
+}
+```
+
+- `server`：SMB 服务器 IP 或主机名（**不要**带 `\\` 前缀）
+- `share`：共享名（如 `videos`、`media`）
+- `username` / `password`：SMB 账号（guest 共享可留空）
+- `domain`：域（可选，工作组环境留空）
+- `root`：起始目录（默认 `\`，Windows 风格路径）
+- 播放时主进程通过 SMB2 协议流式读取，支持 Range 拖进度
+
+> 注意：T5 站点均建议使用 `search: true`；搜索按文件名递归匹配（SMB/WebDAV 受限深度为 4-5 层）。
+
+### 📚 媒体库（刮削入库 + 海报墙）
+
+导航栏新增「媒体库」页面，用于把本地/局域网目录扫描入库并刮削元数据：
+
+1. 选择站点（仅列出 T5 类型站点）
+2. 输入要扫描的目录路径（或点击输入框右侧文件夹图标选择）
+3. 点击「扫描入库」：递归扫描视频文件 → 豆瓣（rexxar API，无需 key）匹配元数据（海报/简介/评分/导演/演员）→ 存入本地库
+4. 扫描完成后以海报墙展示，点击海报直接播放（走对应 T5 站点的流代理）
+
+接口：`POST /api/v1/film/media/scan`（扫描）、`GET /api/v1/film/media/page`（分页）、`DELETE /api/v1/film/media`（删除）。
+
+数据表 `tbl_media`（media 表）存储刮削结果，`isScraped` 标记是否匹配成功。
+
 ## 🔧 环境变量参考
 
 | 变量 | 默认值 | 作用 |

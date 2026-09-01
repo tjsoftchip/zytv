@@ -52,6 +52,8 @@ const linuxIcon = isLinux ? nativeImage.createFromPath(iconPath) : undefined;
 
 export class WindowService {
   private static instance: WindowService | null = null;
+  /** 全局 webview 右键菜单监听是否已注册（避免窗口反复创建时重复注册导致监听器泄漏） */
+  private static contextMenuInstalled = false;
   private winPool = new Map<string, { window: BrowserWindow | null; lastCrashTime: number }>();
   private supportShowWindow = new Set<string>([WINDOW_NAME.MAIN, WINDOW_NAME.PLAYER, WINDOW_NAME.BROWSER]);
 
@@ -390,10 +392,13 @@ export class WindowService {
 
   private setupContextMenu(mainWindow: BrowserWindow) {
     contextMenu.contextMenu(mainWindow.webContents);
-    // setup context menu for all webviews
-    app.on('web-contents-created', (_, webContents) => {
-      contextMenu.contextMenu(webContents);
-    });
+    // setup context menu for all webviews（模块级仅注册一次，避免窗口反复创建时监听器泄漏）
+    if (!WindowService.contextMenuInstalled) {
+      WindowService.contextMenuInstalled = true;
+      app.on('web-contents-created', (_, webContents) => {
+        contextMenu.contextMenu(webContents);
+      });
+    }
 
     // Dangerous API
     if (isDev) {
@@ -848,7 +853,10 @@ export class WindowService {
       if (!app.isQuitting) {
         const window = this.getWindow(WINDOW_NAME.MAIN);
         if (window && !window.isDestroyed()) {
-          this.showWindow(window);
+          // 仅当主窗口被隐藏/最小化时才恢复显示；可见的主窗口保持原状，播放窗口关闭不影响它
+          if (!window.isVisible() || window.isMinimized()) {
+            this.showWindow(window);
+          }
         } else {
           this.createMainWindow();
         }

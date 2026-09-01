@@ -10,6 +10,8 @@ import type { HistoryModel } from './history';
 import { history } from './history';
 import type { IptvModel } from './iptv';
 import { iptv } from './iptv';
+import type { MediaModel } from './media';
+import { media } from './media';
 import type { PluginModel } from './plugin';
 import { plugin } from './plugin';
 import type { SettingModel } from './setting';
@@ -24,6 +26,7 @@ export const schemas = {
   channel,
   history,
   iptv,
+  media,
   plugin,
   setting,
   site,
@@ -41,6 +44,7 @@ export interface Models {
   channel: ChannelModel;
   history: HistoryModel;
   iptv: IptvModel;
+  media: MediaModel;
   plugin: PluginModel;
   setting: SettingModel;
   site: SiteModel;

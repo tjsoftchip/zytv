@@ -21,6 +21,9 @@ import {
   T4CatvodAdapter,
   T4DrpyJs0Adapter,
   T4DrpysAdapter,
+  T5LocalAdapter,
+  T5SmbAdapter,
+  T5WebdavAdapter,
 } from '../adapter';
 
 const logger = loggerService.withContext(LOG_MODULE.FILM_CMS);
@@ -38,6 +41,9 @@ const CMS_ADAPTER_MAP = {
   [SITE_TYPE.T3_PY]: T3PyAdapter,
   [SITE_TYPE.T3_ALIST]: T3AlistAdapter,
   [SITE_TYPE.T3_CATOPEN]: T3CatopenAdapter,
+  [SITE_TYPE.T5_LOCAL]: T5LocalAdapter,
+  [SITE_TYPE.T5_WEBDAV]: T5WebdavAdapter,
+  [SITE_TYPE.T5_SMB]: T5SmbAdapter,
 };
 
 class WorkLruCache<K = string, V = ICmsAdapter> extends LruCache<K, V> {

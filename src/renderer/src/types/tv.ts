@@ -8,6 +8,8 @@ export interface TvFilmItem {
   name: string;
   cover?: string;
   remarks?: string;
+  /** CMS vod_tag：folder=文件夹条目（本地/WebDAV/SMB 源目录导航） */
+  tag?: 'folder' | 'file' | 'action' | string;
 }
 
 /** CMS 分类（分类列表页） */

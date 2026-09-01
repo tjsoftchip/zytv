@@ -44,6 +44,12 @@ describe('tv pinyin searchCandidates', () => {
     // 同一词的 c 首字母（传取 chuán 读音）也应命中
     expect(searchCandidates('frxxc', 14)).toContain('凡人修仙传');
   });
+
+  it('静态词表包含热门片名：不依赖首页热播注入也能命中（frxxz → 凡人修仙传）', () => {
+    // 用户场景：TV 软键盘拼音输入，源站不支持拼音搜索时，候选必须来自静态词表
+    expect(searchCandidates('frxxz', 14)).toContain('凡人修仙传');
+    expect(searchCandidates('fanrenxiuxianchuan', 14)).toContain('凡人修仙传');
+  });
 });
 
 describe('tv pinyin mergeCandidates', () => {

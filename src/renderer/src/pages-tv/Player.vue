@@ -162,6 +162,30 @@
       </div>
     </div>
 
+    <!-- 直播频道列表浮层（tvbox 式：确定键呼出，上下键选台，确认切台） -->
+    <div v-if="showChannel && channelList.length" class="tv-overlay">
+      <div class="tv-overlay__panel tv-channel-panel">
+        <div class="tv-subtitle">{{ t('nav.live') }} · {{ title }}</div>
+        <div class="tv-channel-list">
+          <div
+            v-for="(ch, chIdx) in channelList"
+            :key="ch.name"
+            v-focusable="{ id: `ch-${chIdx}` }"
+            class="tv-channel-item"
+            :class="[{ 'is-active': chIdx === channelIndex }]"
+            @click="
+              switchChannel(chIdx);
+              showChannel = false;
+            "
+          >
+            <t-icon name="tv" />
+            <span class="tv-channel-item__name">{{ ch.name }}</span>
+            <span class="tv-channel-item__lines">{{ ch.urls.length }} 线路</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="tv-episode-panel" :class="[{ 'is-show': showEpisode }]">
       <div class="tv-episode-panel__flagbar">
         <div
@@ -209,7 +233,7 @@ import { useHistory } from '@/hooks/useHistory';
 import { getTvStore } from '@/store';
 import type { TvKeyEvent } from '@/tv/keymap';
 import { defaultTvKeyHandler, focusTo, setTvKeyHandler } from '@/tv/keymap';
-import type { PlaySession, PlaySessionEpisode } from '@/tv/play';
+import type { PlaySession, PlaySessionChannel, PlaySessionEpisode } from '@/tv/play';
 import { parsePlayQuery, resolvePlayUrl } from '@/tv/play';
 import { useTvSeekPreview } from '@/tv/useTvSeekPreview';
 import { useTvSkipMarks } from '@/tv/useTvSkipMarks';
@@ -235,6 +259,11 @@ const episodeIndex = ref(0);
 const reverse = ref(false);
 /** 各播放源的连接速度（ms），选集面板 flagbar 展示 */
 const flagSpeeds = ref<Record<string, number>>({});
+/** 直播同源频道列表与当前频道下标（tvbox 式切换） */
+const channels = ref<PlaySessionChannel[]>([]);
+const channelIndex = ref(0);
+/** 直播频道列表浮层可见性 */
+const showChannel = ref(false);
 
 const episodes = computed(() => {
   const list = episodesByFlag.value[currentFlag.value] ?? [];
@@ -319,6 +348,30 @@ let osdTimer: number | undefined;
 
 const isFilm = computed(() => session.value?.type === 'film');
 const isLive = computed(() => session.value?.type === 'live');
+
+/** 直播频道列表：仅供直播且带同源频道列表时展示 */
+const channelList = computed(() => (isLive.value ? channels.value : []));
+
+/**
+ * 直播频道切换（tvbox 式）：重建该频道的线路集合并起播第一条线路。
+ * 支持直接切换到指定频道（频道列表浮层）与相对切换（上下键）。
+ */
+const switchChannel = (index: number): void => {
+  const list = channels.value;
+  if (!list.length) return;
+  const next = ((index % list.length) + list.length) % list.length;
+  const ch = list[next];
+  channelIndex.value = next;
+  title.value = ch.name;
+  episodesByFlag.value = {
+    '': (ch.urls.length ? ch.urls : ['']).map((url, i) => ({ text: `${ch.name}-${i + 1}`, link: url })),
+  };
+  currentFlag.value = '';
+  episodeIndex.value = 0;
+  switchingLine.value = false;
+  showOsd(ch.name, 1500);
+  loadEpisode(0);
+};
 const progressPercent = computed(() => {
   if (!duration.value) return 0;
   return Math.min(100, Math.max(0, (currentTime.value / duration.value) * 100));
@@ -859,6 +912,24 @@ const {
  *     menu/back → 关闭面板回 controls 态。
  */
 const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
+  // 频道列表浮层态：方向/确认在列表内导航，menu/back 关闭
+  if (showChannel.value) {
+    switch (event) {
+      case 'move-up':
+      case 'move-down':
+      case 'move-left':
+      case 'move-right':
+      case 'confirm':
+        defaultTvKeyHandler(event, raw);
+        return;
+      case 'back':
+      case 'menu':
+        showChannel.value = false;
+        raw.preventDefault();
+        return;
+    }
+  }
+
   // 投屏面板态：方向/确认在浮层内导航，menu/back 关闭
   if (showCast.value) {
     switch (event) {
@@ -924,10 +995,28 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
   // 播放态
   switch (event) {
     case 'move-up':
-      changeVolume(0.05);
+      // 直播：tvbox 式上下键切换频道；影视：切换上一集
+      if (isLive.value && channelList.value.length > 1) {
+        switchChannel(channelIndex.value - 1);
+      } else if (isFilm.value) {
+        prevEpisode();
+      }
       raw.preventDefault();
       break;
     case 'move-down':
+      // 直播：tvbox 式上下键切换频道；影视：切换下一集
+      if (isLive.value && channelList.value.length > 1) {
+        switchChannel(channelIndex.value + 1);
+      } else if (isFilm.value) {
+        nextEpisode();
+      }
+      raw.preventDefault();
+      break;
+    case 'volume-up':
+      changeVolume(0.05);
+      raw.preventDefault();
+      break;
+    case 'volume-down':
       changeVolume(-0.05);
       raw.preventDefault();
       break;
@@ -943,7 +1032,13 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
       raw.preventDefault();
       break;
     case 'confirm':
-      togglePlay();
+      // 直播且带频道列表：确定键呼出频道列表（tvbox 式）；否则播放/暂停
+      if (isLive.value && channelList.value.length > 1) {
+        showChannel.value = true;
+        requestAnimationFrame(() => focusTo(`ch-${channelIndex.value}`));
+      } else {
+        togglePlay();
+      }
       raw.preventDefault();
       break;
     case 'menu':
@@ -995,6 +1090,9 @@ onMounted(async () => {
   episodeIndex.value = s.index ?? 0;
   reverse.value = !!s.reverse;
   title.value = s.name;
+  // 直播同源频道列表：供播放界面 tvbox 式切换频道
+  channels.value = Array.isArray(s.channels) ? s.channels : [];
+  channelIndex.value = typeof s.channelIndex === 'number' && s.channelIndex >= 0 ? s.channelIndex : episodeIndex.value;
   // 恢复该影片的历史片头/片尾记录点（须在首次 loadEpisode 前，起播即生效）
   loadSkipMarks();
   restoreHandler = setTvKeyHandler(handleTvKey);

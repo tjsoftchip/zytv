@@ -4,6 +4,11 @@ esac
 
 [ -n "$CI" ] && exit 0
 
+# 非交互环境（无 TTY）跳过交互式 git-cz：直接 exec 重定向到 /dev/tty 会让 dash 以非零码退出
+if ! [ -t 0 ]; then
+  exit 0
+fi
+
 if [ "$OS" = "Windows_NT" ]; then
   exec < /dev/tty && npx.cmd git-cz --hook || true
 else

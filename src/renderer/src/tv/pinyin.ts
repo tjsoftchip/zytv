@@ -168,6 +168,15 @@ const PHRASES = [
   '唐朝诡事录',
   '唐朝诡事录之西行',
 
+  '凡人修仙传',
+  '凡人修仙传之仙界篇',
+  '仙逆',
+  '完美世界',
+  '吞噬星空',
+  '遮天',
+  '一念永恒',
+  '沧元图',
+
   '莲花楼',
   '长相思',
   '墨雨云间',
@@ -556,23 +565,26 @@ export function searchCandidates(letters: string, limit = 14): string[] {
     return Array.isArray(pos) && pos.length > 0 && pos[0] === 0;
   };
 
-  // 先全量收集去重再统一排序——不能边收集边截断，否则顺序由词表注入顺序决定
+  // 先全量收集去重再统一排序——不能边收集边截断，否则顺序由词表注入顺序决定；
+  // 动态词表可能很大（上限 2000），必须按词表独立限长，保证静态词表兜底有份额
   const seen = new Set<string>();
   const pool: string[] = [];
-  const collect = (names: string[]): void => {
+  const collect = (names: string[], limit: number): void => {
+    let collected = 0;
     for (const name of names) {
-      if (pool.length >= 200) break;
+      if (collected >= limit) break;
       if (name.length <= 1 || seen.has(name) || !prefixMatch(name)) continue;
       seen.add(name);
       pool.push(name);
+      collected++;
     }
   };
   // 1. 动态词表优先收集：站点热播/搜索结果注入的片名，覆盖最新内容
-  collect(dynamicNames);
+  collect(dynamicNames, 100);
   // 2. 静态常见片名兜底
-  collect(PHRASES);
+  collect(PHRASES, 80);
   // 2.5 日常高频词组（什么/怎么/为什么/谢谢/再见 等）
-  collect(COMMON_PHRASES);
+  collect(COMMON_PHRASES, 40);
 
   // 3. 单字候选：输入恰好是完整音节时（如 men → 门/们；多音字按首个读音命中）
   let chars: string[] = [];

@@ -256,9 +256,14 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
     },
   );
 
-  ipcMain.handle(IPC_CHANNEL.FS_DIR_READ, async (_, path: string, depth: number = 0, exclude?, include?) => {
-    return await readDirFaster(path, depth, exclude, include);
-  });
+  ipcMain.handle(
+    IPC_CHANNEL.FS_DIR_READ,
+    async (_, path: string, depth: number = 0, opts?: { directoriesOnly?: boolean }) => {
+      // 函数无法跨 IPC 序列化，这里把"只列目录"的可序列化选项转成 exclude 回调
+      const exclude = opts?.directoriesOnly ? (_p: string, isDirectory: boolean) => !isDirectory : undefined;
+      return await readDirFaster(path, depth, exclude);
+    },
+  );
 
   ipcMain.handle(IPC_CHANNEL.FS_DIR_CREATE, async (_, path: string) => {
     return await createDir(path);

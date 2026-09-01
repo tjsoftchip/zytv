@@ -6,8 +6,17 @@
         <span>{{ sourceName }}</span>
       </div>
 
+      <template v-if="folderStack.length">
+        <div v-focusable="{ id: 'btn-folder-up' }" class="tv-chip" @click="folderUp">
+          <t-icon name="chevron-left" />
+          <span>{{ t('common.back') }}</span>
+        </div>
+        <div class="tv-folder-path">{{ folderPathText }}</div>
+      </template>
+
       <div
         v-for="cls in classes"
+        v-else
         :key="cls.type_id"
         v-focusable="{ id: `cls-${cls.type_id}` }"
         class="tv-chip"
@@ -95,13 +104,15 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { fetchCmsCategory, fetchCmsHome, fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
 import { getTvStore } from '@/store';
-import { focusTo } from '@/tv/keymap';
+import type { TvKeyEvent } from '@/tv/keymap';
+import { defaultTvKeyHandler, focusTo, setTvKeyHandler } from '@/tv/keymap';
+import { searchCandidates } from '@/tv/pinyin';
 import { useTvOverlay } from '@/tv/useTvOverlay';
 import type { TvCmsClass, TvFilmItem } from '@/types/tv';
 
@@ -123,6 +134,10 @@ const loading = ref(false);
 const keyword = ref('');
 const showSource = ref(false);
 const showKeyboard = ref(false);
+/** 文件夹目录导航栈（本地/WebDAV/SMB 源），栈顶为当前目录 vod_id */
+const folderStack = ref<TvFilmItem[]>([]);
+
+const folderPathText = computed(() => folderStack.value.map((f) => f.name).join(' / '));
 
 /** 导航语义分类 → 站点分类名关键词 */
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
@@ -140,7 +155,41 @@ const matchClass = (categories: TvCmsClass[]): string => {
 };
 
 const goDetail = (item: TvFilmItem): void => {
+  // 文件夹条目：进入目录导航（T5 本地/WebDAV/SMB 源）
+  if (item.tag === 'folder') {
+    enterFolder(item);
+    return;
+  }
   router.push(`/tv/film/detail?id=${item.id}&uuid=${tvStore.uuid}&from=${route.query.category || 'cat-movie'}`);
+};
+
+/** 进入子目录：压栈并重新加载该目录内容 */
+const enterFolder = async (item: TvFilmItem): Promise<void> => {
+  folderStack.value.push(item);
+  keyword.value = '';
+  page.value = 1;
+  await load();
+  requestAnimationFrame(() => {
+    if (items.value.length) focusTo('item-0');
+    else focusTo('btn-folder-up');
+  });
+};
+
+/** 返回上级目录：弹栈并重新加载；栈空时回到分类首页 */
+const folderUp = async (): Promise<void> => {
+  folderStack.value.pop();
+  keyword.value = '';
+  page.value = 1;
+  await load();
+  requestAnimationFrame(() => {
+    if (folderStack.value.length) {
+      focusTo('btn-folder-up');
+    } else if (items.value.length) {
+      focusTo('item-0');
+    } else {
+      focusTo(`cls-${activeClass.value}` || 'btn-source');
+    }
+  });
 };
 
 const loadClasses = async (): Promise<void> => {
@@ -166,10 +215,16 @@ const load = async (): Promise<void> => {
     const wd = keyword.value.trim();
     if (wd) {
       resp = await fetchCmsSearch({ uuid, wd, page: page.value });
-    } else if (activeClass.value) {
-      resp = await fetchCmsCategory({ uuid, tid: activeClass.value, page: page.value });
     } else {
-      resp = await fetchCmsHomeVod({ uuid });
+      // 目录导航优先：栈顶为当前文件夹，否则走分类/首页
+      const folder = folderStack.value.at(-1)?.id;
+      if (folder) {
+        resp = await fetchCmsCategory({ uuid, tid: folder, page: page.value });
+      } else if (activeClass.value) {
+        resp = await fetchCmsCategory({ uuid, tid: activeClass.value, page: page.value });
+      } else {
+        resp = await fetchCmsHomeVod({ uuid });
+      }
     }
     const list = resp?.list ?? [];
     items.value = list.map((item: any) => ({
@@ -177,6 +232,7 @@ const load = async (): Promise<void> => {
       name: item.vod_name ?? '',
       cover: item.vod_pic ?? '',
       remarks: item.vod_remarks ?? '',
+      tag: item.vod_tag ?? '',
     }));
     pagecount.value = Number(resp?.pagecount) || 1;
   } catch {
@@ -186,13 +242,14 @@ const load = async (): Promise<void> => {
     loading.value = false;
     requestAnimationFrame(() => {
       if (items.value.length) focusTo('item-0');
-      else focusTo(`cls-${activeClass.value}` || 'btn-source');
+      else focusTo(folderStack.value.length ? 'btn-folder-up' : `cls-${activeClass.value}` || 'btn-source');
     });
   }
 };
 
 const selectClass = (cls: TvCmsClass): void => {
   activeClass.value = cls.type_id;
+  folderStack.value = [];
   keyword.value = '';
   page.value = 1;
   load();
@@ -206,7 +263,9 @@ const changePage = (next: number): void => {
 
 const onSearchConfirm = (value: string): void => {
   showKeyboard.value = false;
-  keyword.value = value.trim();
+  // 拼音直搜兜底：与首页一致，纯拼音输入时先本地转中文，避免把拼音原文发给只支持中文匹配的源站
+  const kw = value.trim();
+  keyword.value = /^[a-z0-9 ]+$/i.test(kw) ? searchCandidates(kw, 1)[0] || kw : kw;
   page.value = 1;
   load();
 };
@@ -216,6 +275,7 @@ const changeSource = async (site: { id: string; name: string }): Promise<void> =
   await tvStore.setActive(site.id, site.name);
   page.value = 1;
   keyword.value = '';
+  folderStack.value = [];
   await loadClasses();
   await load();
 };
@@ -237,9 +297,26 @@ watch(
   },
 );
 
+/** 遥控器 back：目录栈非空时返回上级目录，否则交给默认处理器（路由后退） */
+const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
+  if (event === 'back' && folderStack.value.length && !showSource.value && !showKeyboard.value) {
+    raw.preventDefault();
+    folderUp();
+    return;
+  }
+  defaultTvKeyHandler(event, raw);
+};
+
+let restoreHandler: (() => void) | null = null;
+
 onMounted(async () => {
+  restoreHandler = setTvKeyHandler(handleTvKey);
   await tvStore.ensureSites();
   await loadClasses();
   await load();
+});
+
+onBeforeUnmount(() => {
+  restoreHandler?.();
 });
 </script>

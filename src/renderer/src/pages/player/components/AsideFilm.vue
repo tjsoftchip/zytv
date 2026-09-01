@@ -234,6 +234,7 @@ import {
   isObject,
   isObjectEmpty,
   isPositiveFiniteNumber,
+  isStrEmpty,
 } from '@shared/modules/validate';
 import type { ICmsInfo, ICmsInfoEpisode, IRecMatch } from '@shared/types/cms';
 import type { IModels } from '@shared/types/db';
@@ -748,14 +749,6 @@ const getDirectPlayUrl = async (
   quality: Array<string | number>;
   mediaType: string;
 }> => {
-  const playRes = await fetchCmsPlay({
-    uuid: extraConf.value.active.id,
-    play: item.link,
-    flag: active.value.filmSource,
-  });
-
-  if (!playRes.url) throw new Error('No Play URL');
-
   const checkPlayable = async (
     url: string,
     headers: Record<string, any> = {},
@@ -775,6 +768,21 @@ const getDirectPlayUrl = async (
       quality: [],
     };
   };
+
+  // 无站点（本地媒体库直链）：item.link 即最终可播地址，跳过 CMS play 解析
+  if (isNil(extraConf.value.active?.id) || isStrEmpty(extraConf.value.active?.id)) {
+    const direct = await checkPlayable(item.link);
+    if (!isNil(direct)) return direct;
+    throw new Error('No Play URL');
+  }
+
+  const playRes = await fetchCmsPlay({
+    uuid: extraConf.value.active.id,
+    play: item.link,
+    flag: active.value.filmSource,
+  });
+
+  if (!playRes.url) throw new Error('No Play URL');
 
   // Direct play
   if (playRes.parse === 0 && playRes.jx !== 1) {

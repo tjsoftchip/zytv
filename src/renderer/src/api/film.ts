@@ -207,6 +207,50 @@ export function fetchRecMatch(doc) {
   });
 }
 
+/** media library */
+
+export function scanMedia(doc) {
+  return request.request({
+    url: `/v1/film/media/scan`,
+    method: 'post',
+    data: doc,
+    timeout: 0,
+  });
+}
+
+/** 按 id 重新刮削（force：删除旧 nfo 后重新豆瓣刮削） */
+export function scrapeMedia(doc) {
+  return request.request({
+    url: `/v1/film/media/scrape`,
+    method: 'post',
+    data: doc,
+    timeout: 0,
+  });
+}
+
+export function fetchMediaPage(doc) {
+  return request.request({
+    url: `/v1/film/media/page`,
+    method: 'get',
+    params: doc,
+  });
+}
+
+export function fetchMediaDetail(id) {
+  return request.request({
+    url: `/v1/film/media/${id}`,
+    method: 'get',
+  });
+}
+
+export function delMedia(doc) {
+  return request.request({
+    url: `/v1/film/media`,
+    method: 'delete',
+    data: doc,
+  });
+}
+
 /** edit */
 
 export function fetchEditDomPd(doc) {

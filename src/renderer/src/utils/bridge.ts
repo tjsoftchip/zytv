@@ -65,8 +65,8 @@ export const bridge = {
   },
 
   /** 目录读取 */
-  readDir(path: string): Promise<string[]> {
-    if (isElectron) return ipcInvoke(IPC_CHANNEL.FS_DIR_READ, path);
+  readDir(path: string, depth: number = 0, opts?: { directoriesOnly?: boolean }): Promise<string[]> {
+    if (isElectron) return ipcInvoke(IPC_CHANNEL.FS_DIR_READ, path, depth, opts);
     return Promise.resolve([]);
   },
 

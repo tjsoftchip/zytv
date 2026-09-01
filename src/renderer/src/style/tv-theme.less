@@ -242,7 +242,7 @@ body.tv-mode .tv-subtitle {
 .tv-content {
   flex: 1;
   min-width: 0;
-  overflow: auto hidden;
+  overflow: hidden auto; /* x 隐藏、y 可滚动：结果列表多时遥控器焦点可滚动到达后面的行 */
   padding: var(--tv-spacing-lg) var(--tv-spacing-xl);
 }
 
@@ -462,6 +462,111 @@ body.tv-mode .tv-subtitle {
 }
 
 /**
+ * 目录浏览选择器（媒体库扫描目录，Kodi 式）
+ */
+.tv-dir-panel {
+  width: min(720px, 92vw);
+}
+
+.tv-dir-path {
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  color: var(--tv-text-primary);
+  font-size: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-dir-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-spacing-sm);
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.tv-dir-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--tv-spacing-md);
+  padding-top: var(--tv-spacing-sm);
+}
+
+/**
+ * 海报卡片删除按钮（媒体库，Kodi 式两步确认）
+ */
+.tv-poster__del {
+  position: absolute;
+  top: var(--tv-spacing-sm);
+  right: var(--tv-spacing-sm);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 55%);
+  color: var(--tv-text-secondary);
+  font-size: 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-poster__del.is-active {
+  color: #fff;
+  background: var(--td-danger-color, #d54941);
+}
+
+/**
+ * 直播频道列表浮层（tvbox 式：确定键呼出，上下键选台，确认切台）
+ */
+.tv-channel-panel {
+  width: min(680px, 92vw);
+}
+
+.tv-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-spacing-sm);
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.tv-channel-item {
+  min-height: 56px;
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  color: var(--tv-text-secondary);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tv-channel-item.is-active {
+  color: var(--tv-text-primary);
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 22%, transparent);
+  border: 2px solid var(--td-brand-color, #0052d9);
+}
+
+.tv-channel-item__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-channel-item__lines {
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+/**
  * 遥控软键盘
  */
 .tv-keyboard {
@@ -512,6 +617,51 @@ body.tv-mode .tv-subtitle {
 .tv-key.is-action {
   background: color-mix(in srgb, var(--td-brand-color, #0052d9) 20%, transparent);
   color: var(--tv-text-primary);
+}
+
+/**
+ * 低分辨率（720p 等 ≤800px 高）紧凑适配：缩小软键盘尺寸。
+ * 720p 下原 64px 键高 + 6 行会让键盘占满屏幕，遮住搜索结果、焦点项不可见。
+ */
+@media (height <= 800px) {
+  .tv-keyboard {
+    width: min(760px, 94vw);
+    gap: 8px;
+  }
+
+  .tv-keyboard__preview {
+    min-height: 40px;
+  }
+
+  .tv-keyboard__rows {
+    gap: 6px;
+  }
+
+  .tv-keyboard__row {
+    gap: 6px;
+  }
+
+  .tv-key {
+    min-height: 42px;
+    font-size: 19px;
+    border-radius: 6px;
+  }
+
+  /* 海报网格：缩小卡片让 720p 一屏显示更多结果列/行（配合 .tv-content 纵向滚动） */
+  .tv-poster-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--tv-spacing-md);
+  }
+
+  .tv-poster__name {
+    font-size: 18px;
+    padding-bottom: var(--tv-spacing-sm);
+  }
+
+  .tv-poster__badge {
+    font-size: 15px;
+    padding: 3px 8px;
+  }
 }
 
 /**

@@ -9,7 +9,16 @@
 import { getActiveEl, moveFocus, setActive } from './focus';
 
 /** 语义事件类型 */
-export type TvKeyEvent = 'move-up' | 'move-down' | 'move-left' | 'move-right' | 'confirm' | 'back' | 'menu';
+export type TvKeyEvent =
+  | 'move-up'
+  | 'move-down'
+  | 'move-left'
+  | 'move-right'
+  | 'confirm'
+  | 'back'
+  | 'menu'
+  | 'volume-up'
+  | 'volume-down';
 
 /** 键码 → 语义事件映射表 */
 const KEY_MAP: Record<string, TvKeyEvent> = {
@@ -32,8 +41,13 @@ const KEY_MAP: Record<string, TvKeyEvent> = {
   KeyM: 'menu',
   ContextMenu: 'menu',
 
+  // 专用音量键（tvbox 式：音量不占用方向键）
+  VolumeUp: 'volume-up',
+  VolumeDown: 'volume-down',
+
   // Android TV 遥控器键码（via USB/蓝牙遥控器映射为键盘事件时）
   // KEYCODE_DPAD_UP=19, DOWN=20, LEFT=21, RIGHT=22, CENTER=23, BACK=4
+  // KEYCODE_VOLUME_UP=24, VOLUME_DOWN=25
   // 浏览器层面通常已经转成 ArrowUp 等，这里保留数字键码兜底
 };
 
@@ -50,6 +64,8 @@ function toTvKey(event: KeyboardEvent): TvKeyEvent | null {
   if (key === 'Enter' || key === ' ') return 'confirm';
   if (key === 'Escape' || key === 'Back') return 'back';
   if (key === 'm' || key === 'M') return 'menu';
+  if (key === 'AudioVolumeUp' || key === 'VolumeUp') return 'volume-up';
+  if (key === 'AudioVolumeDown' || key === 'VolumeDown') return 'volume-down';
   return null;
 }
 
@@ -99,6 +115,11 @@ export const defaultTvKeyHandler: TvKeyHandler = (event, raw) => {
     case 'menu':
       // 菜单键默认行为与确认一致（激活当前焦点元素）
       getActiveEl()?.click();
+      raw.preventDefault();
+      break;
+    case 'volume-up':
+    case 'volume-down':
+      // 专用音量键：未安装自定义处理器的页面默认交给系统，不拦截
       raw.preventDefault();
       break;
   }

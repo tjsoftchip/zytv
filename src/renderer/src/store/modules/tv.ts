@@ -56,6 +56,11 @@ export const useTvStore = defineStore('tv', {
       saveLastPlayed(this.lastPlayed);
     },
   },
+  // 只持久化播放记忆，不持久化站点列表：
+  // sources/uuid/sourceName 每次进入 TV 模式都重新拉取，桌面新增的源立即可见
+  persist: {
+    pick: ['lastPlayed'],
+  },
 });
 
 /** 上次播放记忆的本地存储键与容量上限（防无限膨胀） */

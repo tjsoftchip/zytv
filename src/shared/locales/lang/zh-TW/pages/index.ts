@@ -1,6 +1,7 @@
 import browser from './browser';
 import film from './film';
 import lab from './lab';
+import library from './library';
 import live from './live';
 import md from './md';
 import moment from './moment';
@@ -12,6 +13,7 @@ export default {
   browser,
   film,
   lab,
+  library,
   live,
   md,
   moment,

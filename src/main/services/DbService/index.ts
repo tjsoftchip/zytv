@@ -406,6 +406,24 @@ export class DbService {
     };
   }
 
+  public get media() {
+    return {
+      all: () => operater.media.all(this.orm!, schemas),
+      get: (id: string) => operater.media.get(this.orm!, schemas, id),
+      getByField: (doc: Partial<{ [K in keyof IModels['media']]: any } & { page: number; pageSize: number }>) =>
+        operater.media.getByField(this.orm!, schemas, doc),
+      add: (doc: IModels['media']) => operater.media.add(this.orm!, schemas, doc),
+      update: (ids: string[], doc: IModels['media']) => operater.media.update(this.orm!, schemas, ids, doc),
+      remove: (ids: string[]) => operater.media.remove(this.orm!, schemas, ids),
+      removeByField: (doc: Partial<{ [K in keyof IModels['media']]: any }>) =>
+        operater.media.removeByField(this.orm!, schemas, doc),
+      set: (doc: Array<IModels['media']>) => operater.media.set(this.orm!, schemas, doc),
+      clear: () => operater.media.clear(this.orm!, schemas),
+      page: (page: number = 1, pageSize: number = 20, kw?: string) =>
+        operater.media.page(this.orm!, schemas, page, pageSize, kw),
+    };
+  }
+
   public get setting() {
     return {
       all: () => operater.setting.all(this.orm!, schemas),

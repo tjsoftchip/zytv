@@ -39,7 +39,7 @@ interface IRecommDetail {
 /**
  * Get douban base info with name and year
  */
-export const fetchDoubanSearch = async (doc: { name: string; year: number }): Promise<IRecommSearch> => {
+export const fetchDoubanSearch = async (doc: { name: string; year?: number }): Promise<IRecommSearch> => {
   try {
     let { name, year } = doc || {};
 
@@ -47,7 +47,7 @@ export const fetchDoubanSearch = async (doc: { name: string; year: number }): Pr
       year = Number.parseInt(String(year));
     }
 
-    if (!isString(name) || isStrEmpty(name) || !isPositiveFiniteNumber(year)) {
+    if (!isString(name) || isStrEmpty(name)) {
       return {};
     }
 
@@ -66,22 +66,54 @@ export const fetchDoubanSearch = async (doc: { name: string; year: number }): Pr
     const list = resp?.subjects?.items;
     if (isArrayEmpty(list)) return {};
 
-    for (const node of list) {
+    const valid = (node: any): Record<string, any> | null => {
       const t = node?.target;
-      if (isNil(t) || isObjectEmpty(t)) continue;
-
+      if (isNil(t) || isObjectEmpty(t)) return null;
       const isMovie = node.target_type === 'movie';
       const isTv = node.target_type === 'tv';
-      if (!isMovie && !isTv) continue;
+      if (!isMovie && !isTv) return null;
+      return t;
+    };
 
-      if (t.title === name && Number(t.year) === year) {
-        return {
-          vod_douban_id: t.id ?? '',
-          vod_douban_type: node.target_type,
-          vod_score: Number(t.rating?.value) || 0,
-          vod_name: t.title ?? '',
-          vod_year: Number(t.year ?? 1970),
-        };
+    const build = (t: Record<string, any>, node: Record<string, any>): IRecommSearch => ({
+      vod_douban_id: t.id ?? '',
+      vod_douban_type: node.target_type,
+      vod_score: Number(t.rating?.value) || 0,
+      vod_name: t.title ?? '',
+      vod_year: Number(t.year ?? 1970),
+    });
+
+    // 年份可空：未提供或非法年份时不限制年份（本地文件名常无年份）
+    const yearMatch = (t: Record<string, any>): boolean =>
+      isNil(year) || !isPositiveFiniteNumber(year) || Number(t.year) === year;
+
+    // 1) 标题完全一致（可选年份校验）
+    for (const node of list) {
+      const t = valid(node);
+      if (!t) continue;
+      if (t.title === name && yearMatch(t)) return build(t, node);
+    }
+
+    // 2) 去除空白/统一小写后一致（适配 "钢铁侠 3" vs "钢铁侠3" 等差异）
+    const normName = String(name).replace(/\s+/g, '').toLowerCase();
+    for (const node of list) {
+      const t = valid(node);
+      if (!t) continue;
+      const normTitle = String(t.title ?? '')
+        .replace(/\s+/g, '')
+        .toLowerCase();
+      if (normTitle === normName && yearMatch(t)) return build(t, node);
+    }
+
+    // 3) 包含匹配（片名被别名/副标题包裹，如 "变形金刚4" 命中 "变形金刚4：绝迹重生"），优先年份一致
+    for (const node of list) {
+      const t = valid(node);
+      if (!t) continue;
+      const normTitle = String(t.title ?? '')
+        .replace(/\s+/g, '')
+        .toLowerCase();
+      if ((normTitle.includes(normName) || normName.includes(normTitle)) && yearMatch(t)) {
+        return build(t, node);
       }
     }
 

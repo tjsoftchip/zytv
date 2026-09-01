@@ -136,6 +136,13 @@ export interface PlaySessionEpisode {
   link: string;
 }
 
+/** 直播频道条目（同一播放源内的频道列表，tvbox 式切换用） */
+export interface PlaySessionChannel {
+  name: string;
+  /** 该频道的全部播放线路 */
+  urls: string[];
+}
+
 export interface PlaySession {
   uuid: string;
   flag: string;
@@ -148,6 +155,10 @@ export interface PlaySession {
   vodId?: string;
   /** 影片海报（写播放历史用） */
   pic?: string;
+  /** 直播同源频道列表（直播播放界面上下键/确定键切换频道） */
+  channels?: PlaySessionChannel[];
+  /** 当前频道在 channels 中的下标 */
+  channelIndex?: number;
 }
 
 /** 详情 → 播放页数据序列化（跨路由传递） */
