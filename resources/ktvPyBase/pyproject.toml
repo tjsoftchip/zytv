@@ -1,0 +1,33 @@
+[project]
+name = "zyfun-ktv-analyzer"
+version = "0.1.0"
+description = "KTV analyzer pipeline (ported from Nightingale): stem separation + lyrics transcription/alignment"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "demucs>=4.0.0",
+  "whisperx>=3.3.0",
+  "soundfile",
+  "huggingface_hub>=0.27.0",
+  "transformers>=5.13.0",
+  "audio-separator>=0.25",
+  "onnx-asr>=0.5.0",
+  "onnxruntime>=1.17",
+  "fugashi[unidic-lite]>=1.3",
+  "pykakasi>=2.3",
+  "jieba>=0.42",
+  "pypinyin>=0.50",
+  "ToJyutping>=3.0",
+  "hangul-romanize>=0.1.0",
+  "nagisa>=0.2.11",
+  "soynlp>=0.0.493",
+  "torch",
+  "torchaudio",
+]
+
+# torch 走国内镜像（阿里云 pytorch-wheels/cpu，flat 目录需用 find-links）；
+# 注：本机开发环境复用 conda base_py12 的 ROCm torch（torch 2.7.0+rocm6.3，
+#     支持 MI50/RX7900），缺失依赖用 `uv pip install --python <conda-python>`
+#     补装（阿里云 pypi 镜像），不走此 find-links；此配置保留供无 conda 环境的
+#     通用安装兜底。CUDA/ROCm 环境可另行用官方 index 重装，逻辑同上游 vendor.rs
+[tool.uv]
+find-links = ["https://mirrors.aliyun.com/pytorch-wheels/cpu"]

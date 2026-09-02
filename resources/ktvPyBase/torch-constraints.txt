@@ -1,0 +1,4 @@
+torch==2.10.0+rocm7.14.0
+torchaudio==2.10.0+rocm7.14.0
+torchvision==0.27.0+rocm7.14.0
+triton==3.6.0+rocm7.14.0

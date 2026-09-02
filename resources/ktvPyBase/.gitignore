@@ -1,0 +1,11 @@
+# Python venv（根 .gitignore 已有 .venv，这里兜底）
+.venv/
+venv/
+
+# 大模型文件不入库（运行时由 PythonService 按需下载/预置，仅 yaml 配置入库）
+models/audio_separator/*.ckpt
+models/audio_separator/download_checks.json
+models/hf/
+
+# 冒烟输出不入库
+smoke-out/

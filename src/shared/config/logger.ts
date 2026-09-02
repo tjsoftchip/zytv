@@ -54,6 +54,7 @@ export enum LOG_MODULE {
   FILE_STORAGE = 'FileStorage',
   PLUGIN = 'Plugin',
   PYTHON = 'Python',
+  KTV = 'Ktv',
   SEARCH = 'Search',
   SYNC_STORAGE = 'SyncStorage',
 

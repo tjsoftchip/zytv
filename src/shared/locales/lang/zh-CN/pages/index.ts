@@ -1,5 +1,6 @@
 import browser from './browser';
 import film from './film';
+import ktv from './ktv';
 import lab from './lab';
 import library from './library';
 import live from './live';
@@ -12,6 +13,7 @@ import setting from './setting';
 export default {
   browser,
   film,
+  ktv,
   lab,
   library,
   live,

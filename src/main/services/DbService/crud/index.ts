@@ -2,6 +2,7 @@ import analyze from './analyze';
 import channel from './channel';
 import history from './history';
 import iptv from './iptv';
+import ktv from './ktv';
 import media from './media';
 import plugin from './plugin';
 import setting from './setting';
@@ -13,6 +14,7 @@ interface ICrudService {
   channel: typeof channel;
   history: typeof history;
   iptv: typeof iptv;
+  ktv: typeof ktv;
   media: typeof media;
   plugin: typeof plugin;
   setting: typeof setting;
@@ -20,6 +22,17 @@ interface ICrudService {
   star: typeof star;
 }
 
-const crudService: ICrudService = { analyze, channel, history, iptv, media, plugin, setting, site, star };
+const crudService: ICrudService = {
+  analyze,
+  channel,
+  history,
+  iptv,
+  ktv,
+  media,
+  plugin,
+  setting,
+  site,
+  star,
+};
 
 export default crudService;

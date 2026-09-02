@@ -48,6 +48,19 @@ export default [
         component: () => import('@/pages/library/index.vue'),
       },
       {
+        path: 'ktv',
+        name: 'Ktv',
+        meta: {
+          title: {
+            'zh-CN': 'KTV 点歌',
+            'zh-TW': 'KTV 點歌',
+            'en-US': 'KTV',
+          },
+          icon: 'music',
+        },
+        component: () => import('@/pages/ktv/index.vue'),
+      },
+      {
         path: 'parse',
         name: 'Parse',
         meta: {
@@ -130,6 +143,20 @@ export default [
       hidden: true,
     },
     component: () => import('@/pages/player/index.vue'),
+  },
+  {
+    path: '/ktv/player',
+    name: 'KtvPlayer',
+    meta: {
+      title: {
+        'zh-CN': 'KTV 播放',
+        'zh-TW': 'KTV 播放',
+        'en-US': 'KTV Play',
+      },
+      icon: 'play-circle-stroke',
+      hidden: true,
+    },
+    component: () => import('@/pages/ktv/player.vue'),
   },
   {
     path: '/browser',

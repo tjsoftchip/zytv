@@ -424,6 +424,22 @@ export class DbService {
     };
   }
 
+  public get ktv() {
+    return {
+      all: () => operater.ktv.all(this.orm!, schemas),
+      get: (id: string) => operater.ktv.get(this.orm!, schemas, id),
+      getByPath: (path: string) => operater.ktv.getByPath(this.orm!, schemas, path),
+      upsertByPath: (doc: Omit<IModels['ktvSongs'], 'createdAt' | 'updatedAt'>) =>
+        operater.ktv.upsertByPath(this.orm!, schemas, doc),
+      add: (doc: IModels['ktvSongs']) => operater.ktv.add(this.orm!, schemas, doc),
+      update: (ids: string[], doc: Partial<IModels['ktvSongs']>) => operater.ktv.update(this.orm!, schemas, ids, doc),
+      remove: (ids: string[]) => operater.ktv.remove(this.orm!, schemas, ids),
+      clear: () => operater.ktv.clear(this.orm!, schemas),
+      page: (page: number = 1, pageSize: number = 20, kw?: string, analyzed?: boolean) =>
+        operater.ktv.page(this.orm!, schemas, page, pageSize, kw, analyzed),
+    };
+  }
+
   public get setting() {
     return {
       all: () => operater.setting.all(this.orm!, schemas),

@@ -35,7 +35,7 @@ export const HOME_PATHS = ['bin'] as const;
 
 export type IHomePath = (typeof HOME_PATHS)[number];
 
-export const USER_PATHS = ['database', 'file', 'log', 'plugin', 'temp'] as const;
+export const USER_PATHS = ['database', 'file', 'log', 'plugin', 'temp', 'ktv'] as const;
 
 export type IUserPath = (typeof USER_PATHS)[number];
 
@@ -92,6 +92,7 @@ export const APP_FILE_PATH: string = getUserPath('file');
 export const APP_LOG_PATH: string = getUserPath('log');
 export const APP_PLUGIN_PATH: string = getUserPath('plugin');
 export const APP_TEMP_PATH: string = getUserPath('temp');
+export const APP_KTV_PATH: string = getUserPath('ktv');
 
 export const HOME_BIN_PATH: string = getHomePath('bin');
 

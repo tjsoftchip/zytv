@@ -192,6 +192,7 @@ import type {
   ICmsActionSpecialCopy,
   ICmsActionSpecialDetail,
   ICmsActionSpecialKeep,
+  ICmsActionSpecialKtvPlayer,
   ICmsHome,
   ICmsInfo,
 } from '@shared/types/cms';
@@ -204,6 +205,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import InfiniteLoading from 'v3-infinite-loading';
 import type { StateHandler as ILoadStateHdandler } from 'v3-infinite-loading/lib/types';
 import { computed, onActivated, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import {
   fetchCmsAction,
@@ -230,6 +232,7 @@ import DialogDetailView from './components/DialogDetail.vue';
 const REC_CLASS_TAG = '__rec__';
 
 const storePlayer = usePlayerStore();
+const router = useRouter();
 const signalCancelers = new Map<string, AbortController>();
 
 const renderDefaultLazy = () => <LazyBg class="render-icon" />;
@@ -770,10 +773,24 @@ const handleCmsActionSpecialKeep = async (action: ICmsActionSpecialKeep) => {
   active.value.actionDialog = true;
 };
 
+/** __ktvplayer__：跳转 KTV 播放器播放指定链接（#name 歌名 / #id 直链） */
+const handleCmsActionSpecialKtvPlayer = async (action: ICmsActionSpecialKtvPlayer) => {
+  const { name, id } = action;
+  if (isStrEmpty(id)) {
+    MessagePlugin.warning(t('pages.film.message.noSupportAction'));
+    return;
+  }
+  await router.push({
+    path: '/ktv/player',
+    query: { url: id, title: name || '' },
+  });
+};
+
 const handlerCmsActionSpecial = {
   [CMS_ACTION_SPECIAL_ID_TYPE.COPY]: handleCmsActionSpecialCopy,
   [CMS_ACTION_SPECIAL_ID_TYPE.DETAIL]: handleCmsActionSpecialDetail,
   [CMS_ACTION_SPECIAL_ID_TYPE.KEEP]: handleCmsActionSpecialKeep,
+  [CMS_ACTION_SPECIAL_ID_TYPE.KTVPLAYER]: handleCmsActionSpecialKtvPlayer,
 };
 
 const handleCmsAction = async (doc: ICmsInfo) => {
