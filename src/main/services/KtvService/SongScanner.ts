@@ -82,31 +82,89 @@ const titleFromPath = (filePath: string): string => {
   return base.replace(/\.[^.]+$/, '');
 };
 
+/**
+ * 无 ID3 标签时的文件名回退拆歌手：本地下载站文件多为
+ * `歌名_歌手` / `歌名 - 歌手` 命名（如 `痴心绝对_李圣杰`），
+ * 与 LyricsService.splitTitleArtist 语义一致；后半段若命中常见
+ * KTV 标记后缀（伴奏/原声带等）则不当作歌手，避免误拆。
+ */
+const SONG_TAG_SUFFIXES = new Set([
+  '伴奏',
+  '原声',
+  '原声带',
+  '纯音乐',
+  '演唱会',
+  'live',
+  'LIVE',
+  'karaoke',
+  'KTV',
+  'mv',
+  'MV',
+]);
+
+const splitArtistFromName = (fallbackTitle: string): { title: string; artist: string } => {
+  const sepIdx = Math.max(fallbackTitle.lastIndexOf('_'), fallbackTitle.lastIndexOf(' - '));
+  if (sepIdx <= 0 || sepIdx >= fallbackTitle.length - 1) {
+    return { title: fallbackTitle, artist: '' };
+  }
+  const left = fallbackTitle.slice(0, sepIdx).trim();
+  const right = fallbackTitle.slice(sepIdx + (fallbackTitle[sepIdx] === '_' ? 1 : 3)).trim();
+  if (!left || !right || SONG_TAG_SUFFIXES.has(right)) {
+    return { title: fallbackTitle, artist: '' };
+  }
+  return { title: left, artist: right };
+};
+
 const extractMetadata = async (
   filePath: string,
   fallbackTitle: string,
 ): Promise<Pick<IScannedSong, 'title' | 'artist' | 'album' | 'durationSecs'>> => {
-  // ffprobe 元数据：format.tags 优先，缺失时回退到文件名
-  try {
-    const probe = await ffmpegService.getInfo(filePath);
-    const tags = probe?.format?.tags ?? {};
-    const duration = Number(probe?.format?.duration ?? 0);
+  // ffprobe 元数据：format.tags 优先，缺失时回退到文件名。
+  // 注意：ffmpeg 二进制是懒初始化的（prepare 仅 /system/ffmpeg 路由触发），
+  // 直接扫描时 getInfo 会因未初始化返回 null → 所有歌曲三列落默认值。
+  // 这里首次失败时先 ensure prepare 再重试一次，保证扫描即能读到真实元数据。
+  const probeOnce = async (): Promise<ReturnType<typeof ffmpegService.getInfo>> => {
+    try {
+      return await ffmpegService.getInfo(filePath);
+    } catch {
+      return null;
+    }
+  };
 
-    return {
-      title: String(tags.title || fallbackTitle),
-      artist: String(tags.artist || 'Unknown Artist'),
-      album: String(tags.album || ''),
-      durationSecs: Number.isFinite(duration) ? duration : 0,
-    };
-  } catch {
-    // ffprobe 失败时静默回退到文件名
-    return {
-      title: fallbackTitle,
-      artist: 'Unknown Artist',
-      album: '',
-      durationSecs: 0,
-    };
+  let probe = await probeOnce();
+  if (!probe && typeof ffmpegService.prepare === 'function') {
+    try {
+      await ffmpegService.prepare();
+    } catch {
+      /* 二进制缺失等：保持 null，走文件名回退 */
+    }
+    probe = await probeOnce();
   }
+
+  const tags = probe?.format?.tags ?? {};
+  const duration = Number(probe?.format?.duration ?? 0);
+
+  let title = String(tags.title || fallbackTitle);
+  let artist = String(tags.artist || '');
+  const album = String(tags.album || '');
+
+  // 无标签文件（artist 缺失）→ 尝试从 `歌名_歌手` / `歌名 - 歌手` 文件名拆出歌手
+  if (!artist || artist === 'Unknown Artist') {
+    const parsed = splitArtistFromName(fallbackTitle);
+    if (parsed.artist) {
+      title = parsed.title;
+      artist = parsed.artist;
+    } else {
+      artist = artist || 'Unknown Artist';
+    }
+  }
+
+  return {
+    title,
+    artist,
+    album,
+    durationSecs: Number.isFinite(duration) ? duration : 0,
+  };
 };
 
 /**

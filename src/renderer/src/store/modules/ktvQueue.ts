@@ -10,6 +10,9 @@ export interface IKtvQueueEntry {
   artist: string;
 }
 
+/** 播放模式：顺序 / 单曲循环 / 随机（音乐播放器语义，KTV 队列同样适用） */
+export type KtvPlayMode = 'order' | 'single' | 'shuffle';
+
 /** 当前播放项（同步给播放器，避免依赖 route query 的 hash 驱动切歌） */
 export interface IKtvQueueState {
   /** 点歌队列（按点歌顺序） */
@@ -18,6 +21,8 @@ export interface IKtvQueueState {
   currentHash: string | null;
   /** 当前播放项标题（进入播放页兜底用） */
   currentTitle: string;
+  /** 播放模式 */
+  playMode: KtvPlayMode;
 }
 
 export const useKtvQueueStore = defineStore('ktvQueue', {
@@ -25,6 +30,7 @@ export const useKtvQueueStore = defineStore('ktvQueue', {
     queue: [],
     currentHash: null,
     currentTitle: '',
+    playMode: 'order',
   }),
   getters: {
     currentIndex(state): number {
@@ -112,6 +118,34 @@ export const useKtvQueueStore = defineStore('ktvQueue', {
         return item.hash;
       }
       return null;
+    },
+    /** 循环切换播放模式：顺序 → 单曲循环 → 随机 → 顺序。 */
+    cyclePlayMode(): KtvPlayMode {
+      const order: KtvPlayMode[] = ['order', 'single', 'shuffle'];
+      const idx = order.indexOf(this.playMode);
+      this.playMode = order[(idx + 1) % order.length];
+      return this.playMode;
+    },
+    /**
+     * 按播放模式取"下一首" hash 并置为当前（供手动切歌/播完自动连播共用）：
+     * - single：返回当前曲自身（由播放器决定重播，不真正切换）；
+     * - shuffle：队列内随机取一首（排除当前，队列仅 1 首时返回 null 停在结尾）；
+     * - order：按顺序取下一首（同 next()）。
+     */
+    nextByMode(): string | null {
+      if (this.playMode === 'shuffle') {
+        if (this.queue.length < 2) return null;
+        const others = this.queue.filter((s) => s.hash !== this.currentHash);
+        const picked = others[Math.floor(Math.random() * others.length)];
+        if (!picked) return null;
+        this.currentHash = picked.hash;
+        this.currentTitle = picked.title;
+        return picked.hash;
+      }
+      if (this.playMode === 'single') {
+        return this.currentHash;
+      }
+      return this.next();
     },
     /** 清空队列并停止播放。 */
     clear(): void {

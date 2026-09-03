@@ -1,10 +1,14 @@
 <template>
-  <div class="ktv-player">
+  <div class="ktv-player" :class="{ 'ktv-player--tv': isTv }">
     <div class="player-header">
       <button type="button" class="back-btn" title="返回" @click="goBack">
         <rollback-icon />
       </button>
-      <span class="song-name">{{ songTitle }}</span>
+      <!-- 歌名：桌面保持 ellipsis；TV 下内层 .song-name__text 承载自动滚动以完整显示全名 -->
+      <span ref="titleEl" class="song-name">
+        <span v-if="isTv" class="song-name__text" :class="{ 'is-scroll': titleScroll }">{{ songTitle }}</span>
+        <template v-else>{{ songTitle }}</template>
+      </span>
       <!-- 点歌机：上一首 / 下一首 / 歌单 -->
       <span class="queue-controls">
         <t-button variant="text" shape="square" :disabled="!hasPrev" title="上一首" @click="playPrev">
@@ -21,6 +25,9 @@
         </t-button>
         <t-button variant="text" shape="square" :disabled="!hasNext" title="下一首" @click="playNext">
           <template #icon><t-icon name="next" /></template>
+        </t-button>
+        <t-button variant="text" shape="square" :title="playModeLabel" @click="cyclePlayMode">
+          <template #icon><t-icon :name="playModeIcon" /></template>
         </t-button>
       </span>
       <span class="spacer" />
@@ -139,6 +146,67 @@
         <div v-if="!lyricSegments.length" class="lyrics-empty">{{ emptyHint }}</div>
       </div>
     </div>
+
+    <!-- TV 模式遥控控制条：桌面 header 控件未接入焦点体系，TV 下用这排可聚焦按钮
+         承载返回/播放/切歌/音轨切换（遥控左右/上下可达，OK 确认执行） -->
+    <div v-if="isTv" class="player-tv-bar">
+      <div v-focusable="{ id: 'tv-back' }" class="tv-bar-btn" @click="goBack">
+        <rollback-icon />
+      </div>
+      <div v-focusable="{ id: 'tv-rwd' }" class="tv-bar-btn" title="快退 10s" @click="seekBy(-10)">
+        <t-icon name="chevron-left-double" />
+      </div>
+      <div v-focusable="{ id: 'tv-prev' }" class="tv-bar-btn" :class="{ 'is-disabled': !hasPrev }" @click="playPrev">
+        <t-icon name="previous" />
+      </div>
+      <div v-focusable="{ id: 'tv-play' }" class="tv-bar-btn is-primary" @click="togglePlay">
+        <t-icon :name="playing ? 'pause' : 'play'" />
+      </div>
+      <div v-focusable="{ id: 'tv-next' }" class="tv-bar-btn" :class="{ 'is-disabled': !hasNext }" @click="playNext">
+        <t-icon name="next" />
+      </div>
+      <div v-focusable="{ id: 'tv-fwd' }" class="tv-bar-btn" title="快进 10s" @click="seekBy(10)">
+        <t-icon name="chevron-right-double" />
+      </div>
+      <div v-focusable="{ id: 'tv-track' }" class="tv-bar-btn" @click="cycleTrackMode">
+        <t-icon name="music" />
+        <span>{{ trackModeLabel }}</span>
+      </div>
+      <div v-focusable="{ id: 'tv-mode' }" class="tv-bar-btn" @click="cyclePlayMode">
+        <t-icon :name="playModeIcon" />
+        <span>{{ playModeLabel }}</span>
+      </div>
+      <!-- 变调/变速步进（与桌面 t-select 共用 keyOffset/tempo，watch 自动生效） -->
+      <div class="tv-bar-group">
+        <span class="tv-bar-group__label">{{ t('pages.ktv.shiftKey') }}</span>
+        <div
+          v-focusable="{ id: 'tv-key-minus' }"
+          class="tv-bar-btn tv-bar-btn--step"
+          :class="{ 'is-disabled': shifting }"
+          @click="stepKeyOffset(-1)"
+        >
+          −
+        </div>
+        <span class="tv-bar-group__value">{{ keyOffsetLabel }}</span>
+        <div
+          v-focusable="{ id: 'tv-key-plus' }"
+          class="tv-bar-btn tv-bar-btn--step"
+          :class="{ 'is-disabled': shifting }"
+          @click="stepKeyOffset(1)"
+        >
+          +
+        </div>
+      </div>
+      <div class="tv-bar-group">
+        <span class="tv-bar-group__label">{{ t('pages.ktv.shiftTempo') }}</span>
+        <div v-focusable="{ id: 'tv-tempo-minus' }" class="tv-bar-btn tv-bar-btn--step" @click="stepTempo(-0.1)">−</div>
+        <span class="tv-bar-group__value">{{ tempoLabel }}</span>
+        <div v-focusable="{ id: 'tv-tempo-plus' }" class="tv-bar-btn tv-bar-btn--step" @click="stepTempo(0.1)">+</div>
+      </div>
+      <div v-focusable="{ id: 'tv-queue' }" class="tv-bar-btn" @click="toggleQueuePanel">
+        <t-icon name="view-list" />
+      </div>
+    </div>
   </div>
 </template>
 <script setup lang="ts">
@@ -150,6 +218,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { fetchKtvLyrics, fetchKtvSong, ktvShift } from '@/api/ktv';
 import { t } from '@/locales';
+import { isTvMode } from '@/router';
 import { getKtvQueueStore } from '@/store/modules/ktvQueue';
 import { MicPitch } from '@/utils/micPitch';
 
@@ -157,9 +226,29 @@ const route = useRoute();
 const router = useRouter();
 const queueStore = getKtvQueueStore();
 
+/** TV 模式（?mode=tv）：页面共用桌面组件，需放大字号并提供遥控可达的控制条 */
+const isTv = isTvMode();
+
 const hash = computed(() => String(route.query.hash ?? ''));
 const directUrl = computed(() => String(route.query.url ?? ''));
 const songTitle = ref(String(route.query.title ?? 'KTV'));
+
+/** TV 模式歌名溢出滚动：歌名容器 ref + 是否溢出标记（超长时内层 .song-name__text 启动 marquee） */
+const titleEl = ref<HTMLElement | null>(null);
+const titleScroll = ref(false);
+
+const measureTitleOverflow = (): void => {
+  const el = titleEl.value;
+  if (!el) return;
+  const dist = el.scrollWidth - el.clientWidth;
+  titleScroll.value = dist > 4;
+  if (titleScroll.value) {
+    // 滚动距离 = 文本超出宽度 + 末尾呼吸间隔，交给 marquee keyframes 使用
+    el.style.setProperty('--title-dist', `${dist + 24}px`);
+  }
+};
+
+const onResize = (): void => measureTitleOverflow();
 
 /** 歌单面板展开状态 */
 const showQueuePanel = ref(false);
@@ -288,10 +377,14 @@ onMounted(async () => {
     trackMode.value = 'original';
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('resize', onResize);
+  // 初始歌名溢出检测（等首次渲染后测量）
+  requestAnimationFrame(() => measureTitleOverflow());
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange);
+  window.removeEventListener('resize', onResize);
   // 释放麦克风资源
   micPitch.stop();
 });
@@ -320,6 +413,7 @@ const loadSong = async () => {
     }
     songPath.value = song.path;
     songTitle.value = song.title || songTitle.value;
+    requestAnimationFrame(() => measureTitleOverflow());
     noStems.value = Boolean(song.noStems);
     // 未分析或 noStems：无 stems 可用，切到原曲避免 UI 停留在"伴奏"却播放原曲
     if (song.noStems || !song.isAnalyzed) trackMode.value = 'original';
@@ -581,9 +675,10 @@ const onTimeUpdate = (e: Event) => {
 
 const onEnded = () => {
   playing.value = false;
-  // 顺序播放：当前曲播完自动切下一首（直链模式/无队列则停在结尾）
-  if (!directUrl.value && queueStore.queue.length > 1) {
-    playNextAfterEnd();
+  // 按播放模式连播（直链模式/无队列则停在结尾）：
+  // single → 单曲循环：seek 0 重播当前；shuffle/order → 取下一首（无则停）
+  if (!directUrl.value && queueStore.queue.length) {
+    advanceToNext(true);
   }
 };
 
@@ -595,6 +690,21 @@ const togglePlay = () => {
     void audioRef.value.play();
   }
   playing.value = !playing.value;
+};
+
+/** 快退/快进：按当前曲时长夹取目标时间并 seek（KTV 播放在同一文件内跳转） */
+const seekBy = (delta: number): void => {
+  const audio = audioRef.value;
+  if (!audio) return;
+  const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+  const target = Math.max(0, Math.min(duration || Number.MAX_SAFE_INTEGER, audio.currentTime + delta));
+  try {
+    audio.currentTime = target;
+  } catch {
+    /* seek 失败忽略 */
+  }
+  // currentTime 变化驱动行状态同步：暂停态 seek 由 watch(currentTime) → lyricTick 兜底
+  currentTime.value = target;
 };
 
 // ─── 歌词驱动：rAF 直读 audio.currentTime ──────────────────────────────
@@ -610,6 +720,28 @@ const LYRICS_LEAD = 0.15; // 下一行快开始时提前点亮（singer 起唱�
 const SEGMENT_LINGER = 0.5; // 行唱完后仍保留展示一小段时间
 const GAP_THRESHOLD_SEC = 3.5; // 行间超过此间隔视为长间歇（间歇中不激活任何行）
 
+/**
+ * 估算一行歌词"人声演唱完成点"所需秒数。
+ * 背景：LRC 行只有 start 无词级时间，行 end 被 parseLrc 定为"下一行 start"——
+ * 若两句之间夹着很长的伴奏（无人声），该行 end 会被拉到伴奏末尾，导致：
+ *  1) 擦色按整行跨度慢慢刷，看起来"伴奏也被算进歌词"；
+ *  2) 行迟迟不切/不进入长间歇空窗。
+ * 这里按文本量粗估人声时长（中文一字约 0.45s、英文一词约 0.35s + 句尾停顿），
+ * 无词级行的"演唱完成点"取 min(文件 end, start + 估算)，伴奏段则视为已唱完。
+ */
+const estimateVocalSec = (text: string): number => {
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const sec = cjk * 0.45 + Math.max(0, words - cjk) * 0.35 + 0.8;
+  return Math.min(12, Math.max(1.2, sec));
+};
+
+/** 行的有效"演唱完成点"：词级行用文件真实 end；整行（无词级）按文本量收拢 */
+const vocalEndOf = (seg: LyricSegment): number => {
+  if (seg.words.length > 1) return seg.end;
+  return Math.min(seg.end, seg.start + estimateVocalSec(seg.text));
+};
+
 /** 当前播放时间：rAF 直读 audio（暂停/切歌等 audio 缺省时回退 currentTime） */
 const nowTime = (): number => audioRef.value?.currentTime ?? currentTime.value;
 
@@ -624,18 +756,20 @@ const findActiveIdx = (time: number): number => {
   for (let i = 0; i < ls.length; i++) {
     const seg = ls[i];
     const next = ls[i + 1];
-    if (time >= seg.end + SEGMENT_LINGER) {
-      // 本行已唱完超过 linger：若与下一行间隔很短且下一行还没进入 lead，
-      // 保留本行显示（桥接短间歇，避免屏幕突然空窗）
-      if (next && next.start - seg.end < GAP_THRESHOLD_SEC && time < next.start - LYRICS_LEAD) {
+    const vocalEnd = vocalEndOf(seg);
+    if (time >= vocalEnd + SEGMENT_LINGER) {
+      // 本行人声已唱完超过 linger：若与下一行间隔很短且下一行还没进入 lead，
+      // 保留本行显示（桥接短间歇，避免屏幕突然空窗）；长伴奏（间隔大）则跳过，
+      // 落到下一轮：下一行未进入 lead 时即视为"长间歇空窗"（返回 -1）。
+      if (next && next.start - vocalEnd < GAP_THRESHOLD_SEC && time < next.start - LYRICS_LEAD) {
         return i;
       }
       continue;
     }
-    // 本行窗口内（含 linger）：下一行已进入 lead 则切下一行，否则留在本行
+    // 本行演唱窗口内（含 linger）：下一行已进入 lead 则切下一行，否则留在本行
     if (next && time >= next.start - LYRICS_LEAD) {
-      // 无缝衔接（next.start ≤ seg.end）且已到切点：归下一行，交给下一轮判断
-      if (time >= seg.end) continue;
+      // 无缝衔接（next.start ≤ vocalEnd）且已到切点：归下一行，交给下一轮判断
+      if (time >= vocalEnd) continue;
       return i + 1;
     }
     return i;
@@ -648,7 +782,7 @@ const isPastSegment = (idx: number): boolean => {
   const seg = lyricSegments.value[idx];
   if (!seg) return false;
   if (activeIdx.value >= 0) return idx < activeIdx.value;
-  return currentTime.value >= seg.end + SEGMENT_LINGER;
+  return currentTime.value >= vocalEndOf(seg) + SEGMENT_LINGER;
 };
 
 /** 活跃行变化 → 滚动到可视区中央（仅换行触发一次，不做逐帧滚动） */
@@ -669,15 +803,19 @@ const lyricTick = (): void => {
   if (idx !== activeIdx.value) {
     activeIdx.value = idx; // 仅换行时更新 ref（模板 active/past 类随之变化）
   }
-  // 逐行擦色（无词级时间轴的整行歌词）：直写当前激活行的 --fill 百分比
+  // 逐行擦色（无词级时间轴的整行歌词）：直写当前激活行的 --fill 百分比。
+  // 分母用 vocalEndOf（文本量估算的人声演唱窗口），避免句间长伴奏把擦色拖慢
   if (idx >= 0) {
     const seg = lyricSegments.value[idx];
-    if (seg && seg.words.length === 0 && seg.end > seg.start) {
-      const container = lyricsRef.value;
-      const fillEl = container?.querySelector<HTMLElement>('.lyric-line.active .lyric-plain.is-fill');
-      if (fillEl) {
-        const pct = Math.min(100, Math.max(0, ((t - seg.start) / (seg.end - seg.start)) * 100));
-        fillEl.style.setProperty('--fill', `${pct.toFixed(2)}%`);
+    if (seg && seg.words.length === 0) {
+      const vocalEnd = vocalEndOf(seg);
+      if (vocalEnd > seg.start) {
+        const container = lyricsRef.value;
+        const fillEl = container?.querySelector<HTMLElement>('.lyric-line.active .lyric-plain.is-fill');
+        if (fillEl) {
+          const pct = Math.min(100, Math.max(0, ((t - seg.start) / (vocalEnd - seg.start)) * 100));
+          fillEl.style.setProperty('--fill', `${pct.toFixed(2)}%`);
+        }
       }
     }
   }
@@ -714,18 +852,93 @@ onBeforeUnmount(() => {
 
 const goBack = () => router.back();
 
+// ─── TV 控制条：音轨循环切换与显示 ────────────────────────────────────
+const TRACK_LABELS: Record<string, string> = {
+  instrumental: '伴奏',
+  vocals: '原声',
+  original: '原曲',
+};
+const trackModeLabel = computed(() => TRACK_LABELS[trackMode.value] ?? trackMode.value);
+
+/** 遥控循环切轨：伴奏 → 原声 → 原曲（切换保留播放进度，语义同桌面 radio @change） */
+const cycleTrackMode = (): void => {
+  const order = ['instrumental', 'vocals', 'original'] as const;
+  const cur = order.indexOf(trackMode.value as (typeof order)[number]);
+  trackMode.value = order[(cur + 1) % order.length];
+  onTrackModeChange();
+};
+
+// ─── 播放模式：顺序 / 单曲循环 / 随机（store 驱动，桌面 header 与 TV 控制条共用）────
+const PLAY_MODE_KEYS: Record<string, string> = {
+  order: 'pages.ktv.playModeOrder',
+  single: 'pages.ktv.playModeSingle',
+  shuffle: 'pages.ktv.playModeShuffle',
+};
+
+const playModeLabel = computed(() => t(PLAY_MODE_KEYS[queueStore.playMode] ?? PLAY_MODE_KEYS.order));
+
+const playModeIcon = computed(() => {
+  if (queueStore.playMode === 'single') return 'refresh';
+  if (queueStore.playMode === 'shuffle') return 'swap';
+  return 'order';
+});
+
+const cyclePlayMode = (): void => {
+  queueStore.cyclePlayMode();
+};
+
+// ─── TV 控制条：变速/变调步进（复用 keyOffset/tempo 的 watch 链路，桌面 t-select 等价操作）───
+const keyOffsetLabel = computed(() => {
+  const v = keyOffset.value;
+  return v === 0 ? '0' : `${v > 0 ? '+' : ''}${v}`;
+});
+const tempoLabel = computed(() => `${tempo.value.toFixed(1)}x`);
+
+/** 变调步进（±1 半音，范围 [-5,5]）：仅改 ref，防抖 watch 自动触发 shift 生成 */
+const stepKeyOffset = (delta: number): void => {
+  if (shifting.value) return;
+  const next = Math.min(5, Math.max(-5, keyOffset.value + delta));
+  if (next !== keyOffset.value) keyOffset.value = next;
+};
+
+/** 变速步进（±0.1，范围 [0.8,1.3]）：仅改 ref，watch 自动调 playbackRate */
+const stepTempo = (delta: number): void => {
+  const next = Math.min(1.3, Math.max(0.8, Math.round((tempo.value + delta) * 10) / 10));
+  if (next !== tempo.value) tempo.value = next;
+};
+
 // ─── 点歌机：队列切歌/管理 ─────────────────────────────────────────────
 const queueIndex = computed(() => queueStore.queue.findIndex((s) => s.hash === queueStore.currentHash));
 const hasPrev = computed(() => queueIndex.value > 0);
-const hasNext = computed(() => queueIndex.value >= 0 && queueIndex.value < queueStore.queue.length - 1);
+/** 手动"下一首"是否可用：随机模式队列 >1 即始终可切；顺序/单曲循环看队列位置 */
+const hasNext = computed(() =>
+  queueStore.playMode === 'shuffle'
+    ? queueStore.queue.length > 1
+    : queueIndex.value >= 0 && queueIndex.value < queueStore.queue.length - 1,
+);
 
-/** 顺序播放：一首结束后自动播下一首（无下一首则停在结尾） */
-const playNextAfterEnd = (): void => {
-  const h = queueStore.next();
-  if (h) {
+/** 点歌机/音乐播放器统一切歌入口：
+ * - single 单曲循环 → 仅自动结束重播当前曲（seek 0）；手动下一首仍顺序切；
+ * - shuffle 随机 → 队列内随机取一首（无候选则停）；
+ * - order 顺序 → 顺序下一首（无则停）。
+ */
+const advanceToNext = (autoAfterEnd = false): void => {
+  const mode = queueStore.playMode;
+  if (mode === 'single' && autoAfterEnd) {
+    // 单曲循环：重播当前（seek 0），无需重新加载
+    const audio = audioRef.value;
+    playing.value = true;
+    if (audio) {
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
+    }
+    return;
+  }
+  const h = queueStore.nextByMode();
+  if (h && h !== queueStore.currentHash) {
     const item = queueStore.queue.find((s) => s.hash === h);
     void loadSongByHash(h, item?.title ?? '');
-  } else {
+  } else if (!h) {
     playing.value = false;
   }
 };
@@ -751,7 +964,8 @@ const playPrev = (): void => {
 };
 
 const playNext = (): void => {
-  const h = queueStore.next();
+  // 手动"下一首"：随机模式取随机曲；单曲循环/顺序按队列顺序（单曲循环只影响自动结束）
+  const h = queueStore.playMode === 'shuffle' ? queueStore.nextByMode() : queueStore.next();
   if (h) {
     const item = queueStore.queue.find((s) => s.hash === h);
     loadSongByHash(h, item?.title ?? '');
@@ -1190,5 +1404,129 @@ const loadSongByHash = async (hashToPlay: string, title?: string): Promise<void>
 .lyrics-empty {
   color: rgba(232, 234, 240, 0.4);
   font-size: 16px;
+}
+
+/* ─── TV 模式适配：字号放大 + 遥控控制条（与桌面共用组件，仅 tv-mode 渲染生效）─── */
+.ktv-player--tv {
+  /* TV 屏幕观看距离远：歌词与头部标题字号整体放大 */
+  .song-name {
+    font-size: 26px;
+    max-width: none;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* 歌名超长时内层文本滚动（全名完整展示，替代桌面 ellipsis 截断） */
+  .song-name__text {
+    display: inline-block;
+    white-space: nowrap;
+    vertical-align: bottom;
+
+    &.is-scroll {
+      animation: ktv-title-marquee 10s linear infinite alternate;
+    }
+  }
+
+  .lyric-line {
+    font-size: 52px;
+    line-height: 1.7;
+  }
+
+  .lyrics-empty {
+    font-size: 28px;
+  }
+}
+
+/* 歌名 marquee：从 0 滚动到文本溢出距离（--title-dist 由 measureTitleOverflow 写入） */
+@keyframes ktv-title-marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(calc(-1 * var(--title-dist, 0px)));
+  }
+}
+
+/* TV 遥控控制条：底部一排大按钮，v-focusable 全局焦点体系可左右/上下到达 */
+.player-tv-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 18px 0;
+  background: linear-gradient(0deg, rgb(0 0 0 / 78%), rgb(0 0 0 / 25%));
+  pointer-events: auto;
+}
+
+.tv-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 64px;
+  height: 64px;
+  padding: 0 20px;
+  border: 2px solid rgb(255 255 255 / 16%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+
+  span {
+    font-size: 22px;
+  }
+
+  &.is-primary {
+    background: rgb(79 195 247 / 30%);
+    border-color: rgb(79 195 247 / 70%);
+  }
+
+  &.is-disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+/* 变速/变调步进组：label + 减/加 + 当前值（组内不整体聚焦，仅 ± 按钮各自可聚焦） */
+.tv-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px;
+  padding: 0 10px;
+  border-left: 1px solid rgb(255 255 255 / 14%);
+  border-right: 1px solid rgb(255 255 255 / 14%);
+}
+
+.tv-bar-group__label {
+  color: rgb(232 234 240 / 70%);
+  font-size: 18px;
+}
+
+.tv-bar-group__value {
+  min-width: 52px;
+  text-align: center;
+  color: #fff;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-bar-btn--step {
+  min-width: 48px;
+  height: 48px;
+  padding: 0 12px;
+  font-size: 24px;
 }
 </style>

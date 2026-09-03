@@ -21,6 +21,9 @@ export default {
   queue: 'Playlist',
   nextSong: 'Next',
   prevSong: 'Prev',
+  playModeOrder: 'In order',
+  playModeSingle: 'Repeat one',
+  playModeShuffle: 'Shuffle',
   clearQueue: 'Clear playlist',
   noQueue: 'Playlist is empty — pick songs in the list page',
   search: 'Search songs/artists',
@@ -40,7 +43,11 @@ export default {
   hintWhisper:
     'Transcription model cache missing (whisper medium + Chinese alignment model). First analysis downloads over the network — keep online or pre-seed the cache manually',
   retryInit: 'Re-check',
+  shiftKey: 'Key shift',
+  shiftTempo: 'Tempo',
   lyrics: 'Lyrics',
+  lyricsEmpty: 'No saved lyrics yet (search & download in the player, or run analysis for auto transcription)',
+  lyricsLoadFailed: 'Failed to load lyrics',
   searchLrclib: 'Search on LRCLIB',
   lyricsPlaceholder:
     'One lyric line per row. Saving lets analysis run in align mode (more accurate than full transcription)',

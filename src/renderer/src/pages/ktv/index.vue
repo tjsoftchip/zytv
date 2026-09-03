@@ -102,7 +102,13 @@
               <span class="song-title">{{ row.title }}</span>
             </template>
             <template #artist="{ row }">
-              <span class="song-artist">{{ row.artist }}</span>
+              <span class="song-artist">{{ displayArtist(row.artist) }}</span>
+            </template>
+            <template #album="{ row }">
+              <span class="song-album">{{ displayAlbum(row.album) }}</span>
+            </template>
+            <template #durationSecs="{ row }">
+              <span class="song-duration">{{ formatDuration(row.durationSecs) }}</span>
             </template>
             <template #isAnalyzed="{ row }">
               <t-tag :theme="analyzedTagTheme(row)" variant="light">
@@ -373,6 +379,27 @@ const analyzedLabel = (row: any): string => {
 const analyzedTagTheme = (row: any): 'success' | 'danger' | 'default' => {
   if (row.error) return 'danger';
   return row.isAnalyzed ? 'success' : 'default';
+};
+
+/** 歌手列兜底：DB 默认 'Unknown Artist'（无 ID3 标签的本地文件）→ 显示"未知"占位 */
+const displayArtist = (artist?: string | null): string => {
+  const v = String(artist ?? '').trim();
+  return !v || v === 'Unknown Artist' || v === 'unknown' ? t('common.unknown') : v;
+};
+
+/** 专辑列兜底：无专辑信息显示短横占位 */
+const displayAlbum = (album?: string | null): string => {
+  const v = String(album ?? '').trim();
+  return v || '—';
+};
+
+/** 时长列：秒 → mm:ss（DB 未探测到时为 0 → 显示 --:-- 占位） */
+const formatDuration = (secs?: number | null): string => {
+  const n = Math.round(Number(secs) || 0);
+  if (n <= 0) return '--:--';
+  const m = Math.floor(n / 60);
+  const s = n % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 };
 
 onMounted(() => {
@@ -855,6 +882,20 @@ const saveLyrics = async () => {
 
 .song-title {
   font-weight: 500;
+}
+
+/* 歌手/专辑/时长列兜底样式（含未知占位显示，避免无数据时整列发虚） */
+.song-artist,
+.song-album,
+.song-duration {
+  color: var(--td-text-color-secondary);
+}
+
+.song-artist,
+.song-album {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 点歌/播放/歌词三按钮强制单行：窄窗口也不换行 */

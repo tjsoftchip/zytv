@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { promisify } from 'node:util';
@@ -79,24 +80,28 @@ export class FFmpegService {
       const ffmpegPath = join(HOME_BIN_PATH, getBinaryName('ffmpeg'));
       const ffprobePath = join(HOME_BIN_PATH, getBinaryName('ffprobe'));
 
-      if (await pathExist(ffmpegPath)) {
+      const hasHomeFfmpeg = await pathExist(ffmpegPath);
+      const hasHomeFfprobe = await pathExist(ffprobePath);
+
+      if (hasHomeFfmpeg && hasHomeFfprobe) {
+        // 内置二进制（BinaryService 下载到 HOME_BIN_PATH）：校验可执行位后使用
         if (!isWindows && !(await filePermission(ffmpegPath)).exec) {
           await fileChmod(ffmpegPath, 0o755);
         }
-      } else {
-        throw new Error(`Binary ffmpeg not found: ${ffmpegPath}`);
-      }
-
-      if (await pathExist(ffprobePath)) {
         if (!isWindows && !(await filePermission(ffprobePath)).exec) {
           await fileChmod(ffprobePath, 0o755);
         }
+        ffmpegFluent.setFfmpegPath(ffmpegPath);
+        ffmpegFluent.setFfprobePath(ffprobePath);
       } else {
-        throw new Error(`Binary ffprobe not found: ${ffprobePath}`);
+        // 回退系统 PATH（与 KTV readiness 的 ffmpeg 检测一致）：
+        // 未安装内置二进制时直接用 PATH 中的 ffmpeg/ffprobe，
+        // 否则扫描/探测一律失败（getInfo 返回 null），歌曲元数据列全落默认值
+        execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+        execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+        ffmpegFluent.setFfmpegPath('ffmpeg');
+        ffmpegFluent.setFfprobePath('ffprobe');
       }
-
-      ffmpegFluent.setFfmpegPath(ffmpegPath);
-      ffmpegFluent.setFfprobePath(ffprobePath);
 
       this.ffmpeg = ffmpegFluent as IFFmpeg;
       this.ffmpeg.ffprobeAsync = promisify(ffmpegFluent.ffprobe);

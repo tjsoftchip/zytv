@@ -97,18 +97,34 @@
 
     <template v-else>
       <div class="tv-ktv-list">
-        <div
-          v-for="(song, idx) in items"
-          :key="song.id"
-          v-focusable="{ id: `item-${idx}` }"
-          class="tv-ktv-row"
-          :class="[{ 'is-analyzed': isAnalyzed(song) }]"
-          @click="handleRow(song)"
-        >
-          <div class="tv-ktv-row__title">{{ song.title || song.name }}</div>
-          <div class="tv-ktv-row__artist">{{ song.artist || 'Unknown Artist' }}</div>
-          <div class="tv-ktv-row__dur">{{ formatDuration(song.durationSecs) }}</div>
-          <div class="tv-ktv-row__status" :class="`tv-ktv-status--${statusOf(song)}`">{{ statusLabel(song) }}</div>
+        <div v-for="(song, idx) in items" :key="song.id" class="tv-ktv-row">
+          <div
+            v-focusable="{ id: `item-${idx}` }"
+            class="tv-ktv-row__main"
+            :class="[{ 'is-analyzed': isAnalyzed(song) }]"
+            @click="handleRow(song)"
+          >
+            <div class="tv-ktv-row__title">{{ song.title || song.name }}</div>
+            <div class="tv-ktv-row__artist">{{ tvArtist(song.artist) }}</div>
+            <div class="tv-ktv-row__album">{{ tvAlbum(song.album) }}</div>
+            <div class="tv-ktv-row__dur">{{ formatDuration(song.durationSecs) }}</div>
+            <div class="tv-ktv-row__status" :class="`tv-ktv-status--${statusOf(song)}`">{{ statusLabel(song) }}</div>
+          </div>
+          <!-- 行操作：点歌 / 播放 / 歌词（各自可聚焦，遥控左右可达；选中确认即执行） -->
+          <div class="tv-ktv-row__ops">
+            <div v-focusable="{ id: `enq-${idx}` }" class="tv-row-op" title="点歌" @click="enqueueSong(song)">
+              <t-icon name="music" />
+              <span>{{ t('pages.ktv.enqueue') }}</span>
+            </div>
+            <div v-focusable="{ id: `play-${idx}` }" class="tv-row-op" title="播放" @click="playSong(song)">
+              <t-icon name="play-circle" />
+              <span>{{ t('pages.ktv.play') }}</span>
+            </div>
+            <div v-focusable="{ id: `lyr-${idx}` }" class="tv-row-op" title="歌词" @click="openLyrics(song)">
+              <t-icon name="text" />
+              <span>{{ t('pages.ktv.lyrics') }}</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -168,6 +184,28 @@
         </div>
       </div>
     </div>
+
+    <!-- 歌词浮层：列表页直接查看已存歌词（synced LRC > lines），不进播放页 -->
+    <div v-if="showLyricsPanel" class="tv-overlay">
+      <div class="tv-overlay__panel tv-lyrics-panel">
+        <div class="tv-subtitle">{{ lyricsSong?.title || '' }}</div>
+        <div v-if="lyricsSong?.artist" class="tv-lyrics-artist">{{ tvArtist(lyricsSong.artist) }}</div>
+        <div class="tv-lyrics-body">
+          <div v-if="lyricsLoading" class="tv-empty">{{ t('common.loading') }}</div>
+          <div v-else-if="lyricsError" class="tv-empty">{{ lyricsError }}</div>
+          <div v-else-if="!lyricsPreviewLines.length" class="tv-empty">{{ t('pages.ktv.lyricsEmpty') }}</div>
+          <div v-else class="tv-lyrics-lines">
+            <div v-for="(line, li) in lyricsPreviewLines" :key="li" class="tv-lyrics-line">{{ line }}</div>
+          </div>
+        </div>
+        <div class="tv-dir-actions">
+          <div v-focusable="{ id: 'lyr-close' }" class="tv-chip is-primary" @click="closeLyricsPanel">
+            <t-icon name="close" />
+            <span>{{ t('common.close') }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 <script setup lang="ts">
@@ -179,6 +217,7 @@ import {
   fetchKtvAnalysisStatus,
   fetchKtvConfig,
   fetchKtvEnvStatus,
+  fetchKtvLyrics,
   fetchKtvReadiness,
   fetchKtvSongs,
   ktvAnalyze,
@@ -186,6 +225,7 @@ import {
   ktvEnvInit,
   ktvScan,
 } from '@/api/ktv';
+import { getKtvQueueStore } from '@/store/modules/ktvQueue';
 import { focusTo } from '@/tv/keymap';
 import { useTvOverlay } from '@/tv/useTvOverlay';
 import { bridge } from '@/utils/bridge';
@@ -332,20 +372,37 @@ const formatDuration = (secs?: number): string => {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `0:${String(s).padStart(2, '0')}`;
 };
 
+/** 歌手列兜底：DB 默认 'Unknown Artist'（无标签本地文件）→ 显示"未知"占位 */
+const tvArtist = (artist?: string | null): string => {
+  const v = String(artist ?? '').trim();
+  return !v || v === 'Unknown Artist' || v === 'unknown' ? t('common.unknown') : v;
+};
+
+/** 专辑列兜底：无专辑信息显示短横占位 */
+const tvAlbum = (album?: string | null): string => {
+  const v = String(album ?? '').trim();
+  return v || '—';
+};
+
 const PAGE_SIZE = 30;
 
-/** 当前遥控焦点所在行索引（item-N），用于轮询刷新后原位恢复，避免焦点被拉回首行 */
+/** 当前遥控焦点所在行索引（item-N / 行内操作 enq-N play-N lyr-N），用于轮询刷新后原位恢复 */
 const focusedRowIndex = (): number | null => {
-  const focused = document.querySelector('.tv-focused');
-  if (!focused) return null;
-  const id = focused.getAttribute('data-focus-id') ?? '';
-  const m = /^item-(\d+)$/.exec(id);
+  const id = focusedId();
+  const m = id ? /^(?:item|enq|play|lyr)-(\d+)$/.exec(id) : null;
   return m ? Number(m[1]) : null;
+};
+
+/** 当前遥控焦点元素的 data-focus-id（item-N / 行操作 / btn-* 均可），无焦点返回 null */
+const focusedId = (): string | null => {
+  const focused = document.querySelector('.tv-focused');
+  return focused?.getAttribute('data-focus-id') ?? null;
 };
 
 const fetchTable = async (opts?: { preserveFocus?: boolean }): Promise<void> => {
   loading.value = true;
   const prevRow = focusedRowIndex();
+  const prevId = focusedId();
   try {
     const resp = await fetchKtvSongs({
       pageNum: page.value,
@@ -364,11 +421,22 @@ const fetchTable = async (opts?: { preserveFocus?: boolean }): Promise<void> => 
     total.value = Number(resp?.total) || 0;
     pagecount.value = Math.max(1, Math.ceil(total.value / PAGE_SIZE));
     requestAnimationFrame(() => {
-      // 轮询刷新：焦点仍在原行（行数未变或仍在范围内）→ 原位恢复；
-      // 否则（首次进入/翻页/扫描后/行数缩减越界）回落首行或目录按钮
-      if (opts?.preserveFocus && prevRow != null && prevRow < items.value.length) {
-        focusTo(`item-${prevRow}`);
-        return;
+      // 轮询刷新原位恢复，分几种情况：
+      //  1) 焦点在列表行内（item-N 主体，或 enq-N/play-N/lyr-N 行操作按钮）且行仍在范围内
+      //     → 恢复原 id（操作按钮也恢复自身，不拉回主体）；行索引越界则回落首行；
+      //  2) 焦点在顶部工具栏按钮（btn-*，如选目录/分析全部/产物目录）→ 回到原按钮，
+      //     避免 3s 轮询把用户从顶部操作拉回列表首行；
+      //  3) 其余（首次进入/翻页/扫描后/行数缩减越界）→ 回落首行或目录按钮
+      if (opts?.preserveFocus) {
+        if (prevRow != null && prevRow < items.value.length) {
+          if (prevId && /^(?:enq|play|lyr)-/.test(prevId)) focusTo(prevId);
+          else focusTo(`item-${prevRow}`);
+          return;
+        }
+        if (prevId && /^btn-/.test(prevId)) {
+          focusTo(prevId);
+          return;
+        }
       }
       if (items.value.length) focusTo('item-0');
       else focusTo('btn-dir');
@@ -404,10 +472,17 @@ const pollAnalysis = (): void => {
       if (resp) {
         analysis.value = resp;
         const busy = !!(resp.running || resp.pending);
-        // 状态有变化时刷新列表（分析完成/失败后徽标要更新）。
+        // 仅在有任务在跑、或刚由忙转闲（完成/失败）时才刷新列表：
+        // 空闲且无变化时跳过 fetchTable，避免 3s 轮询整页 loading 闪烁 +
+        // 列表重建打断正在进行的目录浏览/重新扫描等操作（分析全部完成后
+        // 的徽标更新靠 busy→idle 转折点一次刷新即可）。
+        // 目录浏览浮层打开时同样跳过：busy 期间的 fetchTable 会触发 rAF focusTo，
+        // 把遥控焦点从浮层 dir-* 导航抢回列表，导致无法选目录重新入库。
         // preserveFocus：轮询刷新不把遥控焦点拉回首行，用户停留在顶部工具栏/任意行
         // 操作（目录选择/扫描/初始化等）时不被 3s 轮询打断。
-        fetchTable({ preserveFocus: true });
+        if (!showDirBrowser.value && (busy || (lastBusy && !busy))) {
+          fetchTable({ preserveFocus: true });
+        }
         // busy→idle：whisper/对齐模型可能已在分析过程中按需下载完成，
         // 重新拉取 readiness，让"缺少转写模型缓存"提示自动消失
         if (lastBusy && !busy) checkReadiness();
@@ -511,6 +586,79 @@ const handleRow = async (song: Record<string, any>): Promise<void> => {
   }
 };
 
+const queueStore = getKtvQueueStore();
+
+/** 点歌：加入点歌机队列（不打断当前播放）。TV 列表页纯点歌机语义：入队后留在列表继续点 */
+const enqueueSong = (song: Record<string, any>): void => {
+  queueStore.enqueue({ hash: song.id, title: song.title || song.name, artist: song.artist || '' });
+};
+
+/** 播放：置为队首并立即跳播放页（未分析则回落到 handleRow 的分析/排队逻辑） */
+const playSong = async (song: Record<string, any>): Promise<void> => {
+  if (!isAnalyzed(song)) {
+    await handleRow(song);
+    return;
+  }
+  queueStore.play(song.id, { title: song.title || song.name, artist: song.artist || '' });
+  await router.push({
+    name: 'TvKtvPlayer',
+    query: { hash: song.id, title: song.title || song.name },
+  });
+};
+
+// ─── 歌词浮层（TV 列表页查看歌词，不进播放页）──────────────────────────────
+const showLyricsPanel = ref(false);
+/** 浮层当前歌曲（用于拉取 {hash}.lyrics.json 的 lines / synced LRC） */
+const lyricsSong = ref<Record<string, any> | null>(null);
+const lyricsLines = ref<string[]>([]);
+const lyricsSynced = ref('');
+const lyricsLoading = ref(false);
+const lyricsError = ref('');
+
+/** 从 synced LRC 纯文本剥离 [mm:ss] 时间戳得到可读歌词行 */
+const stripLrcTimestamps = (lrc: string): string[] =>
+  lrc
+    .split('\n')
+    .map((line) => line.replace(/\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/g, '').trim())
+    .filter(Boolean);
+
+/** 浮层展示行：synced LRC 剥时间戳 > 已存 lines（align 模式普通文本行） */
+const lyricsPreviewLines = computed(() => {
+  const syncedLines = stripLrcTimestamps(lyricsSynced.value);
+  return syncedLines.length ? syncedLines : lyricsLines.value;
+});
+
+/** 打开歌词浮层：拉取已存歌词（lines 或 synced LRC），不上播放页 */
+const openLyrics = async (song: Record<string, any>): Promise<void> => {
+  lyricsSong.value = song;
+  lyricsLines.value = [];
+  lyricsSynced.value = '';
+  lyricsError.value = '';
+  lyricsLoading.value = true;
+  showLyricsPanel.value = true;
+  try {
+    const resp: any = await fetchKtvLyrics(song.id);
+    lyricsSynced.value = typeof resp?.synced === 'string' ? resp.synced : '';
+    lyricsLines.value = Array.isArray(resp?.lines) ? resp.lines.map((l: unknown) => String(l)) : [];
+  } catch {
+    lyricsError.value = String(t('pages.ktv.lyricsLoadFailed') || '歌词加载失败');
+  } finally {
+    lyricsLoading.value = false;
+  }
+};
+
+const closeLyricsPanel = (): void => {
+  showLyricsPanel.value = false;
+  lyricsSong.value = null;
+};
+
+useTvOverlay({
+  visible: showLyricsPanel,
+  openedId: 'lyr-close',
+  closedId: 'btn-dir',
+  onClose: closeLyricsPanel,
+});
+
 const handleAnalyzeAll = async (): Promise<void> => {
   if (!total.value) return;
   try {
@@ -562,6 +710,37 @@ onBeforeUnmount(() => {
   padding: 16px 20px;
 }
 
+/* 歌词浮层面板（列表面直接看词，复用 tv-theme 的 .tv-overlay/.tv-subtitle/.tv-dir-actions） */
+.tv-lyrics-panel {
+  width: min(860px, 92vw);
+}
+
+.tv-lyrics-artist {
+  color: var(--tv-text-secondary);
+  font-size: 16px;
+}
+
+.tv-lyrics-body {
+  min-height: 40vh;
+  max-height: 58vh;
+  overflow-y: auto;
+  border-radius: var(--tv-radius-md);
+  background: var(--td-bg-color-secondarycontainer, #2a2a2a);
+  padding: var(--tv-spacing-md);
+}
+
+.tv-lyrics-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tv-lyrics-line {
+  font-size: 22px;
+  line-height: 1.6;
+  color: var(--tv-text-primary);
+}
+
 .tv-ktv__progress {
   display: flex;
   align-items: center;
@@ -581,6 +760,16 @@ onBeforeUnmount(() => {
 .tv-ktv-row {
   display: flex;
   align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+}
+
+/* 行主体（信息区，可聚焦：OK=播放/分析；is-analyzed 徽标与聚焦高亮通用） */
+.tv-ktv-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 12px;
   padding: 10px 14px;
   border-radius: 8px;
@@ -591,6 +780,28 @@ onBeforeUnmount(() => {
 
 .tv-ktv-row.is-analyzed .tv-ktv-row__title {
   color: var(--tv-text-secondary);
+}
+
+/* 行操作区（点歌/播放/歌词），遥控左右可达 */
+.tv-ktv-row__ops {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.tv-row-op {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tv-surface, rgba(255, 255, 255, 0.06));
+  color: var(--tv-text-primary);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
 .tv-ktv-row__title {
@@ -604,6 +815,15 @@ onBeforeUnmount(() => {
 
 .tv-ktv-row__artist {
   width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tv-text-secondary);
+  font-size: 14px;
+}
+
+.tv-ktv-row__album {
+  width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
