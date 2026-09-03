@@ -52,11 +52,15 @@ files:
   - '!design/*.sketch'
 
   # Exclusion python
-  - '!**/.venv'
-  - '!**/venv'
+  - '!**/.venv*'
+  - '!**/venv*'
   - '!**/__pycache__'
   - '!**/*.pyc'
   - '!**/uv.lock'
+  - '!**/smoke-out'
+
+  # Exclusion KTV AI 模型（方案 B：~1.2GB 模型不随包分发，运行时按需下载到 userData/ktv/models）
+  - '!resources/ktvPyBase/models/**'
 
   # Exclusion version control
   - '!**/{.git.gitignore,.gitattributes,.git-blame-ignore-revs,.hg,.svn,CVS,RCS,SCCS,}'

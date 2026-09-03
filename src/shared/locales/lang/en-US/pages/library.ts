@@ -8,4 +8,6 @@ export default {
   scanDone: 'Scan done, scraped / total',
   forceRescan: 'Force re-scrape',
   rescrapeDone: 'Re-scrape done, success / failed',
+  tvKind: 'TV',
+  episodeCount: '{count} episodes',
 };

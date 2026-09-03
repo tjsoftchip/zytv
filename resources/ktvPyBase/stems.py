@@ -138,12 +138,14 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
 
     vocals = _resolve_separator_output(output_files, work_dir, "(Vocals)")
     instrumental = _resolve_separator_output(output_files, work_dir, "(Instrumental)")
-    # The karaoke Roformer emits "(other)" (lead vocals) and "(karaoke)"
-    # (instrumental) stems instead of "(Vocals)"/"(Instrumental)".
+    # 实测（真实歌曲分离 + 频段/静音分析）：该 karaoke Roformer 实际输出
+    # `(other)` = 伴奏（低频鼓/贝斯极强、连续），`(karaoke)` = 主唱人声
+    # （低频弱、间歇）。切勿按直觉把 (karaoke) 当作伴奏 —— 那会把人声轨
+    # 误存为 instrumental、把伴奏误存为 vocals，导致播放与转写全部错位。
     if not vocals:
-        vocals = _resolve_separator_output(output_files, work_dir, "(other)")
+        vocals = _resolve_separator_output(output_files, work_dir, "(karaoke)")
     if not instrumental:
-        instrumental = _resolve_separator_output(output_files, work_dir, "(karaoke)")
+        instrumental = _resolve_separator_output(output_files, work_dir, "(other)")
 
     if not vocals or not instrumental:
         raise RuntimeError(f"Expected Vocals and Instrumental stems, got: {output_files}")

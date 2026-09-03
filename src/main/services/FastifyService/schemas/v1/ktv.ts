@@ -66,6 +66,29 @@ const AnalysisStatusResponseSchema = Type.Object(
   { description: 'Response schema for analysis status' },
 );
 
+const CheckItemSchema = Type.Object({
+  key: Type.String({ description: 'check key: venv | ffmpeg | separator | whisper' }),
+  ok: Type.Boolean({ description: 'whether the check passed' }),
+  hintKey: Type.String({ description: 'i18n hint key when failed' }),
+  fixable: Type.Boolean({
+    description: 'gap can be auto-fixed by one-click init (download models / build venv)',
+  }),
+});
+
+const ReadinessResponse = Type.Object({
+  ready: Type.Boolean({ description: 'all checks passed' }),
+  modelsReady: Type.Boolean({ description: 'separator model initialized to userData' }),
+  checks: Type.Array(CheckItemSchema),
+});
+
+const ReadinessResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: ReadinessResponse,
+  },
+  { description: 'Response schema for KTV environment readiness' },
+);
+
 export const scanSchema = {
   tags: [API_PREFIX],
   summary: 'Scan KTV music directory',
@@ -168,7 +191,271 @@ export const statusSchema = {
   },
 };
 
+export const songSchema = {
+  tags: [API_PREFIX],
+  summary: 'Get single KTV song',
+  description: 'Get one KTV library record by hash',
+  params: Type.Object({
+    hash: Type.String({ description: 'song hash' }),
+  }),
+  response: {
+    200: Type.Object(
+      {
+        ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+        data: KtvSongSchema,
+      },
+      { description: 'Response schema for single KTV song' },
+    ),
+    400: ResponseErrorSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export const readinessSchema = {
+  tags: [API_PREFIX],
+  summary: 'Get KTV environment readiness',
+  description:
+    'Check whether the Python venv, ffmpeg, separator model and whisper cache are ready for analysis (first-run guidance)',
+  response: {
+    200: ReadinessResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+const ShiftResponse = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: Type.Object(
+      {
+        hash: Type.String({ description: 'song hash' }),
+        key: Type.String({ description: 'effective key (after offset)' }),
+        tempo: Type.Number({ description: 'effective tempo' }),
+        cached: Type.Boolean({ description: 'whether variant files were already cached' }),
+        original: Type.String({ description: 'original mix absolute path (no_stems 时兜底)' }),
+        vocals: Type.String({ description: 'vocals stem absolute path' }),
+        instrumental: Type.String({ description: 'instrumental stem absolute path' }),
+        transcript: Type.String({ description: 'transcript json path (tempo-scaled when tempo != 1)' }),
+      },
+      { description: 'Playable audio/transcript paths for the requested key/tempo' },
+    ),
+  },
+  { description: 'Response schema for shift request' },
+);
+
+const LrclibCandidateSchema = Type.Object({
+  track_name: Type.String(),
+  artist_name: Type.String(),
+  album_name: Type.String(),
+  duration_secs: Type.Integer({ format: 'int32' }),
+  plain_lyrics: Type.String(),
+  synced_lyrics: Type.Union([Type.String(), Type.Null()], { description: 'LRC with timestamps or null' }),
+  lines: Type.Array(Type.String(), { description: 'plain lyric lines (derived)' }),
+});
+
+export const lyricsGetSchema = {
+  tags: [API_PREFIX],
+  summary: 'Get saved lyrics lines',
+  description:
+    'Read the saved lyrics json ({hash}.lyrics.json) — plain lines (align mode) plus optional synced LRC text (playback highlight)',
+  params: Type.Object({
+    hash: Type.String({ description: 'song hash' }),
+  }),
+  response: {
+    200: Type.Object(
+      {
+        ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+        data: Type.Object({
+          lines: Type.Array(Type.String({ description: 'lyric line text; empty if none saved' })),
+          synced: Type.Union([Type.String({ description: 'LRC text with [mm:ss] timestamps' }), Type.Null()]),
+        }),
+      },
+      { description: 'Saved lyric lines' },
+    ),
+    500: ResponseErrorSchema,
+  },
+};
+
+export const lyricsSaveSchema = {
+  tags: [API_PREFIX],
+  summary: 'Save lyric lines',
+  description:
+    'Persist lyrics to {hash}.lyrics.json — lines (plain, used by analyze in align mode and the editor) plus optional synced LRC for playback highlight',
+  body: Type.Object({
+    hash: Type.String({ description: 'song hash' }),
+    lines: Type.Array(Type.String({ description: 'lyric line text' })),
+    synced: Type.Optional(Type.Union([Type.String({ description: 'LRC text with [mm:ss] timestamps' }), Type.Null()])),
+  }),
+  response: {
+    200: Type.Object(
+      {
+        ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+        data: Type.Object({ saved: Type.Integer({ description: 'line count persisted' }) }),
+      },
+      { description: 'Save result' },
+    ),
+    400: ResponseErrorSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export const lyricsSearchSchema = {
+  tags: [API_PREFIX],
+  summary: 'Search LRCLIB candidates',
+  description: 'Query LRCLIB for lyric candidates matching the song title/artist (from DB by hash)',
+  body: Type.Object({
+    hash: Type.String({ description: 'song hash to look up title/artist/duration' }),
+  }),
+  response: {
+    200: Type.Object(
+      {
+        ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+        data: Type.Object({
+          list: Type.Array(LrclibCandidateSchema, { description: 'LRCLIB candidates, best-first' }),
+        }),
+      },
+      { description: 'LRCLIB search result' },
+    ),
+    400: ResponseErrorSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export const shiftSchema = {
+  tags: [API_PREFIX],
+  summary: 'Resolve/generate key-shift and tempo-shift playback paths',
+  description:
+    'Given a song hash, key offset (semitones) and tempo, ensure the matching stem variants exist ' +
+    '(running ffmpeg rubberband when missing) and return playable absolute paths plus the tempo-scaled transcript.',
+  body: Type.Object({
+    hash: Type.String({ description: 'song hash' }),
+    keyOffset: Type.Optional(Type.Integer({ minimum: -12, maximum: 12, description: 'semitone offset (default 0)' })),
+    tempo: Type.Optional(Type.Number({ minimum: 0.5, maximum: 2, description: 'tempo multiplier (default 1)' })),
+  }),
+  response: {
+    200: ShiftResponse,
+    400: ResponseErrorSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+/** KTV 环境初始化状态（POST /env/init 与 GET /env/status 共用 data 结构） */
+const EnvInitStatusData = Type.Object({
+  running: Type.Boolean({ description: 'whether the init task is running' }),
+  stage: Type.String({
+    enum: ['idle', 'env', 'models', 'done', 'error'],
+    description: 'current init stage: env (venv build) | models (model download) | done | error',
+  }),
+  pct: Type.Number({ description: 'overall progress 0-100' }),
+  msg: Type.String({ description: 'stage message' }),
+  error: Type.Optional(Type.String({ description: 'last failure reason, nullable' })),
+});
+
+const EnvInitStatusResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: EnvInitStatusData,
+  },
+  { description: 'Response schema for KTV env init status' },
+);
+
+export const envInitSchema = {
+  tags: [API_PREFIX],
+  summary: 'Start one-click KTV environment init (venv build + model download)',
+  description:
+    'Kick off the async KTV analyzer environment setup: uv binary → copy ktvPyBase sources to userData → ' +
+    'uv sync (creates .venv) → download separator model (~900MB). Poll GET /v1/ktv/env/status for progress.',
+  response: {
+    200: EnvInitStatusResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export const envInitStatusSchema = {
+  tags: [API_PREFIX],
+  summary: 'Get KTV environment init progress',
+  description: 'Return the current one-click init task status (stage/pct/error), for frontend polling.',
+  response: {
+    200: EnvInitStatusResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+const KtvConfigData = Type.Object({
+  /** 当前生效的产物/歌词保存目录（绝对路径） */
+  dir: Type.String({ description: 'current artifacts/lyrics save directory (absolute)' }),
+  /** 默认目录 userData/ktv/songs */
+  defaultDir: Type.String({ description: 'default directory userData/ktv/songs' }),
+  /** 用户自定义目录（空字符串 = 未自定义，使用默认） */
+  customDir: Type.String({ description: 'user custom directory, empty when using default' }),
+});
+
+const KtvConfigResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: KtvConfigData,
+  },
+  { description: 'Response schema for KTV save-directory config' },
+);
+
+export const ktvConfigSchema = {
+  tags: [API_PREFIX],
+  summary: 'Get KTV artifacts/lyrics save directory config',
+  description:
+    'Return the currently effective analysis-artifacts/lyrics save directory (custom or default userData/ktv/songs).',
+  response: {
+    200: KtvConfigResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export const ktvConfigSaveSchema = {
+  tags: [API_PREFIX],
+  summary: 'Set KTV artifacts/lyrics save directory',
+  description:
+    'Set a custom save directory for analysis artifacts (stem variants/transcript) and lyrics files. ' +
+    'Pass empty string to restore the default (userData/ktv/songs). Models & venv stay in the default ktv root.',
+  body: Type.Object({
+    dir: Type.String({ description: 'custom absolute directory; empty string restores default' }),
+  }),
+  response: {
+    200: KtvConfigResponseSchema,
+    400: ResponseErrorSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+const ArtifactsClearData = Type.Object({
+  /** 已删除产物文件数量 */
+  cleared: Type.Integer({ description: 'number of artifact files removed' }),
+});
+
+const ArtifactsClearResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: ArtifactsClearData,
+  },
+  { description: 'Response schema for clearing a song artifacts' },
+);
+
+export const artifactsClearSchema = {
+  tags: [API_PREFIX],
+  summary: 'Clear analyzed artifacts for a song',
+  description:
+    'Delete all cached analysis products for one song (stem variants, transcripts) in the current KTV ' +
+    'artifacts/lyrics directory and reset its DB analysis state, so the next analyze run re-does separation ' +
+    'from scratch (e.g. after a codec/stems mapping fix).',
+  body: Type.Object({
+    hash: Type.String({ description: 'song hash whose artifacts should be removed' }),
+  }),
+  response: {
+    200: ArtifactsClearResponseSchema,
+    400: ResponseErrorSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
 export type ScanKtvBody = Static<typeof scanSchema.body>;
 export type GetKtvPageQuery = Static<typeof pageSchema.querystring>;
 export type AnalyzeKtvBody = Static<typeof analyzeSchema.body>;
 export type CancelKtvBody = Static<typeof cancelSchema.body>;
+export type ShiftKtvBody = Static<typeof shiftSchema.body>;

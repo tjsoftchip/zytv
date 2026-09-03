@@ -8,4 +8,6 @@ export default {
   scanDone: '掃描完成, 刮削成功/共掃描',
   forceRescan: '強制重新刮削',
   rescrapeDone: '重新刮削完成, 成功/失敗',
+  tvKind: '劇集',
+  episodeCount: '共 {count} 集',
 };

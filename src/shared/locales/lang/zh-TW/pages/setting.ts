@@ -37,6 +37,19 @@ export default {
     filmSource: '影視配置',
     liveSource: '直播配置',
     parseSource: '解析配置',
+    ktv: 'KTV 配置',
+  },
+  ktv: {
+    dir: {
+      title: 'KTV 產物 / 歌詞保存目錄',
+      current: '當前目錄',
+      defaultTip: '默認目錄（用戶數據目錄 ktv/songs）',
+      customTip: '自定義目錄：分析產物（變調/變速音頻、轉錄文件）與歌詞均保存於此，按歌曲 hash 命名',
+      hint: '修改後僅新分析/新下載的內容寫入新目錄；舊目錄中的歷史產物與歌詞不會被移動或刪除，可自行拷貝後刪除。',
+      choose: '選擇目錄',
+      open: '打開目錄',
+      restore: '恢復默認',
+    },
   },
   base: {
     bossKey: '老板鍵',

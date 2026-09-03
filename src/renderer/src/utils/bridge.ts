@@ -25,6 +25,11 @@ const httpPost = async (url: string, body: any): Promise<any> => {
   return resp.json();
 };
 
+const httpGet = async (url: string): Promise<any> => {
+  const resp = await fetch(url);
+  return resp.json();
+};
+
 export const bridge = {
   isElectron,
 
@@ -67,7 +72,13 @@ export const bridge = {
   /** 目录读取 */
   readDir(path: string, depth: number = 0, opts?: { directoriesOnly?: boolean }): Promise<string[]> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.FS_DIR_READ, path, depth, opts);
-    return Promise.resolve([]);
+    // Web/Server 模式：走 Fastify GET /v1/file/list-dirs（与 IPC 侧语义一致）
+    const params = new URLSearchParams({
+      path,
+      depth: String(depth),
+      directoriesOnly: String(opts?.directoriesOnly ?? true),
+    });
+    return httpGet(`${PREFIX_API}/v1/file/list-dirs?${params.toString()}`).then((r) => r.data?.dirs ?? []);
   },
 
   /** 文件存在判断 */

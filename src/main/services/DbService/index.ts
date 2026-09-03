@@ -419,8 +419,10 @@ export class DbService {
         operater.media.removeByField(this.orm!, schemas, doc),
       set: (doc: Array<IModels['media']>) => operater.media.set(this.orm!, schemas, doc),
       clear: () => operater.media.clear(this.orm!, schemas),
-      page: (page: number = 1, pageSize: number = 20, kw?: string) =>
-        operater.media.page(this.orm!, schemas, page, pageSize, kw),
+      page: (page: number = 1, pageSize: number = 20, kw?: string, kind?: string) =>
+        operater.media.page(this.orm!, schemas, page, pageSize, kw, kind),
+      episodesOf: (parentId: string) => operater.media.episodesOf(this.orm!, schemas, parentId),
+      getTopLevelByIds: (ids: string[]) => operater.media.getTopLevelByIds(this.orm!, schemas, ids),
     };
   }
 
@@ -434,6 +436,7 @@ export class DbService {
       add: (doc: IModels['ktvSongs']) => operater.ktv.add(this.orm!, schemas, doc),
       update: (ids: string[], doc: Partial<IModels['ktvSongs']>) => operater.ktv.update(this.orm!, schemas, ids, doc),
       remove: (ids: string[]) => operater.ktv.remove(this.orm!, schemas, ids),
+      removeStale: (dir: string, keepPaths: string[]) => operater.ktv.removeStale(this.orm!, schemas, dir, keepPaths),
       clear: () => operater.ktv.clear(this.orm!, schemas),
       page: (page: number = 1, pageSize: number = 20, kw?: string, analyzed?: boolean) =>
         operater.ktv.page(this.orm!, schemas, page, pageSize, kw, analyzed),

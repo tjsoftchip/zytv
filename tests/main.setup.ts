@@ -12,6 +12,7 @@ vi.mock('@logger', async () => {
 // Mock electron modules that are commonly used in main process
 vi.mock('electron', () => ({
   app: {
+    getAppPath: vi.fn(() => '/mock/app'),
     getPath: vi.fn((key: string) => {
       switch (key) {
         case 'userData':
@@ -98,13 +99,17 @@ vi.mock('winston-daily-rotate-file', () => {
 });
 
 // Mock Node.js modules
-vi.mock('node:os', () => ({
-  platform: vi.fn(() => 'darwin'),
-  arch: vi.fn(() => 'x64'),
-  version: vi.fn(() => '20.0.0'),
-  cpus: vi.fn(() => [{ model: 'Mock CPU' }]),
-  totalmem: vi.fn(() => 8 * 1024 * 1024 * 1024), // 8GB
-}));
+vi.mock('node:os', async () => {
+  const actual = await vi.importActual<typeof import('node:os')>('node:os');
+  return {
+    ...actual,
+    platform: vi.fn(() => 'darwin'),
+    arch: vi.fn(() => 'x64'),
+    version: vi.fn(() => '20.0.0'),
+    cpus: vi.fn(() => [{ model: 'Mock CPU' }]),
+    totalmem: vi.fn(() => 8 * 1024 * 1024 * 1024), // 8GB
+  };
+});
 
 vi.mock('node:path', async () => {
   const actual = await vi.importActual('node:path');

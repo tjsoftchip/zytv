@@ -1,6 +1,9 @@
 import type { IModels, IOrm, ISchemas } from '@shared/types/db';
 import type { SQLWrapper } from 'drizzle-orm';
-import { and, count, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, like, sql } from 'drizzle-orm';
+
+/** 顶层条目类型（episode 不出现在列表） */
+const TOP_KINDS = ['movie', 'tv'] as const;
 
 export default {
   // Retrieves all records
@@ -75,26 +78,62 @@ export default {
     return res;
   },
 
-  // Retrieves a paginated list of records with optional keyword search
-  async page(orm: IOrm, schemas: ISchemas, page: number = 1, pageSize: number = 20, kw?: string) {
-    const conditions: SQLWrapper[] = [];
+  // Retrieves a paginated list of top-level records (movie/tv, excludes episode)
+  // with optional keyword search and kind filter; tv rows carry episodeCount.
+  async page(orm: IOrm, schemas: ISchemas, page: number = 1, pageSize: number = 20, kw?: string, kind?: string) {
+    const conditions: SQLWrapper[] = [inArray(schemas.media.kind, [...TOP_KINDS])];
+    if (kind && (kind === 'movie' || kind === 'tv')) {
+      conditions.push(eq(schemas.media.kind, kind));
+    }
     if (kw) {
       conditions.push(like(schemas.media.name, `%${kw}%`));
     }
 
     const dataBaseQuery = orm.select().from(schemas.media);
-    const dataConditionQuery = conditions.length > 0 ? dataBaseQuery.where(and(...conditions)) : dataBaseQuery;
-    const dataQuery = dataConditionQuery
+    const dataConditionQuery = dataBaseQuery.where(and(...conditions));
+    const list = await dataConditionQuery
       .limit(pageSize)
       .offset((page - 1) * pageSize)
       .orderBy(desc(schemas.media.createdAt));
-    const list = await dataQuery;
+
+    // tv 行附带集数（供前端角标/筛选展示）
+    const tvIds = list.filter((row) => row.kind === 'tv').map((row) => row.id);
+    let countMap: Record<string, number> = {};
+    if (tvIds.length > 0) {
+      const grouped = await orm
+        .select({ parentId: schemas.media.parentId, total: count() })
+        .from(schemas.media)
+        .where(and(eq(schemas.media.kind, 'episode'), inArray(schemas.media.parentId, tvIds)))
+        .groupBy(schemas.media.parentId);
+      countMap = Object.fromEntries(grouped.map((g) => [g.parentId, g.total]));
+    }
+    const rows = list.map((row) => ({ ...row, episodeCount: countMap[row.id] ?? 0 }));
 
     const countBaseQuery = orm.select({ count: count() }).from(schemas.media);
-    const countConditionQuery = conditions.length > 0 ? countBaseQuery.where(and(...conditions)) : countBaseQuery;
+    const countConditionQuery = countBaseQuery.where(and(...conditions));
     const countQuery = await countConditionQuery;
     const total = countQuery[0]?.count || 0;
 
-    return { list, total };
+    return { list: rows, total };
+  },
+
+  // 查询某 tv 节目下的集列表（按 epIndex 升序）
+  async episodesOf(orm: IOrm, schemas: ISchemas, parentId: string) {
+    const list = await orm
+      .select()
+      .from(schemas.media)
+      .where(and(eq(schemas.media.kind, 'episode'), eq(schemas.media.parentId, parentId)))
+      .orderBy(asc(schemas.media.epIndex), asc(schemas.media.path));
+    return list;
+  },
+
+  // 按 id 批量取顶层条目（movie/tv），供详情/播放前校验
+  async getTopLevelByIds(orm: IOrm, schemas: ISchemas, ids: Array<string>) {
+    if (ids.length === 0) return [];
+    const list = await orm
+      .select()
+      .from(schemas.media)
+      .where(and(inArray(schemas.media.id, ids), inArray(schemas.media.kind, [...TOP_KINDS])));
+    return list;
   },
 };

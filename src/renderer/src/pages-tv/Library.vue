@@ -44,6 +44,7 @@
             <img v-if="item.cover" :src="proxyPoster(item.cover)" :alt="item.name" loading="lazy" />
             <t-icon v-else name="image" style="font-size: 56px; color: var(--tv-text-secondary)" />
             <span v-if="item.score" class="tv-poster__badge">{{ item.score }}</span>
+            <span v-if="item.kind === 'tv'" class="tv-poster__kind">{{ t('pages.library.tvKind') }}</span>
             <div
               v-focusable="{ id: `item-del-${idx}` }"
               class="tv-poster__del"
@@ -184,7 +185,7 @@ const activeSiteId = ref('');
 const sourceName = computed(() => sites.value.find((s) => s.id === activeSiteId.value)?.name || t('nav.film'));
 const dir = ref('');
 const keyword = ref('');
-const items = ref<(TvFilmItem & { score?: string })[]>([]);
+const items = ref<(TvFilmItem & { score?: string; kind?: string; episodeCount?: number })[]>([]);
 const page = ref(1);
 const pagecount = ref(1);
 const loading = ref(false);
@@ -274,6 +275,8 @@ const load = async (): Promise<void> => {
       cover: item.poster ?? '',
       remarks: item.year ? String(item.year) : '',
       score: item.score ?? '',
+      kind: item.kind ?? '',
+      episodeCount: item.episodeCount ?? 0,
     }));
     const total = Number(resp?.total) || 0;
     pagecount.value = Math.max(1, Math.ceil(total / PAGE_SIZE));

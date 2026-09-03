@@ -8,7 +8,19 @@ const API_PREFIX = 'film';
 const MediaSchema = Type.Object({
   id: Type.String({ description: 'id' }),
   siteId: Type.String({ description: 'site id' }),
-  path: Type.String({ description: 'file path' }),
+  /** 条目类型：movie（单视频）/ tv（剧集节目，path 为目录）/ episode（剧集单集） */
+  kind: Type.Optional(Type.String({ description: 'entry kind: movie / tv / episode' })),
+  /** 父条目 id（episode → tv 节目） */
+  parentId: Type.Optional(Type.String({ description: 'parent tv show id for episode' })),
+  /** 集序号（episode 排序） */
+  epIndex: Type.Optional(Type.Integer({ description: 'episode order index' })),
+  /** 集数（tv 行展示用，由后端聚合统计） */
+  episodeCount: Type.Optional(Type.Integer({ description: 'episode count of a tv show' })),
+  /** 集列表（detail 接口对 tv 条目返回） */
+  episodes: Type.Optional(
+    Type.Array(Type.Object({}, { additionalProperties: true }), { description: 'episode rows of a tv show' }),
+  ),
+  path: Type.String({ description: 'file path (movie/episode) or dir path (tv)' }),
   name: Type.String({ description: 'media name' }),
   type: Type.Optional(Type.String({ description: 'media type (movie/tv/empty)' })),
   year: Type.Optional(Type.Integer({ format: 'int32', description: 'year' })),
@@ -68,10 +80,11 @@ export const scanSchema = {
 export const pageSchema = {
   tags: [API_PREFIX],
   summary: 'Get media page',
-  description: 'Get media library list with pagination and keyword filtering',
+  description: 'Get media library list with pagination and keyword filtering (top-level movie/tv entries only)',
   querystring: Type.Partial(
     Type.Object({
       kw: Type.String({ description: 'search keyword' }),
+      kind: Type.String({ description: 'filter by kind: movie | tv' }),
       ...PageQuery,
     }),
   ),

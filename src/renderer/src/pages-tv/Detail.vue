@@ -87,15 +87,25 @@
   </div>
 </template>
 <script setup lang="ts">
+import { PREFIX_API } from '@shared/config/env';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import { fetchCmsDetail } from '@/api/film';
+import { fetchCmsDetail, fetchMediaDetail } from '@/api/film';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import type { PlaySessionEpisode } from '@/tv/play';
 import { buildPlayQuery } from '@/tv/play';
+
+/** 豆瓣等图床带 Referer 反盗链，海报统一经主进程图片代理转发 */
+const proxyPoster = (url?: string | null): string => {
+  if (!url || !/^https?:\/\//.test(url)) return url || '';
+  return `${PREFIX_API}/v1/file/image?url=${encodeURIComponent(url)}`;
+};
+
+/** 取路径最后一段（含扩展名）作为标题兜底 */
+const basenameOf = (filePath: string): string => filePath.split(/[\\/]/).pop() || filePath;
 
 const route = useRoute();
 const router = useRouter();
@@ -114,6 +124,8 @@ const resumeKey = ref('');
 const vodId = ref('');
 /** 加载详情所用的站点 uuid（与播放会话保持一致；历史进入时站点可能不是当前活跃站点） */
 const detailUuid = ref('');
+/** 媒体库（from=library）本地直链条目：播放会话必须 uuid=''（本地文件不经 CMS play 解析） */
+const libraryEntry = ref(false);
 const score = computed(() => {
   const s = Number(info.value.vod_score || '0');
   return s > 0 ? s.toFixed(1) : '';
@@ -180,7 +192,8 @@ const play = (episode: PlaySessionEpisode): void => {
   const index = currentEpisodes.value.findIndex((ep) => epKey(ep) === epKey(episode));
   tvStore.markPlayed(vodId.value, epKey(episode));
   const session = {
-    uuid: detailUuid.value || tvStore.uuid,
+    // 媒体库本地直链：uuid 置空，TV 播放器把 link 当直连 URL 播放（不走站点 CMS play）
+    uuid: libraryEntry.value ? '' : detailUuid.value || tvStore.uuid,
     flag: activeFlag.value,
     flagList: flagList.value,
     episodesByFlag: episodesByFlag.value,
@@ -254,6 +267,57 @@ onMounted(async () => {
   }
 
   try {
+    // 媒体库（from=library）：id 是 tbl_media 的 DB 主键，不是文件路径，
+    // 不能直接当 CMS vod_id 请求；先取 DB 记录（含真实文件路径），
+    // 用本地文件直链构造可播集，避免 T5Local 对 DB id stat 失败返回空。
+    if (route.query.from === 'library') {
+      // 媒体库条目：会话 uuid 置空（本地直链不经 CMS play 解析）
+      libraryEntry.value = true;
+      detailUuid.value = '';
+      const media: any = await fetchMediaDetail(id);
+      const filePath = String(media?.path ?? '');
+      if (!filePath) {
+        throw new Error('media path not found');
+      }
+      const fallbackFlag = '本地文件';
+      info.value = {
+        vod_id: id,
+        vod_name: media?.name || basenameOf(filePath),
+        vod_pic: proxyPoster(media?.poster),
+        vod_year: String(media?.year ?? ''),
+        vod_score: media?.score ? String(media.score) : '0.0',
+        vod_actor: media?.actor ?? '',
+        vod_director: media?.director ?? '',
+        vod_content: media?.content ?? '',
+        vod_remarks: media?.type ?? '',
+        vod_play_from: fallbackFlag,
+      };
+
+      // 剧集（tv）：detail 已携带按 epIndex 排序的 episodes，每集 = 一个本地文件直链
+      if (media?.kind === 'tv' && Array.isArray(media.episodes) && media.episodes.length > 0) {
+        episodesByFlag.value = {
+          [fallbackFlag]: media.episodes.map((ep: { path: string; name?: string }) => ({
+            text: ep?.name || t('common.featureFilm') || '正片',
+            link: `${PREFIX_API}/v1/file/stream?path=${encodeURIComponent(ep.path)}`,
+          })),
+        };
+      } else {
+        // 电影（movie）：单文件直链播放
+        episodesByFlag.value = {
+          [fallbackFlag]: [
+            {
+              text: t('common.featureFilm') || '正片',
+              link: `${PREFIX_API}/v1/file/stream?path=${encodeURIComponent(filePath)}`,
+            },
+          ],
+        };
+      }
+      flagList.value = [fallbackFlag];
+      activeFlag.value = fallbackFlag;
+      requestAnimationFrame(() => focusTo('btn-play'));
+      return;
+    }
+
     const resp = await fetchCmsDetail({ uuid, ids: id });
     const data = resp?.list?.[0] ?? resp?.data ?? {};
     info.value = data;
@@ -277,7 +341,6 @@ onMounted(async () => {
       flagList.value = flags;
     }
     activeFlag.value = flagList.value[0] ?? '';
-
     // 仅历史入口（from=history）自动续播并直接进播放器；
     // 普通进入只定位记忆选集（主按钮显示"继续播放"由用户手动触发），
     // 避免播放器返回详情页时被再次自动弹进播放器形成死循环。

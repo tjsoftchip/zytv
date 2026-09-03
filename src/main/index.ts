@@ -15,6 +15,7 @@ import {
   terminate as filmCmsTerminate,
 } from '@main/services/FastifyService/routes/v1/film/cms/utils/cache';
 import { fileStorage } from '@main/services/FileStorage';
+import { analysisQueue } from '@main/services/KtvService/AnalysisQueue';
 import { menuService } from '@main/services/MenuService';
 import { pluginService } from '@main/services/PluginService';
 import { handleProtocolUrl, setupAppImageDeepLink } from '@main/services/ProtocolClient';
@@ -311,6 +312,7 @@ const setupReady = () => {
   app.on('will-quit', async (e: Electron.Event) => {
     e.preventDefault();
 
+    await analysisQueue.shutdown();
     await filmCmsTerminate();
     await fastifyService.stop();
     await pluginService.clean();
@@ -340,6 +342,10 @@ const main = async () => {
     setupReady();
 
     runFunction(() => {
+      // 恢复上次会话未完成的 KTV 分析任务（无 pending 时是 no-op）
+      analysisQueue
+        .restorePending()
+        .catch((error) => logger.warn(`restorePending failed: ${(error as Error).message}`));
       // t3Py 等适配器依赖 uv 二进制，headless 模式可能未安装；失败仅记录，不产生未处理 rejection
       filmCmsSetup().catch((error) => logger.warn(`Film CMS setup failed: ${(error as Error).message}`));
       pluginService.autoLaunch();

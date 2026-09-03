@@ -11,6 +11,17 @@ export const media = sqliteTable(
       .primaryKey()
       .notNull(),
     siteId: text('siteId').default('').notNull(),
+    /**
+     * 条目类型（两级模型，参考 Kodi）：
+     * - 'movie'：电影/单视频文件，path 为视频文件，点开直接播放
+     * - 'tv'：剧集节目（目录聚合），path 为目录，集列表经 parentId 查询
+     * - 'episode'：剧集的一集，parentId 指向所属 tv 条目
+     */
+    kind: text('kind').default('movie').notNull(),
+    /** 父条目 id（episode → tv 节目）；movie/tv 为空 */
+    parentId: text('parentId').default('').notNull(),
+    /** 集序号（episode 排序用，从 1 起） */
+    epIndex: integer('epIndex').default(0).notNull(),
     path: text('path').notNull(),
     name: text('name').notNull(),
     type: text('type').default(''),
@@ -30,7 +41,12 @@ export const media = sqliteTable(
       .$onUpdate(() => Date.now())
       .notNull(),
   },
-  (table) => [index('idx_media_site').on(table.siteId), index('idx_media_path').on(table.path)],
+  (table) => [
+    index('idx_media_site').on(table.siteId),
+    index('idx_media_path').on(table.path),
+    index('idx_media_kind').on(table.kind),
+    index('idx_media_parent').on(table.parentId),
+  ],
 );
 
 export type MediaModel = InferSelectModel<typeof media>;

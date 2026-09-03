@@ -10,6 +10,7 @@
  *   {hash}_transcript_{tempo}.json
  */
 
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { loggerService } from '@logger';
@@ -52,6 +53,42 @@ export const formatTempo = (tempo: number): string => normalizeTempo(tempo).toFi
 const instrumentalPath = (cache: string, hash: string) => join(cache, `${hash}_instrumental.mp3`);
 const vocalsPath = (cache: string, hash: string) => join(cache, `${hash}_vocals.mp3`);
 
+/** 半音阶音名（sharp 优先，与 Python 调性检测产物命名一致，如 G#m） */
+const SEMITONE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SEMITONE_OF: Record<string, number> = {
+  C: 0,
+  'C#': 1,
+  Db: 1,
+  D: 2,
+  'D#': 3,
+  Eb: 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  Gb: 6,
+  G: 7,
+  'G#': 8,
+  Ab: 8,
+  A: 9,
+  'A#': 10,
+  Bb: 10,
+  B: 11,
+};
+
+/**
+ * 转调：把调名（如 "Bm" / "C" / "G#m"）按半音偏移换算为目标调名（保留 m 后缀）。
+ * 输出统一用升号（#）记号，与 Python 调性检测/产物命名保持一致。
+ */
+export const transposeKeyName = (key: string, offset: number): string => {
+  const match = /^([A-Ga-g])([#b]?)(m?)$/.exec(key.trim());
+  if (!match) return key;
+  const [, root, acc, minor] = match;
+  const base = SEMITONE_OF[`${root.toUpperCase()}${acc}`];
+  if (base === undefined) return key;
+  const target = (base + ((offset % 12) + 12)) % 12;
+  return `${SEMITONE_NAMES[target]}${minor}`;
+};
+
 /** 变体（key+tempo）音频路径 */
 const variantInstrumentalPath = (cache: string, hash: string, key: string, tempo: number) =>
   join(cache, `${hash}_instrumental_${sanitizeKey(key)}_${formatTempo(tempo)}.mp3`);
@@ -61,6 +98,9 @@ const variantVocalsPath = (cache: string, hash: string, key: string, tempo: numb
 /** 变体 transcript 路径 */
 const variantTranscriptPath = (cache: string, hash: string, tempo: number) =>
   join(cache, `${hash}_transcript_${formatTempo(tempo)}.json`);
+
+/** 变体 transcript 路径（导出，供路由/前端拼下载 URL 用） */
+export const ktvVariantTranscriptPath = variantTranscriptPath;
 
 /** 基础 transcript 路径 */
 export const transcriptPath = (cache: string, hash: string) => join(cache, `${hash}_transcript.json`);
@@ -82,6 +122,8 @@ export const isBaseOriginalSelection = (song: IShiftSong, key: string, tempo: nu
 
 /**
  * 执行 rubberband 变调/变速（ffmpeg 滤镜），与上游 run_rubberband_filter 一致。
+ * ffmpeg 优先用 BinaryService 安装的 ~/.zy/bin/ffmpeg；缺失时回退 PATH 中的系统
+ * ffmpeg（如 /usr/bin/ffmpeg），否则变调/变速 500。
  */
 export const runRubberband = async (
   input: string,
@@ -89,7 +131,8 @@ export const runRubberband = async (
   pitchRatio: number,
   tempoRatio: number,
 ): Promise<void> => {
-  const ffmpeg = join(HOME_BIN_PATH, getBinaryName('ffmpeg'));
+  const bundledFfmpeg = join(HOME_BIN_PATH, getBinaryName('ffmpeg'));
+  const ffmpeg = (await pathExist(bundledFfmpeg)) ? bundledFfmpeg : getBinaryName('ffmpeg');
   const filter = `rubberband=pitch=${pitchRatio}:tempo=${tempoRatio}`;
   const cmd = `"${ffmpeg}" -y -i "${input}" -af "${filter}" -c:a libmp3lame -q:a 2 -v error "${output}"`;
 
@@ -114,6 +157,27 @@ const runRubberbandPair = async (
     runRubberband(sourceInst, targetInst, pitchRatio, tempoRatio),
     runRubberband(sourceVoc, targetVoc, pitchRatio, tempoRatio),
   ]);
+};
+
+/**
+ * 从缓存产物文件名反推 canonical key（{hash}_vocals_{key}_1.0.mp3）。
+ * 用于 DB key 缺失但分离产物已存在的情形（如无人声/纯音乐样本调性检测失败），
+ * 避免 shift 请求被 400 硬拒 —— 已有产物即可正常播放/变调。
+ */
+export const detectArtifactKey = async (cache: string, hash: string): Promise<string | null> => {
+  try {
+    const entries = await readdir(cache);
+    const prefix = `${hash}_vocals_`;
+    const suffix = '_1.0.mp3';
+    for (const name of entries) {
+      if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue;
+      const key = name.slice(prefix.length, -suffix.length);
+      if (key && key !== 'Unknown') return key;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 };
 
 /**
@@ -164,40 +228,49 @@ export const scaleTranscriptTimestamps = (transcript: IKtvTranscript, factor: nu
 };
 
 /**
- * 变速（上游 shift_tempo 语义）：生成 tempo 变体音频 + 缩放后的 transcript。
+ * 变速（上游 shift_tempo 语义，简化版）：仅处理 tempo 变化（canonical key）。
+ * 变调由 shiftKey 单独处理。
  */
-export const shiftTempo = async (song: IShiftSong, tempo: number, cache: string): Promise<IKtvShiftResult> => {
-  const key = song.overrideKey ?? song.key;
-  if (!key) {
-    throw new Error('No key available (analyze the song first)');
-  }
-
+export const shiftTempo = async (
+  song: IShiftSong,
+  canonicalKey: string,
+  tempo: number,
+  cache: string,
+): Promise<IKtvShiftResult> => {
   const targetTempo = normalizeTempo(tempo);
-  const isDefaultCombo = isBaseOriginalSelection(song, key, targetTempo);
 
-  const targetInst = variantInstrumentalPath(cache, song.hash, key, targetTempo);
-  const targetVoc = variantVocalsPath(cache, song.hash, key, targetTempo);
+  const targetInst = variantInstrumentalPath(cache, song.hash, canonicalKey, targetTempo);
+  const targetVoc = variantVocalsPath(cache, song.hash, canonicalKey, targetTempo);
 
-  // 目标变体已存在（或默认组合的 legacy 存在）→ 仅更新 DB 状态
-  const targetExists = (await pathExist(targetInst)) && (await pathExist(targetVoc));
-  if (targetExists || isDefaultCombo) {
-    return { vocals_path: targetVoc, instrumental_path: targetInst, cached: targetExists || isDefaultCombo };
+  // 目标变体已存在 → 直接返回
+  if ((await pathExist(targetInst)) && (await pathExist(targetVoc))) {
+    return { vocals_path: targetVoc, instrumental_path: targetInst, cached: true };
   }
 
-  const tempoRatio = targetTempo / 1.0;
-  const source = await resolveCanonicalStemsForKey(cache, song, key);
-  await runRubberbandPair(source.instrumental, targetInst, source.vocals, targetVoc, 1.0, tempoRatio);
+  // tempo=1.0 → canonical stems（cached）
+  if (targetTempo === 1.0) {
+    const source = await resolveCanonicalStemsForKey(cache, song, canonicalKey);
+    return {
+      vocals_path: source.vocals,
+      instrumental_path: source.instrumental,
+      cached: true,
+    };
+  }
 
-  // 缩放 transcript
-  const sourceTranscriptPath = transcriptPath(cache, song.hash);
-  if (await pathExist(sourceTranscriptPath)) {
+  // 以 canonical stems 为源，按 tempo ratio 生成目标变体
+  const source = await resolveCanonicalStemsForKey(cache, song, canonicalKey);
+  await runRubberbandPair(source.instrumental, targetInst, source.vocals, targetVoc, 1.0, targetTempo);
+
+  // 缩放 transcript 时间戳
+  const baseTranscriptPath = transcriptPath(cache, song.hash);
+  if (await pathExist(baseTranscriptPath)) {
     try {
-      const raw = await readFile(sourceTranscriptPath);
-      const sourceTranscript = JSON.parse(raw ?? '{}') as IKtvTranscript;
+      const raw = await readFile(baseTranscriptPath);
+      const baseTranscript = JSON.parse(raw ?? '{}') as IKtvTranscript;
       const scaleFactor = 1.0 / targetTempo;
-      const scaled = scaleTranscriptTimestamps(sourceTranscript, scaleFactor);
+      const scaled = scaleTranscriptTimestamps(baseTranscript, scaleFactor);
       scaled.tempo = targetTempo;
-      scaled.key = key;
+      scaled.key = canonicalKey;
       await saveFile(variantTranscriptPath(cache, song.hash, targetTempo), JSON.stringify(scaled, null, 2));
     } catch (error) {
       logger.warn(`[ktv] Failed to scale transcript for ${song.hash}: ${(error as Error).message}`);
@@ -208,32 +281,30 @@ export const shiftTempo = async (song: IShiftSong, tempo: number, cache: string)
 };
 
 /**
- * 变调（上游 shift_key 语义）：生成 key 变体（pitch ratio），tempo 沿用当前值。
- * 说明：上游 shift_key 先处理 canonical（key,1.0）再叠加 tempo 变换；
- * 简化实现直接以 canonical stems 为源、按 pitch/tempo 组合生成目标变体。
+ * 变调（上游 shift_key 语义，简化版）：仅处理 key 变化（tempo=1.0 的 canonical stems）。
+ * 变速由 shiftTempo 单独处理。
  */
 export const shiftKey = async (
   song: IShiftSong,
+  canonicalKey: string,
   targetKey: string,
-  keyOffset: number,
   cache: string,
 ): Promise<IKtvShiftResult> => {
-  const targetTempo = normalizeTempo(song.tempo);
-
   if (song.noStems) {
     throw new Error('Key shift is not supported for songs without stems (no_stems)');
   }
 
-  const isDefault = isBaseOriginalSelection(song, targetKey, targetTempo);
-  const targetInst = variantInstrumentalPath(cache, song.hash, targetKey, targetTempo);
-  const targetVoc = variantVocalsPath(cache, song.hash, targetKey, targetTempo);
+  const targetInst = variantInstrumentalPath(cache, song.hash, targetKey, 1.0);
+  const targetVoc = variantVocalsPath(cache, song.hash, targetKey, 1.0);
 
+  // 目标变体已存在 → 直接返回
   if ((await pathExist(targetInst)) && (await pathExist(targetVoc))) {
     return { vocals_path: targetVoc, instrumental_path: targetInst, cached: true };
   }
 
-  if (isDefault) {
-    const source = await resolveCanonicalStemsForKey(cache, song, targetKey);
+  // 目标 key 等于 canonical key → 使用 canonical stems（cached）
+  if (targetKey === canonicalKey) {
+    const source = await resolveCanonicalStemsForKey(cache, song, canonicalKey);
     return {
       vocals_path: source.vocals,
       instrumental_path: source.instrumental,
@@ -241,14 +312,10 @@ export const shiftKey = async (
     };
   }
 
-  // pitch ratio：由 key_offset 推导（2^(offset/12)）
-  const pitchRatio = 2 ** (keyOffset / 12);
-  const sourceKey = song.overrideKey ?? song.key;
-  if (!sourceKey) {
-    throw new Error('No source key available');
-  }
-  const source = await resolveCanonicalStemsForKey(cache, song, sourceKey);
-  await runRubberbandPair(source.instrumental, targetInst, source.vocals, targetVoc, pitchRatio, targetTempo);
+  // 以 canonical stems 为源，按 pitch ratio 生成目标 key 变体
+  const pitchRatio = 2 ** (song.keyOffset / 12);
+  const source = await resolveCanonicalStemsForKey(cache, song, canonicalKey);
+  await runRubberbandPair(source.instrumental, targetInst, source.vocals, targetVoc, pitchRatio, 1.0);
 
   return { vocals_path: targetVoc, instrumental_path: targetInst, cached: false };
 };

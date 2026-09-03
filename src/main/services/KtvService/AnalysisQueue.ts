@@ -7,10 +7,13 @@
  * 应用重启后通过 restorePending 把"未分析且无错误"的歌曲重新入队。
  */
 
+import { join } from 'node:path';
+
 import { loggerService } from '@logger';
 import { dbService } from '@main/services/DbService';
+import { readFile } from '@main/utils/file';
 import { LOG_MODULE } from '@shared/config/logger';
-import type { IKtvAnalysisItem, IKtvAnalysisStatus } from '@shared/types/ktv';
+import type { IKtvAnalysisItem, IKtvAnalysisStatus, IKtvTranscript } from '@shared/types/ktv';
 
 import type { IAnalyzeParams } from './AnalyzerClient';
 import { AnalyzerClient, ktvSongsCacheDir } from './AnalyzerClient';
@@ -25,6 +28,8 @@ interface IQueueEntry {
   pct: number;
   msg: string;
   error: string | null;
+  /** 入队时指定的分析参数（由上层构建），覆盖默认值 */
+  params?: Omit<IAnalyzeParams, 'hash' | 'cachePath' | 'audioPath'>;
 }
 
 export class AnalysisQueue {
@@ -51,7 +56,10 @@ export class AnalysisQueue {
   /**
    * 入队一个或多个哈希。去重：已在队列/运行中/已完成的跳过。
    */
-  enqueue(hashes: string[], paramsBuilder?: (hash: string) => Omit<IAnalyzeParams, 'hash' | 'cachePath'>): number {
+  enqueue(
+    hashes: string[],
+    paramsBuilder?: (hash: string) => Omit<IAnalyzeParams, 'hash' | 'cachePath' | 'audioPath'>,
+  ): number {
     let newly = 0;
     for (const hash of hashes) {
       const existing = this.entries.get(hash);
@@ -60,10 +68,16 @@ export class AnalysisQueue {
       }
 
       // 允许重试失败项
-      this.entries.set(hash, { hash, status: 'queued', pct: 0, msg: 'queued', error: null });
+      this.entries.set(hash, {
+        hash,
+        status: 'queued',
+        pct: 0,
+        msg: 'queued',
+        error: null,
+        params: paramsBuilder?.(hash),
+      });
       this.queue.push(hash);
       newly += 1;
-      void paramsBuilder;
     }
 
     logger.debug(`[ktv] enqueue: ${newly} new (total queue=${this.queue.length})`);
@@ -145,6 +159,11 @@ export class AnalysisQueue {
     }
   }
 
+  /** 优雅关闭底层分析器（应用退出时调用，幂等）。 */
+  async shutdown(): Promise<void> {
+    await this.client.shutdown();
+  }
+
   // ─── 内部实现 ───────────────────────────────────────────────────────
 
   private queueActiveHash(): string | null {
@@ -184,28 +203,55 @@ export class AnalysisQueue {
         throw new Error(`Song not found in library: ${hash}`);
       }
 
-      await this.client.analyze(
-        {
-          hash,
-          audioPath: song.path,
-          cachePath,
-          separator: 'karaoke',
-          engine: 'whisper',
-          alignBackend: 'whisperx',
-        },
-        (event) => {
-          if (event.type === 'progress') {
-            entry.pct = event.pct;
-            entry.msg = event.msg;
-            this.onProgress?.(hash, event.pct, event.msg);
-          }
-        },
-      );
+      const params = entry.params ?? {
+        separator: 'karaoke',
+        engine: 'whisper',
+        alignBackend: 'whisperx',
+      };
+      // 预存歌词（{hash}.lyrics.json）存在 → align 模式：Python 用歌词行做强制对齐，
+      // 比全量转写更准（歌词来源：LRCLIB 搜索/手动编辑）
+      const lyricsFile = join(cachePath, `${hash}.lyrics.json`);
+      const lyricsLines = await readFile(lyricsFile, 'utf8').catch(() => null);
+      let lyricsPath: string | undefined;
+      if (lyricsLines) {
+        try {
+          const parsed = JSON.parse(lyricsLines) as { lines?: unknown };
+          const lines = Array.isArray(parsed.lines)
+            ? parsed.lines.filter((l) => typeof l === 'string' && (l as string).trim() !== '')
+            : [];
+          if (lines.length > 0) lyricsPath = lyricsFile;
+        } catch {
+          // 损坏的歌词 json 忽略，走全量转写
+        }
+      }
+      await this.client.analyze({ hash, audioPath: song.path, cachePath, ...params, lyricsPath }, (event) => {
+        if (event.type === 'progress') {
+          entry.pct = event.pct;
+          entry.msg = event.msg;
+          this.onProgress?.(hash, event.pct, event.msg);
+        }
+      });
 
       entry.status = 'done';
       entry.pct = 100;
       entry.msg = 'done';
-      await dbService.ktv.update([hash], { isAnalyzed: true, error: null });
+      // 写回分析结果：transcript.json 中的 key/tempo/language/source 回填歌曲记录，
+      // 供后续变调变速（ShiftService）与歌词展示直接使用（overrideKey 用户覆盖不动）
+      try {
+        const transcriptRaw = await readFile(join(cachePath, `${hash}_transcript.json`));
+        const transcript = JSON.parse(transcriptRaw ?? '{}') as Partial<IKtvTranscript>;
+        await dbService.ktv.update([hash], {
+          isAnalyzed: true,
+          error: null,
+          ...(typeof transcript.key === 'string' ? { key: transcript.key, overrideKey: null, keyOffset: 0 } : {}),
+          ...(typeof transcript.tempo === 'number' ? { tempo: transcript.tempo } : {}),
+          ...(typeof transcript.language === 'string' ? { language: transcript.language } : {}),
+          ...(typeof transcript.source === 'string' ? { transcriptSource: transcript.source } : {}),
+        });
+      } catch (readError) {
+        logger.warn(`[ktv] Failed to persist analysis metadata for ${hash}: ${(readError as Error).message}`);
+        await dbService.ktv.update([hash], { isAnalyzed: true, error: null });
+      }
     } catch (error) {
       entry.status = 'error';
       entry.error = (error as Error).message;

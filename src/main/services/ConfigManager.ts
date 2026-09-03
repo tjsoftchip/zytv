@@ -18,6 +18,8 @@ export enum IStore {
   UA = 'ua',
   DEBUG = 'debug',
   PROXY = 'proxy',
+  /** 用户自定义 KTV 产物/歌词保存目录（空 = 默认 userData/ktv/songs） */
+  KTV_SONGS_DIR = 'ktvSongsDir',
 }
 
 export type IStoreKey = `${IStore}`;

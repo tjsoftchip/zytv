@@ -23,15 +23,32 @@ import type { Readable } from 'node:stream';
 
 import { loggerService } from '@logger';
 import { pathExist } from '@main/utils/file';
-import { APP_KTV_PATH, APP_PUBLIC_PATH, HOME_BIN_PATH } from '@main/utils/path';
+import { APP_KTV_PATH, HOME_BIN_PATH } from '@main/utils/path';
 import { getBinaryName, killPid } from '@main/utils/process';
 import { isWindows } from '@main/utils/systemInfo';
 import { LOG_MODULE } from '@shared/config/logger';
+
+import {
+  bundledProjectDir,
+  bundledVenvPythonPath,
+  ktvEnvProjectDir,
+  setupKtvEnv,
+  venvPythonPath as userDataVenvPythonPath,
+} from './env';
+import { ktvSongsDir } from './ktvPath';
+import { hasHfRepoCache } from './modelDownload';
 
 const logger = loggerService.withContext(LOG_MODULE.KTV);
 
 /** 握手超时（毫秒） */
 const HANDSHAKE_TIMEOUT_MS = 30_000;
+
+/**
+ * huggingface_hub 下载端点（HF 国内镜像 hf-mirror.com）。
+ * 模型预下载（modelscope 优先）失败的兜底通道；替代原"本地代理"方案。
+ * 直连 huggingface.co 在部分网络不可达，镜像站协议完全兼容 huggingface_hub。
+ */
+const HF_MIRROR_ENDPOINT = 'https://hf-mirror.com';
 
 export interface IAnalyzerHandshake {
   port: number;
@@ -69,18 +86,29 @@ interface IAnalyzeJob {
   onError: (err: Error) => void;
 }
 
-/** Python 管线项目目录（resources/ktvPyBase） */
-const analyzerProjectDir = (): string => join(APP_PUBLIC_PATH, 'ktvPyBase');
-
-/** 分析产物/模型根目录（userData/ktv） */
+/**
+ * 产物/歌词目录：默认 <userData>/ktv/songs；设置中自定义后跟随（见 KtvService/ktvPath.ts）。
+ * 注意 ktvCacheDir（=APP_KTV_PATH 的 ktv 根）与模型/venv 目录保持默认位置，
+ * 避免已下载模型与构建好的 Python 环境因目录迁移而失效。
+ */
+export const ktvSongsCacheDir = (): string => ktvSongsDir();
 export const ktvCacheDir = (): string => APP_KTV_PATH;
-export const ktvSongsCacheDir = (): string => join(APP_KTV_PATH, 'songs');
 export const ktvModelsDir = (): string => join(APP_KTV_PATH, 'models');
 
-/** .venv 内 python 可执行文件路径 */
-const venvPythonPath = (): string => {
-  const dir = analyzerProjectDir();
-  return isWindows ? join(dir, '.venv', 'Scripts', 'python.exe') : join(dir, '.venv', 'bin', 'python');
+/**
+ * 解析实际可用的分析器环境：
+ *  1. userData 自动构建环境（userData/ktv/env/ktvPyBase/.venv，方案 B 主路径）
+ *  2. 打包/预置目录 .venv（开发机 resources/ktvPyBase/.venv 兜底）
+ * 两者皆缺返回 null（由 ensureStarted 触发自动构建）。
+ */
+const resolvePython = async (): Promise<{ python: string; projectDir: string } | null> => {
+  if (await pathExist(userDataVenvPythonPath())) {
+    return { python: userDataVenvPythonPath(), projectDir: ktvEnvProjectDir() };
+  }
+  if (await pathExist(bundledVenvPythonPath())) {
+    return { python: bundledVenvPythonPath(), projectDir: bundledProjectDir() };
+  }
+  return null;
 };
 
 export class AnalyzerClient {
@@ -102,17 +130,33 @@ export class AnalyzerClient {
 
   /**
    * 启动 server.py 并完成握手。幂等：已运行时直接返回。
+   * venv 缺失时自动构建 userData 环境（setupKtvEnv），避免打包版开箱不可用。
    */
   async ensureStarted(): Promise<void> {
     if (this.isRunning) return;
 
-    const python = venvPythonPath();
-    if (!(await pathExist(python))) {
-      throw new Error(`KTV analyzer venv not found: ${python}. Run "uv sync" in resources/ktvPyBase first.`);
+    // 解析 python 环境：userData 优先 → bundled（开发/预置）兜底；缺失则自动创建
+    let env = await resolvePython();
+    if (!env) {
+      logger.info('[ktv] Analyzer venv missing, auto-building userData env...');
+      const ok = await setupKtvEnv();
+      if (!ok) {
+        throw new Error('KTV analyzer venv is missing and auto-setup failed. Check network and click init again.');
+      }
+      env = await resolvePython();
     }
+    if (!env) {
+      throw new Error('KTV analyzer venv is missing after auto-setup.');
+    }
+    const { python, projectDir } = env;
 
     const models = ktvModelsDir();
     const ffmpeg = join(HOME_BIN_PATH, getBinaryName('ffmpeg'));
+
+    // BinaryService 可能尚未安装 ffmpeg：回退到 PATH 中的系统 ffmpeg
+    // （Python 侧 stems.py 用 `FFMPEG_PATH or 'ffmpeg'` 兜底）
+    const ffmpegExists = await pathExist(ffmpeg);
+    const ffmpegPath = ffmpegExists ? ffmpeg : 'ffmpeg';
 
     // 与上游一致：PATH 前置 ffmpeg 目录，便于 Python 侧调用 ffmpeg
     const ffmpegDir = ffmpeg.replace(/[\\/][^\\/]+$/, '');
@@ -130,16 +174,41 @@ export class AnalyzerClient {
           ? `${rocmLib}${isWindows ? ';' : ':'}${existingLd}`
           : rocmLib;
 
-    logger.debug(`[ktv] Spawning analyzer server: ${python}`);
-    const child = spawn(python, [join(analyzerProjectDir(), 'server.py')], {
-      cwd: analyzerProjectDir(),
+    logger.debug(`[ktv] Spawning analyzer server: ${python} (cwd=${projectDir})`);
+
+    // whisper/对齐模型缓存是否已就位：就位时禁止联网探测（避免 whisperx 对
+    // huggingface.co 重试拖死分析）；缺失时（如切换模型后首次分析）保持联网，
+    // 允许 Python 侧按需下载 medium 模型到 HF_HOME。
+    // 判定用"真实模型文件存在"（snapshots 下有 model.bin/pytorch_model.bin），
+    // 兼容 huggingface_hub 自动下载与 modelscope 预下载两种缓存布局；半成品目录不算就位。
+    const whisperCached = await hasHfRepoCache('Systran', 'faster-whisper-medium', 'model.bin');
+    const alignCached = await hasHfRepoCache(
+      'jonatasgrosman',
+      'wav2vec2-large-xlsr-53-chinese-zh-cn',
+      'pytorch_model.bin',
+    );
+
+    // 模型缺失需要联网下载时，设置 huggingface_hub 的 HF_ENDPOINT 指向国内镜像
+    // (hf-mirror.com，与 huggingface.co 协议完全兼容)。直连 huggingface.co 在部分
+    // 网络不可达（超时/重置），镜像站避免 Python 侧下载卡死、readiness 提示长驻。
+    // 不使用本地代理。
+    const hfEndpointEnv: Record<string, string> = {};
+    if (!(whisperCached && alignCached)) {
+      hfEndpointEnv.HF_ENDPOINT = HF_MIRROR_ENDPOINT;
+    }
+
+    const child = spawn(python, [join(projectDir, 'server.py')], {
+      cwd: projectDir,
       env: {
         ...process.env,
         PATH: pathEnv,
         LD_LIBRARY_PATH: ldEnv,
         TORCH_HOME: join(models, 'torch'),
         HF_HOME: join(models, 'huggingface'),
-        FFMPEG_PATH: ffmpeg,
+        ...(whisperCached && alignCached ? { HF_HUB_OFFLINE: '1' } : {}),
+        ...hfEndpointEnv,
+        HF_HUB_DISABLE_XET: '1',
+        FFMPEG_PATH: ffmpegPath,
         PYTHONIOENCODING: 'utf-8',
         PYTHONWARNINGS: 'ignore',
         PYTORCH_ENABLE_MPS_FALLBACK: '1',
@@ -195,7 +264,7 @@ export class AnalyzerClient {
       hash: params.hash,
       audio_path: params.audioPath,
       cache_path: params.cachePath,
-      model: params.model ?? 'small',
+      model: params.model ?? 'medium',
       separator: params.separator ?? 'karaoke',
       engine: params.engine ?? 'whisper',
       align_backend: params.alignBackend ?? 'whisperx',

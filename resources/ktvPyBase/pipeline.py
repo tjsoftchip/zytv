@@ -8,6 +8,7 @@ import tempfile
 from gpu import hard_free_gpu, log_vram
 from whisper_compat import progress
 from key_detect import detect_key
+from pitch import annotate_word_pitch
 from stems import separate_stems, separate_stems_uvr
 from transcribe import transcribe_vocals
 from align import align_lyrics
@@ -214,6 +215,17 @@ def run_pipeline(
 
         transcript["key"] = detected_key
         transcript["tempo"] = normalize_tempo(tempo)
+
+        # 参考音高标注：对每个词窗口估计 f0（midi），供前端实时音准比对/评分。
+        # 失败不影响分析结果（内部 try/except 兜底）
+        try:
+            if vocals_path and os.path.isfile(vocals_path) and transcript.get("segments"):
+                import whisperx
+
+                audio = whisperx.load_audio(vocals_path)
+                annotate_word_pitch(transcript["segments"], audio)
+        except Exception as e:
+            print(f"[nightingale:LOG] Pitch annotation skipped: {e}", flush=True)
 
         progress(95, "Writing transcript...")
         with open(transcript_path, "w", encoding="utf-8") as f:

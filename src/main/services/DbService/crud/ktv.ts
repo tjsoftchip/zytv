@@ -1,6 +1,6 @@
 import type { IModels, IOrm, ISchemas } from '@shared/types/db';
 import type { SQLWrapper } from 'drizzle-orm';
-import { and, count, desc, eq, inArray, like, or } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, like, notInArray, or } from 'drizzle-orm';
 
 export default {
   // Retrieves all records
@@ -58,6 +58,15 @@ export default {
   // Removes records by id
   async remove(orm: IOrm, schemas: ISchemas, ids: Array<string>) {
     return await orm.delete(schemas.ktvSongs).where(inArray(schemas.ktvSongs.id, ids));
+  },
+
+  // Removes records under a scanned directory whose path is NOT in the keep list.
+  // dir 限定范围，避免误删其他目录（如多个媒体目录各自扫描）下的歌曲。
+  async removeStale(orm: IOrm, schemas: ISchemas, dir: string, keepPaths: string[]) {
+    const sep = dir.includes('\\') ? '\\' : '/';
+    const scope = like(schemas.ktvSongs.path, `${dir.replace(/[\\/]+$/, '')}${sep}%`);
+    if (keepPaths.length === 0) return await orm.delete(schemas.ktvSongs).where(scope);
+    return await orm.delete(schemas.ktvSongs).where(and(scope, notInArray(schemas.ktvSongs.path, keepPaths)));
   },
 
   // Retrieves a paginated list of records with optional keyword search

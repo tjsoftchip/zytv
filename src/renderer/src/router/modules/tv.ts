@@ -49,6 +49,16 @@ export const tvRoutes: RouteRecordRaw[] = [
         component: () => import('@/pages-tv/Library.vue'),
       },
       {
+        path: 'ktv',
+        name: 'TvKtv',
+        component: () => import('@/pages-tv/Ktv.vue'),
+      },
+      {
+        path: 'ktv/player',
+        name: 'TvKtvPlayer',
+        component: () => import('@/pages/ktv/player.vue'),
+      },
+      {
         path: 'history',
         name: 'TvHistory',
         component: () => import('@/pages-tv/History.vue'),

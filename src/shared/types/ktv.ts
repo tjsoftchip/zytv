@@ -45,6 +45,10 @@ export interface IKtvTranscriptWord {
   word: string;
   start: number;
   end: number;
+  /** CJK/韩文等语言附加的罗马音/拼音注音（Python attach_reading 产出，可缺省） */
+  reading?: string | null;
+  /** 参考音高（f0 的中音 midi 值，如 69=C4；Python pitch.py 产出，可缺省） */
+  pitch?: number | null;
 }
 
 /** transcript.json 中的一个展示段（上游 LrcSegment / Python segment dict） */

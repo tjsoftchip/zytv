@@ -29,7 +29,9 @@ const migrate = async (orm: IOrm, _schemas: ISchemas): Promise<void> => {
         updatedAt        INTEGER DEFAULT (strftime('%s', 'now') * 1000)
       );
     `);
-  await orm.run(sql`CREATE INDEX IF NOT EXISTS idx_ktv_songs_path ON tbl_ktv_songs (path);`);
+  // path 必须是 UNIQUE：scan upsert（onConflictDoUpdate target=path）依赖唯一约束
+  await orm.run(sql`DROP INDEX IF EXISTS idx_ktv_songs_path;`);
+  await orm.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_ktv_songs_path ON tbl_ktv_songs (path);`);
   await orm.run(sql`CREATE INDEX IF NOT EXISTS idx_ktv_songs_title ON tbl_ktv_songs (title);`);
   await orm.run(sql`CREATE INDEX IF NOT EXISTS idx_ktv_songs_artist ON tbl_ktv_songs (artist);`);
   await orm.run(sql`CREATE INDEX IF NOT EXISTS idx_ktv_songs_analyzed ON tbl_ktv_songs (isAnalyzed);`);

@@ -26,6 +26,7 @@ const componentMap = {
   filmSource: defineAsyncComponent(() => import('./components/film/index.vue')),
   liveSource: defineAsyncComponent(() => import('./components/live/index.vue')),
   parseSource: defineAsyncComponent(() => import('./components/parse/index.vue')),
+  ktv: defineAsyncComponent(() => import('./components/ktv/index.vue')),
 };
 
 const currentComponent = shallowRef(componentMap[storeSetting.nav.setting || 'baseConfig']);
@@ -37,6 +38,7 @@ const componentNav = computed(() => [
   { id: 'filmSource', name: t('pages.setting.nav.filmSource') },
   { id: 'liveSource', name: t('pages.setting.nav.liveSource') },
   { id: 'parseSource', name: t('pages.setting.nav.parseSource') },
+  { id: 'ktv', name: t('pages.setting.nav.ktv') },
 ]);
 
 const onNavChange = (item: string) => {

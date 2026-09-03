@@ -67,21 +67,19 @@
                 <div class="card-tag card-tag-close" @click.stop="handleRescrapeItem(item)">
                   <t-icon name="refresh" />
                 </div>
-                <t-image
-                  class="card-main-item"
-                  :src="proxyPoster(item.poster)"
-                  :lazy="true"
-                  fit="cover"
-                  shape="round"
-                  :loading="renderDefaultLazy"
-                  :error="renderDefaultLazy"
-                >
-                  <template #overlayContent>
-                    <div class="summary">
-                      <span class="summary-text">{{ item.type }}</span>
-                    </div>
-                  </template>
-                </t-image>
+                <div v-if="item.kind === 'tv'" class="card-tag card-tag-kind">{{ t('pages.library.tvKind') }}</div>
+                <div class="card-main-item">
+                  <img v-if="item.poster" :src="proxyPoster(item.poster)" :alt="item.name" loading="lazy" />
+                  <t-icon v-else name="image" class="card-main-placeholder" />
+                  <div v-if="item.kind === 'tv' && item.episodeCount" class="summary">
+                    <span class="summary-text">{{
+                      t('pages.library.episodeCount', { count: item.episodeCount })
+                    }}</span>
+                  </div>
+                  <div v-else-if="item.type" class="summary">
+                    <span class="summary-text">{{ item.type }}</span>
+                  </div>
+                </div>
               </div>
               <div class="card-footer">
                 <p class="card-footer-title txthide txthide1">{{ item.name }}</p>
@@ -109,7 +107,15 @@ import { DeleteIcon, FolderIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onActivated, onMounted, ref } from 'vue';
 
-import { delMedia, fetchCmsDetail, fetchMediaPage, fetchSiteActive, scanMedia, scrapeMedia } from '@/api/film';
+import {
+  delMedia,
+  fetchCmsDetail,
+  fetchMediaDetail,
+  fetchMediaPage,
+  fetchSiteActive,
+  scanMedia,
+  scrapeMedia,
+} from '@/api/film';
 import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
@@ -136,7 +142,9 @@ const active = ref({
 });
 
 const siteList = ref<IModels['site'][]>([]);
-const mediaList = ref<IModels['media'][]>([]);
+/** 媒体库列表行：DB media + page 接口附加字段（tv 行集数） */
+type LibraryMediaItem = IModels['media'] & { episodeCount?: number; episodes?: IModels['media'][] };
+const mediaList = ref<LibraryMediaItem[]>([]);
 const searchValue = ref('');
 const pagination = ref({
   total: 0,
@@ -145,9 +153,6 @@ const pagination = ref({
 });
 
 const siteOptions = computed(() => siteList.value.map((site) => ({ label: site.name, value: site.id })));
-
-const renderDefaultLazy =
-  'https://img.alicdn.com/imgextra/i1/O1CN01rGJZac1Zn37NL70IT_!!6000000003238-2-tps-230-180.png';
 
 onMounted(() => setup());
 
@@ -275,6 +280,42 @@ const handleClearAll = async () => {
 
 const playEvent = async (item: IModels['media']) => {
   try {
+    // 剧集（tv）：path 是目录，不能直链播放 —— 拉集列表构造 vod_episode 多集进播放器选集
+    if (item.kind === 'tv') {
+      const detail: any = await fetchMediaDetail(item.id);
+      const episodes = detail?.episodes ?? [];
+      if (isArrayEmpty(episodes)) {
+        MessagePlugin.warning(t('pages.film.message.noDetailInfo'));
+        return;
+      }
+      const streamList = episodes.map((ep: { path: string; name?: string }) => ({
+        text: ep.name || '正片',
+        link: `${PREFIX_API}/v1/file/stream?path=${encodeURIComponent(ep.path)}`,
+      }));
+      const info = {
+        vod_id: item.id,
+        vod_name: item.name,
+        vod_pic: item.poster || '',
+        vod_play_from: '本地文件',
+        vod_episode: { 本地文件: streamList },
+      };
+
+      storePlayer.updateConfig({
+        type: 'film',
+        status: true,
+        data: {
+          info,
+          extra: {
+            active: {},
+            site: [],
+          },
+        },
+      });
+
+      bridge.openPlayerWindow();
+      return;
+    }
+
     const site = siteList.value.find((s) => s.id === item.siteId);
 
     // 无站点（本地文件直链）：直接构造可播集数并播放
@@ -430,14 +471,39 @@ const playEvent = async (item: IModels['media']) => {
                 background: var(--td-mask-active);
                 cursor: pointer;
               }
+
+              &.card-tag-kind {
+                left: var(--td-size-2);
+                color: var(--td-text-color-anti);
+                background: rgb(0 0 0 / 55%);
+              }
             }
 
             .card-main-item {
+              position: relative;
               width: 100%;
-              height: 0;
-              padding-bottom: 150%;
+              // 与影视页(film)卡片高度一致：高 = 宽 × 1.28（film 用 padding-top: 128%）
+              aspect-ratio: 25 / 32;
               display: block;
               border-radius: var(--td-radius-medium);
+              overflow: hidden;
+              background-color: var(--td-bg-color-container-hover);
+
+              img {
+                width: 100%;
+                height: 100%;
+                display: block;
+                object-fit: cover;
+              }
+
+              .card-main-placeholder {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 48px;
+                color: var(--td-text-color-placeholder);
+              }
             }
 
             .summary {

@@ -995,10 +995,16 @@ const setup = async () => {
     type_name: key,
   }));
 
-  await getHistoryData();
-
-  if (historyData.value.siteSource && episode[historyData.value.siteSource]) filmSource = historyData.value.siteSource;
-  if (historyData.value.videoIndex) filmIndex = historyData.value.videoIndex;
+  // 站点媒体（有 relateId）才读写收藏/历史：本地媒体库直链无站点，
+  // 查询会因缺少 relateId 被 moment schema 拒绝（400），故跳过
+  const hasSiteKey = !!extraConf.value?.active?.key;
+  if (hasSiteKey) {
+    await getHistoryData();
+    if (historyData.value.siteSource && episode[historyData.value.siteSource]) {
+      filmSource = historyData.value.siteSource;
+    }
+    if (historyData.value.videoIndex) filmIndex = historyData.value.videoIndex;
+  }
 
   active.value.filmSource = filmSource;
   active.value.filmIndex = filmIndex;
@@ -1008,8 +1014,10 @@ const setup = async () => {
   await getAnalyzeConfig();
   await callPlay(flimEpisode);
 
-  getStarData();
-  fetchRecommend();
+  if (hasSiteKey) {
+    getStarData();
+    fetchRecommend();
+  }
 };
 
 emitter.on(emitterChannel.COMP_MULTI_PLAYER_PLAYNEXT, async () => {

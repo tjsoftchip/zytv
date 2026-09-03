@@ -39,6 +39,20 @@ export default {
     filmSource: 'Film Config',
     liveSource: 'Live Config',
     parseSource: 'Parse Config',
+    ktv: 'KTV Config',
+  },
+  ktv: {
+    dir: {
+      title: 'KTV Artifacts / Lyrics Save Directory',
+      current: 'Current Directory',
+      defaultTip: 'Default directory (user data dir ktv/songs)',
+      customTip:
+        'Custom directory: analysis artifacts (key/tempo stems, transcripts) and lyrics are saved here, named by song hash',
+      hint: 'Only newly analyzed/downloaded content is written to the new directory after this change; existing artifacts and lyrics in the old directory are NOT moved or deleted — copy then remove them yourself if needed.',
+      choose: 'Choose Directory',
+      open: 'Open Directory',
+      restore: 'Restore Default',
+    },
   },
   base: {
     bossKey: 'BossKey',
