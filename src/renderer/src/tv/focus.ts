@@ -150,7 +150,8 @@ function applyFocus(id: string): void {
   focusedEl = item.el;
 
   item.el.focus();
-  item.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // block+inline 双向最近对齐：横向滚动容器（如 720p 下可左右滚的工具栏）焦点项自动滚入视野
+  item.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
 }
 
 /** 获取当前焦点元素 */

@@ -28,6 +28,13 @@
   --tv-focus-shadow: 0 0 16px rgb(0 82 217 / 60%);
   --tv-focus-scale: 1.04;
 
+  // TV 品牌色与卡片背景（跟随 TDesign 主题；浅色/深色主题均保证焦点态对比度）
+  --tv-brand-color: var(--td-brand-color, #0052d9);
+  --tv-brand-color-light: var(--td-brand-color-light, #d9e1ff);
+  --tv-brand-color-light-2: var(--td-brand-color-2, #b9c8ff);
+  --tv-bg-card: var(--td-bg-color-container, #fff);
+  --tv-bg-card-hover: var(--td-bg-color-container-hover, rgb(0 0 0 / 6%));
+
   // TV 侧边导航
   --tv-sidebar-width: 220px;
   --tv-sidebar-item-h: 64px;
@@ -674,6 +681,52 @@ body.tv-mode .tv-subtitle {
   .tv-poster__badge {
     font-size: 15px;
     padding: 3px 8px;
+  }
+
+  /* 720p 矮屏：压缩工具栏/翻页/行操作按钮尺寸，避免底部按钮被挤出视口显示不全 */
+
+  /* 同时收缩内容区左右 padding（xl 48px×2 在 720p 下吃掉太多横向空间） */
+  .tv-content {
+    padding: var(--tv-spacing-lg) var(--tv-spacing-md);
+  }
+
+  .tv-toolbar {
+    // 720p 下按钮一行放不下时横向滚动（不换行挤压）：遥控焦点移动自动滚入视野
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none; /* 隐藏滚动条（TV 遥控场景），仍可横向滚动 */
+    gap: var(--tv-spacing-sm);
+    margin-bottom: var(--tv-spacing-md);
+  }
+
+  .tv-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tv-chip {
+    flex-shrink: 0; /* 禁止被压缩：横向滚动而非挤压变形 */
+    min-height: 44px;
+    padding: 0 var(--tv-spacing-md);
+    font-size: 19px;
+  }
+
+  .tv-chip--source .t-icon {
+    font-size: 20px;
+  }
+
+  .tv-pagination {
+    margin-top: var(--tv-spacing-md);
+    padding-bottom: var(--tv-spacing-sm);
+  }
+
+  .tv-pagination .tv-page-btn {
+    min-height: 44px;
+    padding: 0 var(--tv-spacing-md);
+    font-size: 19px;
+  }
+
+  .tv-pagination__info {
+    font-size: 19px;
   }
 }
 
