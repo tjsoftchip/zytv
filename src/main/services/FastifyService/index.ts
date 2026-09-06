@@ -84,7 +84,9 @@ export class FastifyService {
       if (isDev || configManager.debug) this.server!.swagger(); // swagger documentation
       await this.server!.listen({ port: this.PORT, host: '0.0.0.0' });
     } catch (error) {
-      logger.error(`Fastify Service Start Failed: ${(error as Error).message}`);
+      // 打印完整堆栈以便定位启动期错误（如 music 解析源调用链）
+      logger.error(`Fastify Service Start Failed: ${(error as Error)?.message ?? String(error)}`);
+      if (error instanceof Error && error.stack) logger.error(error.stack);
     }
 
     return this.status();

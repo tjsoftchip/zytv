@@ -61,18 +61,25 @@ const setupEnv = () => {
     logger.warn(`Capture Warning: ${warning.message}`);
   });
 
-  // in production mode, handle uncaught exception and unhandled rejection globally
-  if (!isDev) {
-    // handle uncaught exception
-    process.on('uncaughtException', (error) => {
-      logger.error('Uncaught Exception:', error);
-    });
+  // handle uncaught exception and unhandled rejection globally（含 dev：vm 沙箱
+  // 内第三方插件脚本的 fire-and-forget rejection 也会冒泡到进程，统一记日志降噪）
+  process.on('uncaughtException', (error) => {
+    logger.error('Uncaught Exception:', error);
+  });
 
-    // handle unhandled rejection
-    process.on('unhandledRejection', (reason, promise) => {
-      logger.error(`Unhandled Rejection at: ${promise} reason: ${reason}`);
-    });
-  }
+  process.on('unhandledRejection', (reason, promise) => {
+    // 已知噪音降级：MusicFree/lx 插件内部 fire-and-forget 请求失败（503/403/TLS 断连等）会逃逸到主进程，
+    // 这类网络类错误仅记录 message，避免整对象/堆栈刷屏；其余仍按 error 记录保留可观测性。
+    const message = (reason as Error)?.message ?? String(reason);
+    const isNetworkNoise =
+      reason instanceof Error &&
+      /AxiosError|ECONNRESET|socket disconnected|TLS|timeout/i.test(`${reason.name} ${message}`);
+    if (isNetworkNoise) {
+      logger.warn(`[noise] Unhandled Rejection: ${message}`);
+      return;
+    }
+    logger.error(`Unhandled Rejection at: ${promise} reason: ${reason}`);
+  });
 
   fixPath(); // fix environment
 };
