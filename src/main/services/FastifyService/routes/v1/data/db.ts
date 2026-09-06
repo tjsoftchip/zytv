@@ -8,12 +8,14 @@ import type {
 } from '@server/schemas/v1/data/db';
 import { clearSchema, exportSchema, importCompleteSchema, importSimpleSchema } from '@server/schemas/v1/data/db';
 import type { IDataPutType, IDataSimpleType } from '@shared/config/data';
-import { DATA_PAGE, DATA_PUT_TYPE, DATA_TABLE_PAGE } from '@shared/config/data';
+import { DATA_PAGE, DATA_PUT_TYPE, DATA_SIMPLE_TYPE, DATA_TABLE_PAGE } from '@shared/config/data';
 import { isArrayEmpty, isObjectEmpty } from '@shared/modules/validate';
 import type { ITableName } from '@shared/types/db';
 import type { FastifyPluginAsync } from 'fastify';
 
-import { convertCompleteToStandard, convertSimpleToStandard } from './utils/data';
+import { importMusicSourceText } from '../music/adapter/musicfree';
+import { removeCustomSources } from '../music/adapter/store';
+import { convertCompleteToStandard, convertSimpleToStandard, getContent } from './utils/data';
 
 const API_PREFIX = 'data/db';
 
@@ -126,6 +128,34 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
           remoteType: IDataSimpleType;
         };
         const method = putType === DATA_PUT_TYPE.ADDITIONAL ? 'add' : 'set';
+
+        // 音乐快捷配置：lxmusic / freemusic —— 不写视频数据表，走音乐源体系
+        // （持久化 tbl_setting.musicSources + registry 注册；支持在线 URL 与本地文件）
+        if (remoteType === DATA_SIMPLE_TYPE.LX_MUSIC || remoteType === DATA_SIMPLE_TYPE.FREE_MUSIC) {
+          try {
+            const text = await getContent(api);
+            if (!text) {
+              return reply
+                .code(200)
+                .send({ code: 0, msg: 'ok', data: { success: false, message: 'No valid data to import' } });
+            }
+            // 覆盖 = 清空既有音乐自定义源后重新导入；追加 = 增量导入
+            if (putType === DATA_PUT_TYPE.OVERWRITE) await removeCustomSources([]);
+            const result = await importMusicSourceText(text, api);
+            const message = result.failed.length
+              ? `部分源导入失败: ${result.failed.map((f) => f.name).join('、')}`
+              : result.registered === 0 && result.skipped > 0
+                ? '源均已存在（已跳过）'
+                : undefined;
+            const success = result.registered > 0 || result.failed.length === 0;
+            return reply.code(200).send({ code: 0, msg: 'ok', data: { success, message } });
+          } catch (error) {
+            fastify.log.error(error);
+            return reply
+              .code(200)
+              .send({ code: 0, msg: 'ok', data: { success: false, message: (error as Error).message } });
+          }
+        }
 
         const data = await convertSimpleToStandard(api, remoteType);
         if (putType === DATA_PUT_TYPE.ADDITIONAL) delete data.setting;

@@ -570,7 +570,8 @@ const contentToStandard = (config: IDbStore): Partial<IDbStore> => {
   return data;
 };
 
-const getContent = async (path: string): Promise<string> => {
+/** 抓取文本：支持 http(s) URL 或本地文件绝对路径（与 convert 系列共用） */
+export const getContent = async (path: string): Promise<string> => {
   let content: string = '';
 
   try {

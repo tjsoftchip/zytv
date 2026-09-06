@@ -49,13 +49,14 @@ import { MultiPlayer } from '@/components/multi-player';
 import { prefix } from '@/config/global';
 import type { IStorePlayer } from '@/config/player';
 import { t } from '@/locales';
-import { usePlayerStore } from '@/store';
+import { useMusicPlayerStore, usePlayerStore } from '@/store';
 import type { IVideoProcess } from '@/types/player';
 import { bridge } from '@/utils/bridge';
 
 import LHeader from './components/Header.vue';
 
 const storePlayer = usePlayerStore();
+const musicPlayer = useMusicPlayerStore();
 
 const componentMap = {
   film: defineAsyncComponent(() => import('./components/AsideFilm.vue')),
@@ -106,7 +107,11 @@ watch(
   },
 );
 
-onMounted(() => setup());
+onMounted(() => {
+  // 进入视频播放页即停止音乐播放（避免音乐与视频声音叠加）
+  musicPlayer.stop();
+  setup();
+});
 onUnmounted(() => dispose());
 
 const setup = () => {

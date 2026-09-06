@@ -10,6 +10,7 @@ export { store };
 
 export * from './modules/browser';
 export * from './modules/ktvQueue';
+export * from './modules/musicPlayer';
 export * from './modules/player';
 export * from './modules/setting';
 export * from './modules/tv';

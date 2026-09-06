@@ -21,10 +21,14 @@ const BUILTIN_META: IMusicSourceMeta[] = [
 /** 已接入的实现（id → adapter 实例）；P0 骨架阶段为空，随批次填充 */
 const registry = new Map<string, IMusicSourceAdapter>();
 
+/** 已接入实现的展示名（id → name；注册时传入，默认取 id） */
+const registryNames = new Map<string, string>();
+
 /** 注册一个源实现（返回是否注册成功；重复注册覆盖并返回 false） */
-export function registerMusicAdapter(id: string, adapter: IMusicSourceAdapter): boolean {
+export function registerMusicAdapter(id: string, adapter: IMusicSourceAdapter, name?: string): boolean {
   const existed = registry.has(id);
   registry.set(id, adapter);
+  if (name) registryNames.set(id, name);
   return !existed;
 }
 
@@ -33,9 +37,13 @@ export function getMusicAdapter(id: string): IMusicSourceAdapter | undefined {
   return registry.get(id);
 }
 
-/** 源元信息列表（内置元数据 + 已接入状态），供源管理/设置页展示 */
+/** 源元信息列表（内置元数据 + 已接入的动态源），供源管理/设置页/搜索缺省轮询展示 */
 export function listMusicSourceMeta(): Array<IMusicSourceMeta & { implemented: boolean }> {
-  return BUILTIN_META.map((meta) => ({ ...meta, implemented: registry.has(meta.id) }));
+  const builtin = BUILTIN_META.map((meta) => ({ ...meta, implemented: registry.has(meta.id) }));
+  const dynamic = [...registry.keys()]
+    .filter((id) => !BUILTIN_META.some((m) => m.id === id))
+    .map((id) => ({ id, name: registryNames.get(id) ?? id, disabled: false, implemented: true }));
+  return [...builtin, ...dynamic];
 }
 
 /** 取单个源元信息（含自定义源占位；内置缺省时按 id 生成） */

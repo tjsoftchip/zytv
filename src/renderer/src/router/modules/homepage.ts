@@ -61,6 +61,32 @@ export default [
         component: () => import('@/pages/ktv/index.vue'),
       },
       {
+        path: 'music',
+        name: 'Music',
+        meta: {
+          title: {
+            'zh-CN': '音乐',
+            'zh-TW': '音樂',
+            'en-US': 'Music',
+          },
+          icon: 'music-2',
+        },
+        component: () => import('@/pages/music/index.vue'),
+      },
+      {
+        path: 'music/player',
+        name: 'MusicPlayer',
+        meta: {
+          title: {
+            'zh-CN': '音乐播放',
+            'zh-TW': '音樂播放',
+            'en-US': 'Music Player',
+          },
+          icon: 'music-2',
+        },
+        component: () => import('@/pages/music/player.vue'),
+      },
+      {
         path: 'parse',
         name: 'Parse',
         meta: {

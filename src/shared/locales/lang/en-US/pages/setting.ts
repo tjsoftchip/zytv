@@ -40,6 +40,25 @@ export default {
     liveSource: 'Live Config',
     parseSource: 'Parse Config',
     ktv: 'KTV Config',
+    musicSource: 'Music Config',
+  },
+  music: {
+    builtinTitle: 'Built-in Sources',
+    builtinHint: 'Built-in sources are enabled in batches (kw/kg/tx/wy/mg…); status shown below',
+    customTitle: 'Custom Aggregate Sources',
+    customHint:
+      'musicfree: self-search plugin; userApi: lx script (URL resolve only); http: HTTP aggregate endpoint. Import a manifest JSON to add sources in bulk; toggle/delete per row',
+    typeMusicFree: 'MusicFree plugin',
+    typeUserApi: 'Script (userApi)',
+    typeHttp: 'HTTP aggregate',
+    notImplemented: 'Pending',
+    implemented: 'Ready',
+    disabled: 'Disabled',
+    addCustom: 'Add custom source',
+    checkOk: 'Source check passed',
+    nameLabel: 'Source name',
+    typeLabel: 'Source type',
+    apiLabel: 'Source URL',
   },
   ktv: {
     dir: {
@@ -52,6 +71,11 @@ export default {
       choose: 'Choose Directory',
       open: 'Open Directory',
       restore: 'Restore Default',
+    },
+    library: {
+      title: 'Music Source File Directory',
+      placeholder: 'Leave empty to skip auto-download',
+      hint: 'When set, clicking "Add to KTV" on the music page will auto-download audio to this directory for offline KTV playback.',
     },
   },
   base: {
@@ -229,6 +253,8 @@ export default {
             catvod: 'Catvod',
             drpy: 'Drpy(js0)',
             tvbox: 'Tvbox',
+            lxmusic: 'lxmusic (music, resolve only)',
+            freemusic: 'freemusic (music, searchable)',
           },
         },
         tips: {

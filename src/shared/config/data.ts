@@ -9,6 +9,10 @@ export const DATA_SIMPLE_TYPE = {
   TVBOX: 'tvbox',
   CATVOD: 'catvod',
   DRPY: 'drpy',
+  /** 音乐：lx userApi 聚合脚本（仅解析播放地址） */
+  LX_MUSIC: 'lxmusic',
+  /** 音乐：MusicFree 插件（自带搜索，闭环源） */
+  FREE_MUSIC: 'freemusic',
 } as const;
 export type IDataSimpleType = (typeof DATA_SIMPLE_TYPE)[keyof typeof DATA_SIMPLE_TYPE];
 const dataSimpleTypes = Object.values(DATA_SIMPLE_TYPE);

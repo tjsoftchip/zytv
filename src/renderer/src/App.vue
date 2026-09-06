@@ -1,6 +1,7 @@
 <template>
   <t-config-provider :global-config="getComponentsLocale">
     <router-view />
+    <global-audio />
     <disclaimer-view type="init" />
   </t-config-provider>
 </template>

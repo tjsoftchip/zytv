@@ -38,6 +38,8 @@ export interface IMusicSong {
   source: MusicSourceId | string;
   /** 歌曲封面 */
   picUrl?: string;
+  /** 平台取流主键（如酷狗 FileHash；songmid 语义直接复用 id——内置源 id 即平台 songmid） */
+  hash?: string;
   /** 可用音质列表 */
   qualitys?: MusicQuality[];
 }
@@ -57,6 +59,8 @@ export interface IMusicSongUrl {
   /** 可直接播放的 http(s) 地址（可能带防盗链/时效） */
   url: string;
   quality: MusicQuality;
+  /** 取流所需请求头（防盗链 Referer/UA/Cookie 等；空则不要求） */
+  headers?: Record<string, string>;
 }
 
 /** 歌词（LRC 纯文本；tlyric 为翻译，可选） */
@@ -76,6 +80,32 @@ export interface IMusicSourceMeta {
   supportQualitys?: Partial<Record<string, MusicQuality[]>>;
 }
 
+/**
+ * 自定义聚合源配置（用户手动添加，userApi 风格）。
+ * 持久化于 tbl_setting 的 musicSource 键（KV 数组），设置页"音乐"分区管理。
+ */
+export interface IMusicCustomSource {
+  /** 源 id（写库时生成，供删除/更新定位） */
+  id: string;
+  /** 展示名 */
+  name: string;
+  /**
+   * 源类型：
+   * - musicfree：MusicFree 插件（自带 search+取流+歌词，闭环源）
+   * - userApi：lx userApi 脚本（仅 musicUrl/lyric/pic 解析，无搜索）
+   * - http：HTTP 聚合接口（先落配置与启停，执行引擎随后续批次接入）
+   */
+  type: 'musicfree' | 'userApi' | 'http';
+  /** 源地址（musicfree 插件 / userApi 脚本地址或 HTTP 聚合接口 URL） */
+  api: string;
+  /** 附加 JSON 配置（可空） */
+  ext?: string;
+  /** 是否启用 */
+  isActive: boolean;
+  /** 创建时间戳 */
+  createdAt: number;
+}
+
 /** 统一适配器抽象（各平台源实现此接口并注册到 registry） */
 export interface IMusicSourceAdapter {
   /** 初始化（拉取 cookies/临时凭证等；可省略） */
@@ -88,4 +118,33 @@ export interface IMusicSourceAdapter {
   getLyric: (song: IMusicSong) => Promise<IMusicLyric>;
   /** 取榜单/歌单列表（可选能力，P0 不强制） */
   getSongList?: () => Promise<{ list: IMusicSong[] }>;
+}
+
+/** 歌单内歌曲快照（收藏所需源语义字段；key = `${source}:${id}` 去重） */
+export interface IMusicPlaylistSong {
+  id: string;
+  name: string;
+  singer: string;
+  albumName?: string;
+  interval?: string;
+  picUrl?: string;
+  source: string;
+  hash?: string;
+}
+
+/** 自定义歌单（用户收藏；内置默认"我的收藏"歌单 id 为 __favorites__） */
+export interface IMusicPlaylist {
+  id: string;
+  name: string;
+  songs: IMusicPlaylistSong[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** 默认"我的收藏"歌单 id */
+export const MUSIC_FAVORITES_ID = '__favorites__' as const;
+
+/** 歌曲在歌单内的去重键 */
+export function musicSongKey(song: { source: string; id: string }): string {
+  return `${song.source}:${song.id}`;
 }

@@ -2,6 +2,7 @@ import type { IAigcProviderType, IPlayerType, IRecAssociationType, IRecHotType, 
 import type { ITheme } from '../config/theme';
 import { USER_AGENT } from '../config/userAgent';
 import type { ILang } from '../locales';
+import type { IMusicCustomSource, IMusicPlaylist } from '../types/music';
 
 export const settingList = [
   { key: 'version', value: '3.4.1' },
@@ -66,6 +67,9 @@ export const settingList = [
     },
   },
   { key: 'aigc', value: { type: 'openai', server: '', key: '', model: 'gpt-3.5-turbo' } },
+  { key: 'musicSources', value: [] },
+  { key: 'musicPlaylists', value: [] },
+  { key: 'ktvLibraryPath', value: '' },
   { key: 'zoom', value: 1 },
   { key: 'debug', value: false },
 ] as const;
@@ -142,6 +146,12 @@ export interface ISetting {
     key: string;
     model: string;
   };
+  /** 自定义音乐聚合源列表（musicfree 插件 / userApi 脚本 / http，设置页"音乐"分区管理） */
+  musicSources: IMusicCustomSource[];
+  /** 自定义歌单（用户收藏；KV 存 tbl_setting，免迁移建表） */
+  musicPlaylists: IMusicPlaylist[];
+  /** KTV 曲库目录（下载歌曲存入此目录供 KTV 播放；空则不自动下载） */
+  ktvLibraryPath: string;
   zoom: number;
   debug: boolean;
 }

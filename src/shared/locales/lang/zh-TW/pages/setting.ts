@@ -38,6 +38,25 @@ export default {
     liveSource: '直播配置',
     parseSource: '解析配置',
     ktv: 'KTV 配置',
+    musicSource: '音樂配置',
+  },
+  music: {
+    builtinTitle: '內建平台源',
+    builtinHint: '內建源隨接入批次開放（kw/kg/tx/wy/mg…），目前展示可用狀態',
+    customTitle: '自訂聚合源',
+    customHint:
+      'musicfree：自帶搜尋的外掛；userApi：lx 腳本（僅 URL 解析）；http：HTTP 聚合介面。可匯入清單 JSON 批量接入，列內可啟停/刪除',
+    typeMusicFree: 'MusicFree 外掛',
+    typeUserApi: '腳本(userApi)',
+    typeHttp: 'HTTP 聚合',
+    notImplemented: '待接入',
+    implemented: '已接入',
+    disabled: '已停用',
+    addCustom: '新增自訂源',
+    checkOk: '源檢測通過',
+    nameLabel: '源名稱',
+    typeLabel: '源類型',
+    apiLabel: '源位址',
   },
   ktv: {
     dir: {
@@ -49,6 +68,11 @@ export default {
       choose: '選擇目錄',
       open: '打開目錄',
       restore: '恢復默認',
+    },
+    library: {
+      title: '音樂源檔案目錄',
+      placeholder: '不設定則不自動下載到本機',
+      hint: '設定後從音樂頁點選「KTV點歌」時，歌曲音訊會自動下載到此目錄，供 KTV 播放器離線使用。',
     },
   },
   base: {
@@ -224,6 +248,8 @@ export default {
             catvod: 'Catvod',
             drpy: 'Drpy(js0)',
             tvbox: 'Tvbox',
+            lxmusic: 'lxmusic(音樂-僅解析)',
+            freemusic: 'freemusic(音樂-可搜尋)',
           },
         },
         tips: {

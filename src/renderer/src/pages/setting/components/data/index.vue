@@ -27,6 +27,12 @@
                 <t-radio :value="DATA_SIMPLE_TYPE.DRPY">
                   {{ $t('pages.setting.data.configImport.simple.field.typeMap.drpy') }}
                 </t-radio>
+                <t-radio :value="DATA_SIMPLE_TYPE.LX_MUSIC">
+                  {{ $t('pages.setting.data.configImport.simple.field.typeMap.lxmusic') }}
+                </t-radio>
+                <t-radio :value="DATA_SIMPLE_TYPE.FREE_MUSIC">
+                  {{ $t('pages.setting.data.configImport.simple.field.typeMap.freemusic') }}
+                </t-radio>
               </t-radio-group>
               <div class="form-item-group">
                 <t-select
