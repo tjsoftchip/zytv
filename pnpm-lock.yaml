@@ -50,9 +50,24 @@ importers:
       adm-zip:
         specifier: ^0.5.17
         version: 0.5.17
+      big-integer:
+        specifier: ^1.6.52
+        version: 1.6.52
+      crypto-js:
+        specifier: ^4.2.0
+        version: 4.2.0
+      he:
+        specifier: ^1.2.0
+        version: 1.2.0
       jsdom:
         specifier: 26.1.0
         version: 26.1.0
+      lodash:
+        specifier: ^4.18.1
+        version: 4.18.1
+      md5:
+        specifier: ^2.3.0
+        version: 2.3.0
       node-7z:
         specifier: ^3.0.0
         version: 3.0.0
@@ -2055,10 +2070,6 @@ packages:
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
 
-  '@noble/hashes@2.2.0':
-    resolution: {integrity: sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==}
-    engines: {node: '>= 20.19.0'}
-
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
@@ -3728,6 +3739,10 @@ packages:
   bep53-range@2.0.1:
     resolution: {integrity: sha512-VWN7j7sqUssWD6ROZe2m709YL3u5A1IAx1qvAbH3DAhszHt4WPvCzJLRJ+mzmZn1qWIb4mpflwdn95qezz3n8g==}
     engines: {node: '>=12.20.0'}
+
+  big-integer@1.6.52:
+    resolution: {integrity: sha512-QxD8cf2eVqJOOz63z6JIN9BzvVs/dlySa5HGSBH5xtR8dPteIRQnBxxKqkNTiT6jbDTF6jAfrd4oMcND9RGbQg==}
+    engines: {node: '>=0.6'}
 
   bin-links@2.3.0:
     resolution: {integrity: sha512-JzrOLHLwX2zMqKdyYZjkDgQGT+kHDkIhv2/IK2lJ00qLxV4TmFoHi8drDBb6H5Zrz1YfgHkai4e2MGPqnoUhqA==}
@@ -11592,8 +11607,6 @@ snapshots:
 
   '@noble/hashes@1.8.0': {}
 
-  '@noble/hashes@2.2.0': {}
-
   '@noble/hashes@2.4.0': {}
 
   '@nodable/entities@2.2.0': {}
@@ -13106,7 +13119,7 @@ snapshots:
       '@electron/rebuild': 4.0.4
       '@electron/universal': 2.0.3
       '@malept/flatpak-bundler': 0.4.0
-      '@noble/hashes': 2.2.0
+      '@noble/hashes': 2.4.0
       '@peculiar/webcrypto': 1.7.1
       '@types/fs-extra': 9.0.13
       ajv: 8.20.0
@@ -13293,6 +13306,8 @@ snapshots:
       tweetnacl: 0.14.5
 
   bep53-range@2.0.1: {}
+
+  big-integer@1.6.52: {}
 
   bin-links@2.3.0:
     dependencies:
