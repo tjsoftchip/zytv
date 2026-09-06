@@ -773,7 +773,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: var(--tv-surface, rgba(255, 255, 255, 0.06));
+  background: var(--tv-surface, rgb(255 255 255 / 6%));
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -796,7 +796,7 @@ onBeforeUnmount(() => {
   gap: 5px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--tv-surface, rgba(255, 255, 255, 0.06));
+  background: var(--tv-surface, rgb(255 255 255 / 6%));
   color: var(--tv-text-primary);
   font-size: 14px;
   white-space: nowrap;
@@ -869,7 +869,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 14px 16px;
   border-radius: 10px;
-  background: var(--tv-warning-bg, rgba(250, 173, 20, 0.12));
+  background: var(--tv-warning-bg, rgb(250 173 20 / 12%));
   border: 1px solid var(--tv-warning, #faad14);
 }
 
@@ -909,5 +909,35 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* 720p 矮屏：压缩行操作/列表行（tv-theme.less 的全局覆盖受 scoped 特异性限制，需在本文件内生效） */
+@media (height <= 800px) {
+  .tv-row-op {
+    gap: 3px;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
+
+  .tv-ktv-row__main {
+    padding: 8px 12px;
+  }
+
+  /* 行内固定列宽收缩：720p（内容区约 964px）下避免行整体超出显示范围 */
+  .tv-ktv-row__artist {
+    width: 110px;
+  }
+
+  .tv-ktv-row__album {
+    width: 100px;
+  }
+
+  .tv-ktv-row__dur {
+    width: 56px;
+  }
+
+  .tv-ktv-row__status {
+    width: 64px;
+  }
 }
 </style>

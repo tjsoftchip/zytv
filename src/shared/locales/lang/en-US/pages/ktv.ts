@@ -24,6 +24,8 @@ export default {
   playModeOrder: 'In order',
   playModeSingle: 'Repeat one',
   playModeShuffle: 'Shuffle',
+  playLocationLocal: 'Local',
+  playLocationServer: 'Server',
   clearQueue: 'Clear playlist',
   noQueue: 'Playlist is empty — pick songs in the list page',
   search: 'Search songs/artists',

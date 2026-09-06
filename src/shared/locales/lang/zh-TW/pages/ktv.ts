@@ -24,6 +24,8 @@ export default {
   playModeOrder: '順序播放',
   playModeSingle: '單曲循環',
   playModeShuffle: '隨機播放',
+  playLocationLocal: '本機',
+  playLocationServer: '伺服器',
   clearQueue: '清空歌單',
   noQueue: '歌單為空，去列表頁點歌吧',
   search: '搜索歌曲/歌手',

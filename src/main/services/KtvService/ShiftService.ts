@@ -163,18 +163,34 @@ const runRubberbandPair = async (
  * 从缓存产物文件名反推 canonical key（{hash}_vocals_{key}_1.0.mp3）。
  * 用于 DB key 缺失但分离产物已存在的情形（如无人声/纯音乐样本调性检测失败），
  * 避免 shift 请求被 400 硬拒 —— 已有产物即可正常播放/变调。
+ *
+ * 注意：分析产物与变调产物命名规则相同（{hash}_vocals_{key}_{tempo}.mp3），
+ * 多次变调后目录会同时存在多个 key 的变体（如 G#m_1.0、A#m_1.0、F#m_1.0）。
+ * 不能按 readdir 顺序取第一个（顺序不稳定 → 基线 key 随机漂移、变调叠加错误），
+ * 必须取 **mtime 最早**的候选 —— 原始分析产物最先生成，变调产物时间更晚。
  */
 export const detectArtifactKey = async (cache: string, hash: string): Promise<string | null> => {
   try {
+    const { stat } = await import('node:fs/promises');
     const entries = await readdir(cache);
     const prefix = `${hash}_vocals_`;
     const suffix = '_1.0.mp3';
+    const candidates: Array<{ key: string; mtime: number }> = [];
     for (const name of entries) {
       if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue;
       const key = name.slice(prefix.length, -suffix.length);
-      if (key && key !== 'Unknown') return key;
+      if (!key || key === 'Unknown') continue;
+      try {
+        const st = await stat(`${cache}/${name}`);
+        candidates.push({ key, mtime: st.mtimeMs });
+      } catch {
+        /* stat 失败的文件跳过 */
+      }
     }
-    return null;
+    if (!candidates.length) return null;
+    // mtime 最早的候选 = 原始分析产物（变调产物时间更晚），基线稳定
+    candidates.sort((a, b) => a.mtime - b.mtime);
+    return candidates[0].key;
   } catch {
     return null;
   }

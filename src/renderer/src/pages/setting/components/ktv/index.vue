@@ -32,13 +32,40 @@
         <p class="ktv-dir-card__hint">{{ $t('pages.setting.ktv.dir.hint') }}</p>
       </div>
     </div>
+    <div class="ktv-dir-card">
+      <div class="ktv-dir-card__title">{{ $t('pages.setting.ktv.library.title') }}</div>
+      <div class="ktv-dir-card__body">
+        <div class="dir-row">
+          <span class="dir-row__label">{{ $t('common.custom') }}</span>
+          <t-input
+            v-model="libraryPath"
+            class="dir-row__value"
+            :placeholder="$t('pages.setting.ktv.library.placeholder')"
+            readonly
+          />
+        </div>
+        <div class="dir-actions">
+          <t-button size="small" variant="outline" @click="handleChooseLibrary">
+            {{ $t('pages.setting.ktv.dir.choose') }}
+          </t-button>
+          <t-button size="small" variant="outline" @click="handleClearLibrary">
+            {{ $t('common.clear') }}
+          </t-button>
+          <t-button size="small" theme="primary" :loading="savingLibrary" @click="handleSaveLibrary">
+            {{ $t('common.save') }}
+          </t-button>
+        </div>
+        <p class="ktv-dir-card__hint">{{ $t('pages.setting.ktv.library.hint') }}</p>
+      </div>
+    </div>
   </div>
 </template>
 <script setup lang="ts">
 import { MessagePlugin } from 'tdesign-vue-next';
-import { onMounted, reactive } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 
 import { fetchKtvConfig, saveKtvConfig } from '@/api/ktv';
+import { fetchSetup, putSetting } from '@/api/setting';
 import { t } from '@/locales';
 import { bridge } from '@/utils/bridge';
 
@@ -49,6 +76,9 @@ const state = reactive({
   saving: false,
 });
 
+const libraryPath = ref('');
+const savingLibrary = ref(false);
+
 const refreshConfig = async (): Promise<void> => {
   try {
     const resp = await fetchKtvConfig();
@@ -57,6 +87,12 @@ const refreshConfig = async (): Promise<void> => {
     state.customDir = resp?.customDir ?? '';
   } catch {
     /* 服务未就绪时静默，用户可点保存重试 */
+  }
+  try {
+    const setup = await fetchSetup();
+    libraryPath.value = ((setup as Record<string, unknown>)?.ktvLibraryPath as string) ?? '';
+  } catch {
+    /* 静默 */
   }
 };
 
@@ -87,6 +123,27 @@ const handleSave = async (): Promise<void> => {
     MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
   } finally {
     state.saving = false;
+  }
+};
+
+const handleChooseLibrary = async (): Promise<void> => {
+  const dir = await bridge.selectFolderDialog({ title: t('pages.setting.ktv.library.title') });
+  if (dir) libraryPath.value = dir;
+};
+
+const handleClearLibrary = (): void => {
+  libraryPath.value = '';
+};
+
+const handleSaveLibrary = async (): Promise<void> => {
+  savingLibrary.value = true;
+  try {
+    await putSetting({ key: 'ktvLibraryPath', value: libraryPath.value });
+    MessagePlugin.success(t('common.saveSuccess'));
+  } catch (error) {
+    MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+  } finally {
+    savingLibrary.value = false;
   }
 };
 

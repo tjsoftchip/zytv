@@ -31,6 +31,12 @@
         </t-button>
       </span>
       <span class="spacer" />
+      <!-- 播放位置：本地（浏览器出声）/ 服务器（服务器声卡，点歌机场景） -->
+      <t-radio-group v-model="playLocation" variant="default-filled" size="small" @change="onPlayLocationChange">
+        <t-radio-button value="local">{{ t('pages.ktv.playLocationLocal') }}</t-radio-button>
+        <t-radio-button value="server">{{ t('pages.ktv.playLocationServer') }}</t-radio-button>
+      </t-radio-group>
+      <span class="spacer" />
       <!-- 人声/伴奏切换（音轨开关式：切换保留播放进度，不重头） -->
       <t-radio-group v-model="trackMode" variant="default-filled" size="small" @change="onTrackModeChange">
         <t-radio-button value="instrumental">伴奏</t-radio-button>
@@ -61,6 +67,7 @@
         :src="audioSrc"
         controls
         autoplay
+        :style="{ visibility: playLocation === 'server' ? 'hidden' : 'visible' }"
         @timeupdate="onTimeUpdate"
         @ended="onEnded"
         @loadedmetadata="onLoadedMeta"
@@ -206,6 +213,13 @@
       <div v-focusable="{ id: 'tv-queue' }" class="tv-bar-btn" @click="toggleQueuePanel">
         <t-icon name="view-list" />
       </div>
+      <!-- 播放位置切换（本地 ⇄ 服务器声卡） -->
+      <div v-focusable="{ id: 'tv-location' }" class="tv-bar-btn" @click="cyclePlayLocation">
+        <t-icon :name="playLocation === 'server' ? 'server' : 'desktop'" />
+        <span>{{
+          playLocation === 'server' ? t('pages.ktv.playLocationServer') : t('pages.ktv.playLocationLocal')
+        }}</span>
+      </div>
     </div>
   </div>
 </template>
@@ -217,14 +231,24 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { fetchKtvLyrics, fetchKtvSong, ktvShift } from '@/api/ktv';
+import { serverPlayerPlay, serverPlayerStatus, serverPlayerStop, serverPlayerToggle } from '@/api/serverPlayer';
 import { t } from '@/locales';
 import { isTvMode } from '@/router';
+import { useMusicPlayerStore } from '@/store';
 import { getKtvQueueStore } from '@/store/modules/ktvQueue';
 import { MicPitch } from '@/utils/micPitch';
 
 const route = useRoute();
 const router = useRouter();
 const queueStore = getKtvQueueStore();
+const musicPlayer = useMusicPlayerStore();
+
+/** 播放位置：本地（浏览器 audio）/ 服务器（服务器声卡，KTV 点歌机场景） */
+const playLocation = ref<'local' | 'server'>('local');
+/** 服务器播放状态轮询定时器 */
+let statusTimer: ReturnType<typeof setInterval> | null = null;
+/** 服务器当前播放曲（状态回显，用于轮询刷新本地 playing 显示） */
+const serverCurrent = ref<{ id: string; name: string; singer: string } | null>(null);
 
 /** TV 模式（?mode=tv）：页面共用桌面组件，需放大字号并提供遥控可达的控制条 */
 const isTv = isTvMode();
@@ -366,6 +390,8 @@ const audioSrc = computed(() => {
 const emptyHint = '暂未加载歌词，点击播放原曲';
 
 onMounted(async () => {
+  // 进入 KTV 播放器即停止音乐播放（避免与 KTV 音频叠加）
+  musicPlayer.stop();
   // 直接 URL 进入播放器时把当前曲注册为队首（列表页"播放"已 play()，这里兜底）
   if (!directUrl.value && hash.value && queueStore.currentHash !== hash.value) {
     queueStore.play(hash.value, { title: String(route.query.title ?? '') });
@@ -387,6 +413,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize);
   // 释放麦克风资源
   micPitch.stop();
+  // 清理服务器播放轮询（停止服务器声卡播放，避免无人控制的持续出声）
+  stopStatusPolling();
+  void serverPlayerStop().catch(() => {});
 });
 
 const onVisibilityChange = () => {
@@ -619,9 +648,16 @@ watch(
   },
 );
 
-/** 换源后保持播放状态 */
+/** 换源后保持播放状态（本地 audio 续播；服务器模式则把新路径重推给服务器声卡） */
 watch(audioSrc, async () => {
   if (!audioSrc.value) return;
+  if (playLocation.value === 'server') {
+    // 变调变速产物路径变化：重推服务器（shift 完成后自动切换到新变体）
+    if (hash.value && currentPlayPath.value) {
+      void serverPlayCurrent();
+    }
+    return;
+  }
   const audio = audioRef.value;
   if (audio) {
     try {
@@ -682,7 +718,89 @@ const onEnded = () => {
   }
 };
 
+/** 当前应播放的本地文件路径（原曲或变调变体；audioSrc 用的也是这条路径的 HTTP 流） */
+const currentPlayPath = computed<string>(() => {
+  if (directUrl.value) return '';
+  const chosen = shiftPaths.value ? shiftPaths.value[trackMode.value] : '';
+  return chosen || songPath.value;
+});
+
+/** 推送到服务器播放（KTV 本地文件，path 直传服务器 ffmpeg） */
+const serverPlayCurrent = async (): Promise<void> => {
+  if (!hash.value) return;
+  const path = currentPlayPath.value;
+  if (!path) return;
+  const entry = queueStore.queue.find((s) => s.hash === hash.value);
+  try {
+    await serverPlayerPlay({
+      source: 'ktv',
+      id: hash.value,
+      name: songTitle.value || entry?.title || '',
+      singer: entry?.artist ?? '',
+      path,
+    });
+    playing.value = true;
+    serverCurrent.value = { id: hash.value, name: songTitle.value, singer: entry?.artist ?? '' };
+  } catch (error) {
+    playing.value = false;
+    MessagePlugin.error(`服务器播放失败: ${(error as Error).message}`);
+  }
+};
+
+/** 服务器播放状态轮询：同步服务器声卡播放状态到播放键 UI */
+const startStatusPolling = (): void => {
+  stopStatusPolling();
+  statusTimer = setInterval(async () => {
+    try {
+      const resp: any = await serverPlayerStatus();
+      const data = resp as { playing?: boolean; current?: { id: string } | null };
+      if (data?.current?.id && data.current.id === hash.value) {
+        playing.value = Boolean(data.playing);
+      }
+    } catch {
+      /* 轮询失败忽略（服务器可能未就绪） */
+    }
+  }, 2000);
+};
+
+const stopStatusPolling = (): void => {
+  if (statusTimer) {
+    clearInterval(statusTimer);
+    statusTimer = null;
+  }
+};
+
+/** 切换播放位置：本地 ⇄ 服务器（服务器模式暂停/停止由服务器侧接口控制） */
+const onPlayLocationChange = (): void => {
+  if (playLocation.value === 'server') {
+    // 切到服务器：停止本地 audio（避免双路出声），把当前曲推给服务器
+    audioRef.value?.pause();
+    if (directUrl.value) {
+      MessagePlugin.warning('直链模式不支持服务器播放，请从点歌列表进入');
+      playLocation.value = 'local';
+      return;
+    }
+    if (hash.value) void serverPlayCurrent();
+    startStatusPolling();
+  } else {
+    // 切回本地：停服务器播放，恢复本地 audio（src 仍指向原曲/变体）
+    void serverPlayerStop().catch(() => {});
+    stopStatusPolling();
+    if (playing.value) {
+      void audioRef.value?.play().catch(() => {});
+    }
+  }
+};
+
 const togglePlay = () => {
+  if (playLocation.value === 'server') {
+    void serverPlayerToggle()
+      .then(() => {
+        playing.value = !playing.value;
+      })
+      .catch(() => {});
+    return;
+  }
   if (!audioRef.value) return;
   if (playing.value) {
     audioRef.value.pause();
@@ -887,6 +1005,12 @@ const cyclePlayMode = (): void => {
   queueStore.cyclePlayMode();
 };
 
+/** 遥控循环切换播放位置：本地 ⇄ 服务器声卡（复用 onPlayLocationChange 切换语义） */
+const cyclePlayLocation = (): void => {
+  playLocation.value = playLocation.value === 'server' ? 'local' : 'server';
+  onPlayLocationChange();
+};
+
 // ─── TV 控制条：变速/变调步进（复用 keyOffset/tempo 的 watch 链路，桌面 t-select 等价操作）───
 const keyOffsetLabel = computed(() => {
   const v = keyOffset.value;
@@ -1030,6 +1154,12 @@ const loadSongByHash = async (hashToPlay: string, title?: string): Promise<void>
       await applyShift(hashToPlay);
     }
     playing.value = true;
+    if (playLocation.value === 'server') {
+      // 服务器播放：本地 audio 不发声，推给服务器声卡（applyShift 已更新 shiftPaths）
+      audioRef.value?.pause();
+      await serverPlayCurrent();
+      return;
+    }
     if (audioRef.value) {
       audioRef.value.currentTime = 0;
       void audioRef.value.play().catch(() => {});
