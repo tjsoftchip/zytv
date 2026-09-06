@@ -54,11 +54,6 @@ export const tvRoutes: RouteRecordRaw[] = [
         component: () => import('@/pages-tv/Ktv.vue'),
       },
       {
-        path: 'ktv/player',
-        name: 'TvKtvPlayer',
-        component: () => import('@/pages/ktv/player.vue'),
-      },
-      {
         path: 'history',
         name: 'TvHistory',
         component: () => import('@/pages-tv/History.vue'),
@@ -67,6 +62,11 @@ export const tvRoutes: RouteRecordRaw[] = [
         path: 'parse',
         name: 'TvParse',
         component: () => import('@/pages-tv/Parse.vue'),
+      },
+      {
+        path: 'music',
+        name: 'TvMusic',
+        component: () => import('@/pages-tv/Music.vue'),
       },
       {
         path: 'setting',
@@ -79,5 +79,11 @@ export const tvRoutes: RouteRecordRaw[] = [
     path: '/tv/player',
     name: 'TvPlayer',
     component: () => import('@/pages-tv/Player.vue'),
+  },
+  // KTV 播放页：全屏独立路由（不挂 TvLayout，避免左侧导航栏占位导致无法全屏）
+  {
+    path: '/tv/ktv/player',
+    name: 'TvKtvPlayer',
+    component: () => import('@/pages/ktv/player.vue'),
   },
 ];
