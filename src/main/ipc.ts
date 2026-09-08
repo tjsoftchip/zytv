@@ -7,6 +7,7 @@ import { appService } from '@main/services/AppService';
 import AppUpdater from '@main/services/AppUpdater';
 import { binaryService } from '@main/services/BinaryService';
 import { configManager } from '@main/services/ConfigManager';
+import { dlnaReceiverService } from '@main/services/DlnaReceiverService';
 import { dlnaService } from '@main/services/DlnaService';
 import { fastifyService } from '@main/services/FastifyService';
 import { fileStorage } from '@main/services/FileStorage';
@@ -149,12 +150,26 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
     return await dlnaService.control(action as IDlnaAction);
   });
 
+  // DLNA 收端（M2b-3）：手机投屏到达 → 推给 TV 渲染层播放
+  dlnaReceiverService.onCast = (payload) => {
+    try {
+      mainWindow.webContents.send(IPC_CHANNEL.DLNA_RECEIVED, payload);
+    } catch (error) {
+      logger.error(`Failed to push DLNA cast to renderer:`, error as Error);
+    }
+  };
+
+  ipcMain.handle(IPC_CHANNEL.DLNA_RECEIVER_SET, (_, enabled: boolean) => {
+    dlnaReceiverService.setEnabled(!!enabled);
+    return true;
+  });
+
   ipcMain.handle(IPC_CHANNEL.DLNA_STATUS, async () => {
     return await dlnaService.status();
   });
 
   // business
-  ipcMain.handle(IPC_CHANNEL.CALL_PLAYER, async (_, app: string, url: string) => {
+  ipcMain.handle(IPC_CHANNEL.CALL_PLAYER, async (_, app: string, url: string, headers?: Record<string, any>) => {
     if (!url || !app) return false;
     if (!isHttp(url) && !(await pathExist(url))) return false;
 
@@ -183,10 +198,23 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
         windowService.closeWindow(WINDOW_NAME.PLAYER);
       }
 
+      // 需鉴权的站点（如 ffzy 系 CDN 校验 Referer）：mpv 用 --http-header-fields 注入请求头
+      const headerMap = headers && typeof headers === 'object' ? headers : {};
+      const appName = app.split(/[\\/]/).pop()?.toLowerCase() ?? '';
+      const headerArgs =
+        !isMacOS && appName.includes('mpv')
+          ? Object.entries(headerMap)
+              .filter(([k, v]) => !!k && typeof v === 'string' && v !== '')
+              .map(([k, v]) => `--http-header-fields=${quote(`${k}: ${v}`)}`)
+              .join(' ')
+          : '';
+
       // Windows: "C:\Program Files\VLC\vlc.exe" "C:\Video\1.mp4"
-      // Linux: "/usr/bin/vlc" "http://..."
+      // Linux: "/usr/bin/mpv" --http-header-fields="Referer: x" "http://..."
       // Mac: open -a "/Applications/IINA.app" "http://..."
-      const command = isMacOS ? `open -a ${quote(app)} ${quote(url)}` : `${quote(app)} ${quote(url)}`;
+      const command = isMacOS
+        ? `open -a ${quote(app)} ${quote(url)}`
+        : [quote(app), headerArgs, quote(url)].filter(Boolean).join(' ');
       logger.debug(`Calling player with command: ${command}`);
 
       const { stdout, stderr } = await execAsync(command);

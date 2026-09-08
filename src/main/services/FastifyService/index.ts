@@ -10,6 +10,7 @@ import fastifySwaggerUi from '@fastify/swagger-ui';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { loggerService } from '@logger';
 import { configManager } from '@main/services/ConfigManager';
+import { dlnaReceiverService } from '@main/services/DlnaReceiverService';
 import { remoteControlService } from '@main/services/RemoteControlService';
 import { Schema } from '@main/types/server';
 import { pathExist } from '@main/utils/file';
@@ -83,6 +84,8 @@ export class FastifyService {
 
       // 手机遥控 WS 通道（M2b-1）：注册 /remote/session 路由（须在 ready 前）
       remoteControlService.attach(this.server);
+      // DLNA 收端 DMR（M2b-3）：注册描述/控制路由（须在 ready 前），SSDP 于 onReady 启动
+      dlnaReceiverService.attach(this.server);
 
       await this.server!.ready(); // Finalize server setup
       if (isDev || configManager.debug) this.server!.swagger(); // swagger documentation
@@ -100,6 +103,7 @@ export class FastifyService {
     if (this.server) {
       try {
         remoteControlService.close(); // 关闭手机遥控 WS
+        dlnaReceiverService.close(); // 关闭 DLNA 收端 SSDP
         this.server.server.close();
         await this.server.close();
         this.server = null;

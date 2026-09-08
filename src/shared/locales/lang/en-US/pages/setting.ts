@@ -9,6 +9,7 @@ export default {
     base: {
       hardwareAcceleration: 'Hardware Acceleration',
       autoLaunch: 'Auto Launch',
+      dlnaReceiver: 'DLNA receiver (cast to TV)',
     },
     play: {
       player: 'Player',

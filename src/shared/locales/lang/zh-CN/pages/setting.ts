@@ -9,6 +9,7 @@ export default {
     base: {
       hardwareAcceleration: '硬件加速',
       autoLaunch: '开机自启',
+      dlnaReceiver: 'DLNA 投屏收端',
     },
     play: {
       player: '播放器',

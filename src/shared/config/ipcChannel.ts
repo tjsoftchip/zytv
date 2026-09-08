@@ -25,6 +25,10 @@ export enum IPC_CHANNEL {
   DLNA_CAST = 'dlna:cast',
   DLNA_CONTROL = 'dlna:control',
   DLNA_STATUS = 'dlna:status',
+  /** main→renderer：手机投屏到达（{url,title}） */
+  DLNA_RECEIVED = 'dlna:received',
+  /** renderer→main：DLNA 收端开关实时切换 */
+  DLNA_RECEIVER_SET = 'dlna-receiver:set',
 
   // business
   BROWSER_NAVIGATE = 'business:browser-navigate',

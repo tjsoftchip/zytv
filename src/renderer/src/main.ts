@@ -3,6 +3,7 @@ import { createApp } from 'vue';
 
 import { print as consolePrint } from '@/utils/console';
 import { dom as initDom } from '@/utils/setup';
+import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { isTvMode } from '@/router';
 import { focusableDirective } from '@/tv/focusableDirective';
 import { installTvKeymap } from '@/tv/keymap';
@@ -22,6 +23,12 @@ if (isTvMode()) {
   installTvKeymap();
   // 手机遥控 WS 客户端（M2b-1）：手机扫码后按键/文本经服务端中继到这里
   startRemoteControl();
+  // DLNA 收端（M2b-3）：手机投屏到达 → 打开播放页（?url 直链兜底会话）
+  window.electron?.ipcRenderer.on(IPC_CHANNEL.DLNA_RECEIVED, (_event, payload: { url?: string }) => {
+    const url = payload?.url;
+    if (!url) return;
+    router.push({ path: '/tv/player', query: { url: encodeURIComponent(url), type: 'parse' } });
+  });
   // ESC/返回键触发 tv:back 事件（见 keymap.ts），执行路由后退；已在 TV 首页时忽略
   window.addEventListener('tv:back', () => {
     if (router.currentRoute.value.path !== '/tv') {

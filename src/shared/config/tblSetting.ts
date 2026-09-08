@@ -36,6 +36,7 @@ export const settingList = [
   { key: 'bossKey', value: '' },
   { key: 'autoLaunch', value: false },
   { key: 'hardwareAcceleration', value: true },
+  { key: 'dlnaReceiver', value: false },
   {
     key: 'ua',
     value: USER_AGENT.PC_DARWIN_CHROME,

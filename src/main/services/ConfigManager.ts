@@ -14,6 +14,8 @@ export enum IStore {
   LANG = 'lang',
   DNS = 'dns',
   HARDWARE_ACCELERATION = 'hardwareAcceleration',
+  /** DLNA 收端（投屏接收）开关 */
+  DLNA_RECEIVER = 'dlnaReceiver',
   TIMEOUT = 'timeout',
   UA = 'ua',
   DEBUG = 'debug',
@@ -57,6 +59,10 @@ export class ConfigManager {
 
   public get hardwareAcceleration(): boolean {
     return !!this.get(IStore.HARDWARE_ACCELERATION, true);
+  }
+
+  public get dlnaReceiver(): boolean {
+    return !!this.get(IStore.DLNA_RECEIVER, false);
   }
 
   public get timeout(): number {

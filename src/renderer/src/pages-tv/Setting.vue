@@ -153,6 +153,7 @@ const groups = reactive<SettingGroup[]>([
     items: [
       { key: 'hardwareAcceleration', label: 'pages.setting.tv.base.hardwareAcceleration', kind: 'toggle' },
       { key: 'autoLaunch', label: 'pages.setting.tv.base.autoLaunch', kind: 'toggle' },
+      { key: 'dlnaReceiver', label: 'pages.setting.tv.base.dlnaReceiver', kind: 'toggle' },
     ],
   },
   {
@@ -363,6 +364,10 @@ const onItem = async (item: SettingItem): Promise<void> => {
     // 硬件加速开关在主进程启动阶段生效，重启后生效（与桌面端提示一致）
     if (item.key === 'hardwareAcceleration') {
       MessagePlugin.warning(t('pages.setting.message.effectReboot'));
+    }
+    // DLNA 收端开关实时生效：主进程 SSDP 宣告启停
+    if (item.key === 'dlnaReceiver' && window.electron) {
+      window.electron.ipcRenderer.invoke(IPC_CHANNEL.DLNA_RECEIVER_SET, newValue);
     }
   } catch {
     // 设置失败静默
