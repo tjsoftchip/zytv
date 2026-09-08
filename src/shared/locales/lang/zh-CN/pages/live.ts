@@ -1,5 +1,9 @@
 export default {
   title: '直播',
+  epgTitle: '节目单',
+  epgPrev: '前一天',
+  epgNext: '后一天',
+  epgEmpty: '暂无节目单',
   delay: '超时',
   infiniteLoading: {
     noConfig: '请前往 [设置->直播配置] 配置数据',

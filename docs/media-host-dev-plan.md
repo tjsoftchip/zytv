@@ -24,7 +24,7 @@
 | M0-5 部署文档 | ✅ | `docs/deploy-media-host.md`（docker / deb+systemd / NAS 三形态 + 机型对照初表） |
 | M1 本地影视库 + 刮削 | ✅ 功能收口（源管理/过滤/筛选/续播/字幕/纠错） | 剩真实目录端到端验证（需用户数据目录）；记录见下方各轮 |
 | M2a 播放引擎 | ✅ M2a-1/2/3 完成（硬解 + 外置路由 + 健壮性） | 见下方 M2a 各记录 |
-| M2b 遥控/投屏/EPG | 🟡 M2b-1 手机遥控首版完成 | 见下方"M2b-1 记录"；M2b-2 CEC/红外、M2b-3 投屏收端、M2b-4 EPG 未开始 |
+| M2b 遥控/投屏/EPG | 🟡 M2b-1/3 完成 + M2b-4 EPG 首版完成 | 见下方 M2b 各记录；M2b-2 CEC/红外未开始；回看记 backlog |
 
 **M1 首轮记录（2026-09-07，后端/数据层收口）**
 - 勘察修正：film/media 已内置 Kodi 式两级扫描 + **豆瓣 rexxar 刮削 + NFO 本地优先**（非 TMDB，比原设想更适合 CN）；`tbl_media`/crud 齐全；TV/桌面 Library 页已有海报墙雏形（其"源"= film site T5 概念，非持久化媒体源）
@@ -63,6 +63,7 @@
 - 设置引导：桌面 base"播放器"下拉已有 CUSTOM 选项 + 外置命令输入 + 说明弹窗；三语 `pages/md.ts` customPlayerMD **补 mpv/ffplay(Linux) 条目**（引导用户用外置解决 RMVB/DTS）
 - 校验：vue-tsc/eslint 全绿；单测 27/27
 - 待办：真机点播验证（配置 custom=mpv → 桌面库页播 RMVB/DTS 文件）；TV 模式外置（kiosk 场景保持 chromium，外置留桌面/主机）；M2a-3 播放健壮性
+- **外置播放器 headers 注入（用户实测 ffzy 系在线影视 m3u8 裸打开 404 后修复）**：custom=mpv 时桌面播放器只传裸 URL，而 ffzy 系 CDN 校验 Referer/UA（内部播放器经 checkPlayable headers 注入正常）→ mpv 直接 404。修复：bridge.callPlayer 增加 headers 参数，桌面 custom 分支传 `item.headers`（分辨率链结果），主进程 CALL_PLAYER 对 mpv 拼 `--http-header-fields="K: V"`（引用安全，非 mpv 与 Mac open 不受影响；RTP 组播等无 headers 场景行为不变）。mpv 的 --http-header-fields 对所有请求（m3u8 及分片）全局生效，适配 HLS 逐分片鉴权；真机复测待用户验证
 
 **M2a-3 记录（播放健壮性：不白屏 + 字幕开关）**
 - **单源播放失败不再静默**（TV Player.vue `video:error`）：此前 `total<=1`（单文件/本地直链）时静默 return → 文件被删/移动、格式不支持时白屏无提示；现改为 OSD 明确提示 4s（`common.playError`：文件缺失或无法解码，提示可尝试外置播放器，三语）；多线路自动切换逻辑不变
@@ -79,6 +80,22 @@
 - **二维码升级（用户实测 web 遥控可用后提出）**：引入 `qrcode` 依赖（root workspace）；TV 设置页四个地址行（观影网址/TVBox 接入/极简门户/手机遥控）行内各附 128px 可扫二维码（`toDataURL` 生成，dataURL 缓存于 ref；webUrl 就绪与配对令牌刷新时联动重新生成），手机扫码直达对应地址/遥控页
 - 校验：vue-tsc/tsgo/eslint 全绿；单测 27/27
 - 待真机验证：手机同一局域网浏览器开遥控地址按键 → TV 焦点移动/确认/返回/音量；软键盘开启时手机输入文字上屏；M2b-2 CEC/红外与 M2b-3 投屏收端排后
+
+**M2b-3 记录（DLNA 收端 DMR：手机投屏到 TV）**
+- 协议选型：自研最小 UPnP/DLNA MediaRenderer（延续项目无第三方 UPnP 依赖、UDP 技术栈自研的风格）；AirPlay 记 backlog
+- 服务端 `DlnaReceiverService`（新）：SSDP 常驻 239.255.255.250:1900（M-SEARCH 应答 + 30s 周期 ssdp:alive 宣告 + byebye 退场），LOCATION → `/dlna-receiver/device.xml`；Fastify 挂设备/AVTransport/RenderingControl 描述 SCPD + SOAP 控制端点（SetAVTransportURI/Play/Pause/Stop/Seek/GetTransportInfo/GetPositionInfo/GetMediaInfo/音量/Mute），传输状态机 + 位置/时长回填（updatePosition）
+- 接线：新 IPC `dlna-receiver:set`（设置页实时开关 SSDP）、`dlna:received`（main→renderer：投屏到达 {url,title}）；renderer TV main.ts 收事件 → 跳 `/tv/player?url=&type=parse`（复用 Player 空 uuid 直链兜底会话，resolvePlayUrl 直接透传）
+- TV 设置页：base 组新增"DLNA 投屏收端"开关（默认关，实时生效）；tblSetting 默认值 + ConfigManager getter + 三语文案
+- 校验：tsgo/vue-tsc/eslint 全绿；单测 27/27
+- 待真机验证：手机（哔哩哔哩/夸克/自带视频 App"投屏到电视"）→ 选 zyfun 电视 → TV 自动打开播放；控制条播放/暂停/拖动/音量联动；M2b-2 CEC/红外、M2b-4 EPG 排后
+
+**M2b-4 记录（直播 EPG 节目单首版 + 回看勘察）**
+- 勘察：EPG **服务端已存在**（`/v1/live/epg?ch=&date=` + `utils/epg.ts` convertToStandard：diyp json/xml 双格式、日期参数、频道匹配）；EPG API 模板内建于 tblSetting（`https://epg.112114.eu.org/?ch={name}&date={date}`）；缺口 = 服务端无缓存 + TV 端无 EPG 展示
+- EPG 缓存：convertToStandard 加 30min TTL 缓存（按 源地址+频道+日期 命中，CacheService）；gzip 由 axios 默认自动解压，无需改动
+- TV 端 EPG 浮层（Player.vue）：直播频道浮层新增"节目单"入口 → EPG 浮层（当前频道标题 + 日期切换 前一天/后一天 + 节目列表：起止时间/标题，**当前节目高亮**（HH:MM 字符串比较、兼容跨零点节目））；handleTvKey 加 showEpg 态（方向/确认导航、back/menu 关闭）；api/live.ts 新增 fetchLiveEpg；三语文案（epgTitle/epgPrev/epgNext/epgEmpty）+ tv-theme.less 样式
+- **回看（记 backlog）**：源侧机制存在（M3U 解析 PLTV/TVOD 自动检测 + catchup-source 模板 → playback 字段，tbl_channel 已有该列），但链路未打通——/v1/live/channel 未输出 playback、playseek 模板（`${(b)/(e)yyyyMMddHHmmss}`）无展开实现、renderer 无回看触发。落地清单：channel 接口透出 playback → PlaySessionChannel 带 playback → EPG 浮层对过去时段节目加"回看"触发 → playseek 展开函数 → 播放；需用户提供支持回看的 IPTV 源（PLTV/TVOD）真机验证
+- 校验：tsgo/vue-tsc/eslint 全绿；单测 27/27
+- 待真机验证：TV 直播 → 频道浮层"节目单" → 查看当天节目单/切日期/当前节目高亮；EPG 源未配置或查不到时显示空态文案
 
 **未竟事项**（需硬件/环境）：CI 首次真跑（GitHub Actions 需仓库权限）、目标机型对照表实测回填、
 装机演练（M0 出口验收：干净机/容器白纸安装可用）。

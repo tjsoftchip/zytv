@@ -1,5 +1,6 @@
 import { request } from '@main/utils/request';
 import { defaultOptions } from '@shared/config/xmlOptions';
+import { CacheService } from '@shared/modules/cache';
 import { toYMD } from '@shared/modules/date';
 import { isHttp, isNil, isStrEmpty, isString } from '@shared/modules/validate';
 import { XMLParser } from 'fast-xml-parser';
@@ -81,8 +82,16 @@ export const convertToStandard = async (api: string, program: string, date?: str
   const day = date.replaceAll('-', '');
   if (Number.parseInt(day) < 20240214) return [];
 
+  // EPG 数据短时缓存（按 源地址+频道+日期 命中；epg 源通常日更）
+  const cacheKey = `live-epg:${api}|${program}|${date}`;
+  const cached = CacheService.get<IEpgItem[]>(cacheKey);
+  if (cached) return cached;
+
   const type = api.includes('{name}') || api.includes('{date}') ? 'diyp' : 'xml';
   const list = type === 'xml' ? await xmlToStandard(api, program, date) : await jsonToStandard(api, program, date);
 
+  CacheService.set(cacheKey, list, EPG_CACHE_TTL_MS);
   return list;
 };
+
+const EPG_CACHE_TTL_MS = 30 * 60 * 1000;

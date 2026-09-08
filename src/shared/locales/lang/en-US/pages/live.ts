@@ -1,5 +1,9 @@
 export default {
   title: 'Live',
+  epgTitle: 'Program Guide',
+  epgPrev: 'Previous day',
+  epgNext: 'Next day',
+  epgEmpty: 'No program data',
   delay: 'Delay',
   infiniteLoading: {
     noConfig: 'Please go to [Setting->Live Config] to configure the data',

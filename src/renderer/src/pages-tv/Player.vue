@@ -176,7 +176,18 @@
     <!-- 直播频道列表浮层（tvbox 式：确定键呼出，上下键选台，确认切台） -->
     <div v-if="showChannel && channelList.length" class="tv-overlay">
       <div class="tv-overlay__panel tv-channel-panel">
-        <div class="tv-subtitle">{{ t('nav.live') }} · {{ title }}</div>
+        <div class="tv-subtitle">
+          {{ t('nav.live') }} · {{ title }}
+          <div
+            v-focusable="{ id: 'ch-epg' }"
+            class="tv-chip"
+            style="margin-left: var(--tv-spacing-md)"
+            @click="openEpg"
+          >
+            <t-icon name="time" />
+            <span>{{ t('pages.live.epgTitle') }}</span>
+          </div>
+        </div>
         <div class="tv-channel-list">
           <div
             v-for="(ch, chIdx) in channelList"
@@ -192,6 +203,40 @@
             <t-icon name="tv" />
             <span class="tv-channel-item__name">{{ ch.name }}</span>
             <span class="tv-channel-item__lines">{{ ch.urls.length }} 线路</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 直播 EPG 节目单浮层（当前节目高亮 + 节目单 + 日期切换） -->
+    <div v-if="showEpg" class="tv-overlay">
+      <div class="tv-overlay__panel tv-epg-panel">
+        <div class="tv-epg-panel__header">
+          <span class="tv-subtitle">{{ title }} · {{ t('pages.live.epgTitle') }}</span>
+          <span class="tv-epg-panel__date">{{ epgDate }}</span>
+          <div class="tv-epg-panel__dates">
+            <div v-focusable="{ id: 'epg-prev' }" class="tv-chip" @click="shiftEpgDate(-1)">
+              <t-icon name="chevron-left" />
+              <span>{{ t('pages.live.epgPrev') }}</span>
+            </div>
+            <div v-focusable="{ id: 'epg-next' }" class="tv-chip" @click="shiftEpgDate(1)">
+              <span>{{ t('pages.live.epgNext') }}</span>
+              <t-icon name="chevron-right" />
+            </div>
+          </div>
+        </div>
+        <div v-if="epgLoading" class="tv-epg-empty">{{ t('common.loading') }}</div>
+        <div v-else-if="!epgList.length" class="tv-epg-empty">{{ t('pages.live.epgEmpty') }}</div>
+        <div v-else class="tv-epg-list">
+          <div
+            v-for="(item, idx) in epgList"
+            :key="`${item.start}-${idx}`"
+            v-focusable="{ id: `epg-${idx}` }"
+            class="tv-epg-item"
+            :class="[{ 'is-active': isEpgCurrent(item) }]"
+          >
+            <span class="tv-epg-item__time">{{ item.start }} - {{ item.end }}</span>
+            <span class="tv-epg-item__title">{{ item.title }}</span>
           </div>
         </div>
       </div>
@@ -232,12 +277,14 @@
 <script setup lang="ts">
 import { PREFIX_API } from '@shared/config/env';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
+import { toHMS, toYMD } from '@shared/modules/date';
 import { isPositiveFiniteNumber } from '@shared/modules/validate';
 import type { IDlnaDevice } from '@shared/types/dlna';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+import { fetchLiveEpg } from '@/api/live';
 import { getSettingDetail } from '@/api/setting';
 import type { IMultiPlayerOptions, MultiPlayerInstance } from '@/components/multi-player';
 import { MultiPlayer } from '@/components/multi-player';
@@ -276,7 +323,11 @@ const channels = ref<PlaySessionChannel[]>([]);
 const channelIndex = ref(0);
 /** 直播频道列表浮层可见性 */
 const showChannel = ref(false);
-
+/** 直播 EPG 节目单浮层（频道浮层内“节目单”入口打开） */
+const showEpg = ref(false);
+const epgDate = ref(toYMD());
+const epgList = ref<Array<{ title: string; desc: string; start: string; end: string }>>([]);
+const epgLoading = ref(false);
 const episodes = computed(() => {
   const list = episodesByFlag.value[currentFlag.value] ?? [];
   return reverse.value ? [...list].reverse() : list;
@@ -390,6 +441,55 @@ const switchChannel = (index: number): void => {
   switchingLine.value = false;
   showOsd(ch.name, 1500);
   loadEpisode(0);
+};
+
+/** 打开 EPG 浮层（当前频道，默认今天） */
+const openEpg = (): void => {
+  showChannel.value = false;
+  showEpg.value = true;
+  epgDate.value = toYMD();
+  void loadEpg();
+  requestAnimationFrame(() => focusTo('epg-prev'));
+};
+
+const closeEpg = (): void => {
+  showEpg.value = false;
+  requestAnimationFrame(() => focusTo('ctrl-play'));
+};
+
+const loadEpg = async (): Promise<void> => {
+  const ch = channels.value[channelIndex.value];
+  if (!ch) return;
+  epgLoading.value = true;
+  try {
+    const resp = await fetchLiveEpg(ch.name, epgDate.value);
+    epgList.value = Array.isArray(resp?.data)
+      ? (resp.data as Array<{ title: string; desc: string; start: string; end: string }>)
+      : [];
+  } catch {
+    epgList.value = [];
+  } finally {
+    epgLoading.value = false;
+  }
+};
+
+/** 前后切换 EPG 日期（原生 Date 运算，避免引入 dayjs） */
+const shiftEpgDate = (delta: -1 | 1): void => {
+  const d = new Date(`${epgDate.value}T00:00:00`);
+  d.setDate(d.getDate() + delta);
+  epgDate.value = toYMD(d);
+  void loadEpg();
+};
+
+/** 当前节目判定：HH:MM 字符串比较（零填充可直接比较；兼容跨零点节目） */
+const isEpgCurrent = (item: { start: string; end: string }): boolean => {
+  const now = toHMS().slice(0, 5);
+  const s = item.start || '';
+  const e = item.end || '';
+  if (!s) return false;
+  if (s <= now && (!e || e > now)) return true;
+  if (s > e && (now >= s || now < e)) return true;
+  return false;
 };
 const progressPercent = computed(() => {
   if (!duration.value) return 0;
@@ -1032,6 +1132,24 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
       case 'back':
       case 'menu':
         showChannel.value = false;
+        raw.preventDefault();
+        return;
+    }
+  }
+
+  // EPG 节目单浮层态：方向/确认在节目单内导航，menu/back 关闭
+  if (showEpg.value) {
+    switch (event) {
+      case 'move-up':
+      case 'move-down':
+      case 'move-left':
+      case 'move-right':
+      case 'confirm':
+        defaultTvKeyHandler(event, raw);
+        return;
+      case 'back':
+      case 'menu':
+        closeEpg();
         raw.preventDefault();
         return;
     }

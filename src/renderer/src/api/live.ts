@@ -55,6 +55,15 @@ export function fetchIptvCheck(id) {
   });
 }
 
+/** 直播 EPG 节目单（按频道名+日期查询，服务端 30min 缓存） */
+export function fetchLiveEpg(ch: string, date: string) {
+  return request.request({
+    url: '/v1/live/epg',
+    method: 'get',
+    params: { ch, date },
+  });
+}
+
 /** channel */
 
 export function addChannel(doc) {
