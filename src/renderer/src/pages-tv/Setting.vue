@@ -12,18 +12,32 @@
     <div v-if="webUrl" class="tv-setting-tip">
       <t-icon name="internet" />
       <span>{{ t('pages.setting.tv.web.tip', [webUrl]) }}</span>
+      <img v-if="qrWeb" :src="qrWeb" class="tv-setting-tip__qr" alt="QR" />
     </div>
 
     <!-- TVBox 配置接口：Android 端 TVBox 类 App 填该地址接入本机源 -->
     <div v-if="webUrl" class="tv-setting-tip">
       <t-icon name="tv" />
       <span>{{ t('pages.setting.tv.web.tvbox', [tvboxUrl]) }}</span>
+      <img v-if="qrTvbox" :src="qrTvbox" class="tv-setting-tip__qr" alt="QR" />
     </div>
 
     <!-- 极简门户：老电视自带浏览器访问（纯 HTML，无 JS 要求） -->
     <div v-if="webUrl" class="tv-setting-tip">
       <t-icon name="browse-gallery" />
       <span>{{ t('pages.setting.tv.web.portal', [portalUrl]) }}</span>
+      <img v-if="qrPortal" :src="qrPortal" class="tv-setting-tip__qr" alt="QR" />
+    </div>
+
+    <!-- 手机遥控：手机浏览器打开配对地址即可遥控 TV（配对码防止陌生设备接入） -->
+    <div v-if="remoteUrl" class="tv-setting-tip">
+      <t-icon name="internet" />
+      <span>{{ t('pages.setting.tv.web.remote', [remoteUrl, remoteToken]) }}</span>
+      <img v-if="qrRemote" :src="qrRemote" class="tv-setting-tip__qr" alt="QR" />
+      <div v-focusable="{ id: 'btn-remote-refresh' }" class="tv-chip tv-chip--ghost" @click="refreshRemoteToken">
+        <t-icon name="refresh" />
+        <span>{{ t('pages.setting.tv.web.remoteRefresh') }}</span>
+      </div>
     </div>
 
     <div v-for="(group, gIdx) in groups" :key="group.id" class="tv-setting-block">
@@ -85,6 +99,7 @@
 import { DATA_SIMPLE_TYPE } from '@shared/config/data';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { PLAYER_TYPE } from '@shared/config/setting';
+import QRCode from 'qrcode';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -203,6 +218,51 @@ const tvboxUrl = computed(() => `${webUrl.value}api/v1/tvbox/config`);
 
 /** 极简门户（老电视浏览器专用，纯 HTML 页面） */
 const portalUrl = computed(() => `${webUrl.value}legacy`);
+
+/** 手机遥控配对令牌与地址（配对码防陌生设备；地址 = webUrl + /remote?t=令牌） */
+const remoteToken = ref('');
+const remoteUrl = computed(() =>
+  webUrl.value && remoteToken.value ? `${webUrl.value}remote?t=${remoteToken.value}` : '',
+);
+const refreshRemoteToken = async (): Promise<void> => {
+  try {
+    const resp = await fetch(`${webUrl.value}remote/session`);
+    const json: { data?: { token?: string } } = (await resp.json()) as { data?: { token?: string } };
+    remoteToken.value = json?.data?.token ?? '';
+  } catch {
+    remoteToken.value = '';
+  }
+  await refreshRemoteQr();
+};
+
+/** 各地址二维码 dataURL（生成失败给空串，仅行内展示用） */
+const qrWeb = ref('');
+const qrTvbox = ref('');
+const qrPortal = ref('');
+const qrRemote = ref('');
+
+const qrOf = async (text: string): Promise<string> => {
+  try {
+    return await QRCode.toDataURL(text || ' ', { errorCorrectionLevel: 'M', margin: 1, width: 168 });
+  } catch {
+    return '';
+  }
+};
+
+const refreshWebQrs = (): void => {
+  void qrOf(webUrl.value).then((s) => (qrWeb.value = s));
+  void qrOf(tvboxUrl.value).then((s) => (qrTvbox.value = s));
+  void qrOf(portalUrl.value).then((s) => (qrPortal.value = s));
+};
+
+const refreshRemoteQr = async (): Promise<void> => {
+  const text = remoteUrl.value;
+  if (!text) {
+    qrRemote.value = '';
+    return;
+  }
+  qrRemote.value = await qrOf(text);
+};
 
 /** 源选择浮层状态 */
 const showSourcePanel = ref(false);
@@ -414,6 +474,8 @@ const loadWebUrl = async (): Promise<void> => {
     // 网卡枚举失败时用回环地址兜底
   }
   webUrl.value = `http://${host}:${port}/`;
+  refreshWebQrs();
+  void refreshRemoteToken();
 };
 
 onMounted(async () => {
@@ -457,6 +519,16 @@ useTvOverlay({
   color: var(--tv-text-primary);
   font-size: var(--tv-font-body);
   user-select: none;
+}
+
+/* 行内地址二维码：扫码快捷打开 */
+.tv-setting-tip__qr {
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+  margin-left: auto;
+  border-radius: var(--tv-radius-sm);
+  background: #fff;
 }
 
 .tv-setting-block {

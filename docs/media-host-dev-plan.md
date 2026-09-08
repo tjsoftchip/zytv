@@ -23,7 +23,8 @@
 | M0-4 硬解真机初验 | ⏳ 待硬件 | S1 已覆盖本机 x86；N100/RK3588 需真机（含 V4L2） |
 | M0-5 部署文档 | ✅ | `docs/deploy-media-host.md`（docker / deb+systemd / NAS 三形态 + 机型对照初表） |
 | M1 本地影视库 + 刮削 | ✅ 功能收口（源管理/过滤/筛选/续播/字幕/纠错） | 剩真实目录端到端验证（需用户数据目录）；记录见下方各轮 |
-| M2a 播放引擎 | 🟡 M2a-1/2/3 完成（硬解 + 外置路由 + 健壮性） | 见下方 M2a 各记录；M2b（遥控/投屏/EPG）未开始 |
+| M2a 播放引擎 | ✅ M2a-1/2/3 完成（硬解 + 外置路由 + 健壮性） | 见下方 M2a 各记录 |
+| M2b 遥控/投屏/EPG | 🟡 M2b-1 手机遥控首版完成 | 见下方"M2b-1 记录"；M2b-2 CEC/红外、M2b-3 投屏收端、M2b-4 EPG 未开始 |
 
 **M1 首轮记录（2026-09-07，后端/数据层收口）**
 - 勘察修正：film/media 已内置 Kodi 式两级扫描 + **豆瓣 rexxar 刮削 + NFO 本地优先**（非 TMDB，比原设想更适合 CN）；`tbl_media`/crud 齐全；TV/桌面 Library 页已有海报墙雏形（其"源"= film site T5 概念，非持久化媒体源）
@@ -69,6 +70,15 @@
 - **音轨切换能力评估（结论：记档 backlog）**：artplayer 类型面无 audioTrack 切换 API、Chromium `<video>.audioTracks` 对本地多音轨支持差 → Chromium 链路音轨切换不可行；多音轨/直通场景统一走 M2a-2 外置播放器（mpv `--aid`）。不做 Chrome 内切换开发
 - 校验：vue-tsc/eslint 全绿；单测 27/27
 - M2a 三项收口；剩 M2b（手机遥控/CEC/投屏收端/EPG）
+
+**M2b-1 记录（手机遥控首版：WS 通道 + 配对 + 遥控页 + TV 桥接）**
+- 服务端 `RemoteControlService`（新）：`ws` 挂 `fastify.server` 于 `/remote/ws`——配对令牌（12 hex，`GET /remote/session` 下发、可轮换断开全部旧连）、角色分离（`role=tv` 单条长连 / `role=remote` 多条）、remote 的 key/text 事件中继给 tv；FastifyService start/stop 接线
+- 遥控 Web 页 `GET /remote?t=<令牌>`（v0 SSR 纯 HTML+JS，仿 legacy 无外部资源）：方向/OK/返回/菜单/音量± 触屏键 + 搜索文字输入；WS 断线自动重连；缺令牌给错误页
+- TV 端桥接：`tv/keymap.ts` 新增 `dispatchTvKey`（注入当前激活 handler）；新 `tv/remote.ts` role=tv WS 客户端（键事件 → dispatchTvKey、文本 → 逐字合成 keydown 供 TvSoftKeyboard 全局监听捕获；3s 自动重连），`main.ts` TV 分支启动
+- TV 设置页"手机遥控"入口：显示遥控地址 + 配对码 + 刷新配对码 chip（**二维码降级**：无 qrcode 依赖，先以地址+配对码可用，扫码体验记 backlog 待引入 qrcode 库）
+- **二维码升级（用户实测 web 遥控可用后提出）**：引入 `qrcode` 依赖（root workspace）；TV 设置页四个地址行（观影网址/TVBox 接入/极简门户/手机遥控）行内各附 128px 可扫二维码（`toDataURL` 生成，dataURL 缓存于 ref；webUrl 就绪与配对令牌刷新时联动重新生成），手机扫码直达对应地址/遥控页
+- 校验：vue-tsc/tsgo/eslint 全绿；单测 27/27
+- 待真机验证：手机同一局域网浏览器开遥控地址按键 → TV 焦点移动/确认/返回/音量；软键盘开启时手机输入文字上屏；M2b-2 CEC/红外与 M2b-3 投屏收端排后
 
 **未竟事项**（需硬件/环境）：CI 首次真跑（GitHub Actions 需仓库权限）、目标机型对照表实测回填、
 装机演练（M0 出口验收：干净机/容器白纸安装可用）。

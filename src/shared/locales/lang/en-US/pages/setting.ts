@@ -31,6 +31,8 @@ export default {
 
       portal:
         'Legacy portal: {0} (open it in the built-in browser of old TVs to browse and play sources on this machine)',
+      remote: 'Phone remote: open {0} on a phone in the same LAN to control the TV (pair code {1})',
+      remoteRefresh: 'Refresh code',
     },
   },
   nav: {
