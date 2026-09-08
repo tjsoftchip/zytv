@@ -10,6 +10,7 @@ import fastifySwaggerUi from '@fastify/swagger-ui';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { loggerService } from '@logger';
 import { configManager } from '@main/services/ConfigManager';
+import { remoteControlService } from '@main/services/RemoteControlService';
 import { Schema } from '@main/types/server';
 import { pathExist } from '@main/utils/file';
 import { isDev } from '@main/utils/systemInfo';
@@ -80,6 +81,9 @@ export class FastifyService {
       await this.registerPlugins(); // Register plugins
       await this.registerRoutes(); // Register routes
 
+      // 手机遥控 WS 通道（M2b-1）：注册 /remote/session 路由（须在 ready 前）
+      remoteControlService.attach(this.server);
+
       await this.server!.ready(); // Finalize server setup
       if (isDev || configManager.debug) this.server!.swagger(); // swagger documentation
       await this.server!.listen({ port: this.PORT, host: '0.0.0.0' });
@@ -95,6 +99,7 @@ export class FastifyService {
   public async stop(): Promise<boolean> {
     if (this.server) {
       try {
+        remoteControlService.close(); // 关闭手机遥控 WS
         this.server.server.close();
         await this.server.close();
         this.server = null;

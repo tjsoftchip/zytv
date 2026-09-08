@@ -134,6 +134,12 @@ export function setTvKeyHandler(handler: TvKeyHandler): () => void {
   };
 }
 
+/** 注入外部语义事件（手机遥控 WS 等）：转发给当前激活处理器（页面自定义或默认） */
+export function dispatchTvKey(event: TvKeyEvent): void {
+  const raw = { preventDefault: () => {}, key: '', code: '' } as unknown as KeyboardEvent;
+  activeHandler?.(event, raw);
+}
+
 function keydownListener(event: KeyboardEvent): void {
   const tvKey = toTvKey(event);
   if (tvKey === null) return;

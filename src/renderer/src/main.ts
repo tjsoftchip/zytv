@@ -6,6 +6,7 @@ import { dom as initDom } from '@/utils/setup';
 import { isTvMode } from '@/router';
 import { focusableDirective } from '@/tv/focusableDirective';
 import { installTvKeymap } from '@/tv/keymap';
+import { startRemoteControl } from '@/tv/remote';
 import App from './App.vue';
 import i18n from './locales';
 import router from './router';
@@ -19,6 +20,8 @@ if (isTvMode()) {
   import('@/style/tv-theme.less');
   document.body.classList.add('tv-mode');
   installTvKeymap();
+  // 手机遥控 WS 客户端（M2b-1）：手机扫码后按键/文本经服务端中继到这里
+  startRemoteControl();
   // ESC/返回键触发 tv:back 事件（见 keymap.ts），执行路由后退；已在 TV 首页时忽略
   window.addEventListener('tv:back', () => {
     if (router.currentRoute.value.path !== '/tv') {
