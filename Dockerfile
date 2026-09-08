@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
 #
-# zyfun Server 模式容器镜像
+# zyfun Server 模式容器镜像（M0-2：支持 multi-arch x64/arm64）
 #
 # 用法：
-#   docker build -t zyfun:server .
+#   docker buildx build --platform linux/amd64,linux/arm64 -t zyfun:server .
 #   docker run -d \
 #     --name zyfun \
 #     -p 9978:9978 \
@@ -13,6 +13,7 @@
 #
 # 浏览器访问 http://server:9978/ 即可使用 Web 前端。
 # API 调用需在请求头带 Authorization: Bearer your-secret。
+# 媒体直通（本地影视库 / 硬解）参考仓库根 docker-compose.yml 模板。
 #
 # 说明：
 # Electron 在 headless 模式下仍需要基础 X 库（libgtk、libnss）链接，
@@ -40,7 +41,8 @@ RUN pnpm install --frozen-lockfile
 
 # 再拷源码构建
 COPY . .
-RUN pnpm build:server
+# 构建期固定 VITE_API_PORT=9978 等变量（无 .env 时 Fastify 会绑随机端口，破坏 EXPOSE/健康检查）
+RUN cp .env.example .env && pnpm build:server
 
 # ===== Stage 2: 运行 =====
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime

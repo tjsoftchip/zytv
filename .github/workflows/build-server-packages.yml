@@ -1,0 +1,79 @@
+# Server 包双架构构建（M0-1，对应 docs/media-host-dev-plan.md §M0-1）
+#
+# 产出：zyfun Server 模式的 deb / AppImage（x64 + arm64），供 x86/arm64 小主机、NAS 安装。
+# 说明：
+# - arm64 走 GitHub 原生 arm64 runner（ubuntu-24.04-arm），不做 x64 宿主交叉（见计划 §3.3 S2 结论）；
+# - 触发方式为手动（workflow_dispatch），正式发版仍走 release.yml；本 workflow 聚焦 server 包工程化验证。
+# - electron-builder 需要 .env（VITE_API_PORT 等），先 cp .env.example .env（见 AGENTS.md）。
+
+name: Build Server Packages (x64 + arm64)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-server:
+    name: server-${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest # x64
+            arch: x64
+            build_command: pnpm build:linux:server:x64
+          - os: ubuntu-24.04-arm # 原生 arm64 runner
+            arch: arm64
+            build_command: pnpm build:linux:server:arm64
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node (from .node-version)
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.node-version'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+
+      - name: Cache pnpm dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pnpm-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare .env
+        run: cp .env.example .env
+
+      - name: Build server package (${{ matrix.arch }})
+        run: ${{ matrix.build_command }}
+
+      - name: List artifacts
+        run: ls -lh dist/ || ls -lh release/
+
+      - name: Upload server artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: zyfun-linux-server-${{ matrix.arch }}
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,58 @@
+# zyfun Server 部署模板（M0-2，对应 docs/media-host-dev-plan.md §M0-2）
+#
+# 用途：在 NAS / x86 小主机 / RK 盒子（装 Docker 的 Linux 基座）上常驻运行 zyfun Server。
+# 使用：
+#   1) 构建镜像（或改成 image: 仓库镜像）
+#      docker buildx build --platform linux/amd64,linux/arm64 -t zyfun:server .
+#   2) 起服务
+#      cp .env.example .env   # 填入 ZYFUN_API_TOKEN
+#      docker compose up -d
+#   3) 浏览器访问 http://<主机IP>:9978/ ，API 头带 Authorization: Bearer <token>
+#
+# 设备直通说明（可选，按需取消注释）：
+#   - /dev/dri：Intel/AMD VAAPI / RK V4L2 硬解入口（后续本地影视库硬解用）
+#   - /dev/snd：HDMI/声卡音频输出（KTV/直连电视场景）
+#   - /dev/input、/run/udev：遥控/键鼠与设备热插拔（后续 CEC/遥控守护用）
+#   镜像内用户已加入 video/audio 组；宿主机组号不同时用 group_add 补（见下）。
+#   网络：默认 bridge + 端口映射即可；如需 SSDP/DLNA/mDNS 自动发现（后续投屏收端/遥控发现），
+#   取消 network_mode: host 注释（同时去掉 ports，端口冲突自行处理）。
+
+services:
+  zyfun-server:
+    build:
+      context: .
+      # 可按需覆盖构建参数（默认 24）
+      args:
+        NODE_VERSION: '24'
+    image: zyfun:server
+    container_name: zyfun
+    restart: unless-stopped
+    # network_mode: host   # 需要 UPnP/SSDP/mDNS 自动发现时启用（同时移除下方 ports）
+    ports:
+      - '9978:9978'
+    environment:
+      - TZ=Asia/Shanghai
+      # 必填：API 访问令牌（也用于 Web 前端登录态）
+      - ZYFUN_API_TOKEN=${ZYFUN_API_TOKEN:-change-me}
+    volumes:
+      # 数据持久化：数据库 / 配置 / 日志
+      - zyfun-data:/var/lib/zyfun
+      # 可选：本地影视目录（供后续本地影视库 / KTV 扫描）
+      # - /path/to/media:/media:ro
+      # - /path/to/ktv:/ktv:ro
+    # ---- 可选：媒体设备直通（硬解 / 音频 / 遥控），按需取消注释 ----
+    # devices:
+    #   - /dev/dri:/dev/dri
+    #   - /dev/snd:/dev/snd
+    #   - /dev/input:/dev/input
+    # volumes:
+    #   - /run/udev:/run/udev:ro
+    # group_add:
+    #   - '44'   # video 组 gid（宿主机不同时调整）
+    #   - '29'   # audio 组 gid
+    # cap_add:
+    #   - SYS_ADMIN   # 仅 DRM master / CEC 等特殊场景需要
+    # security_opt: []
+
+volumes:
+  zyfun-data:

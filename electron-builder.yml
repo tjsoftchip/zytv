@@ -152,6 +152,10 @@ rpm:
   # Workaround for electron build issue on rpm package:
   # https://github.com/electron/forge/issues/3594
   fpm: ['--rpm-rpmbuild-define=_build_id_links none']
+
+# deb 安装后处理（M0-3）：数据目录 / 注册 zyfun-server systemd 单元（仅注册不自动启）/ 桌面缓存
+deb:
+  afterInstall: build/linux-deb-postinst.sh
 publish:
   provider: github
   owner: 'Hiram-Wong'
