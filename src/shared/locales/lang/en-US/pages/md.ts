@@ -13,6 +13,8 @@ const customPlayerMD = `> Dependent software path or env
 - Common player \`[modify path to suit]\`
   - PotPlayer(Window): \`C:\\Program Files (x86)\\PotPlayer\\PotPlayerMini64.exe\`
   - VLC(Window): \`C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe\`
+  - mpv(Linux): \`mpv\` (software-decodes every format — RMVB, DTS audio, etc.)
+  - ffplay(Linux): \`ffplay\` (ships with ffmpeg, same usage)
   - IINA(Mac): \`/Applications/IINA.app\`
   - VLC(Mac): \`/Applications/VLC.app\`
   - VLC(Linux): \`/usr/bin/vlc\``;

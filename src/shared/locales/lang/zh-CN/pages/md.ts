@@ -14,6 +14,8 @@ const customPlayerMD = `> 该功能依赖于系统命令, 可调用\`环境变�
 - 常见播放器\`[根据实际修改路径]\`
   - PotPlayer(Window): \`C:\\Program Files (x86)\\PotPlayer\\PotPlayerMini64.exe\`
   - VLC(Window): \`C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe\`
+  - mpv(Linux): \`mpv\`（可软解全格式：RMVB、DTS 音轨等内置播放器不支持的本地文件）
+  - ffplay(Linux): \`ffplay\`（ffmpeg 自带，用法同上）
   - IINA(Mac): \`/Applications/IINA.app\`
   - VLC(Mac): \`/Applications/VLC.app\`
   - VLC(Linux): \`/usr/bin/vlc\`

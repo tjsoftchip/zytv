@@ -35,7 +35,7 @@
 </template>
 <script setup lang="ts">
 import { APP_NAME } from '@shared/config/appInfo';
-import { SYSTEM_M3U8_AD_REMOVE_API } from '@shared/config/env';
+import { PREFIX_API, SYSTEM_M3U8_AD_REMOVE_API } from '@shared/config/env';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
@@ -91,6 +91,71 @@ const active = ref({
   aside: false,
   headerPin: false,
 });
+
+// ===== 本地媒体库旁挂字幕探测（srt/ass）：按视频路径查找同名文件，命中注入 artplayer =====
+const LOCAL_SUB_EXTS = ['srt', 'ass'] as const;
+const localSubCache = new Map<string, string>(); // videoUrl → subtitleUrl | ''
+
+const localFilePathOf = (url?: string): string => {
+  if (!url) return '';
+  try {
+    return new URL(url, window.location.origin).searchParams.get('path') ?? '';
+  } catch {
+    return '';
+  }
+};
+
+const injectLocalSubtitle = (subUrl: string, ext: 'srt' | 'ass', retries = 3): void => {
+  const ins = playerRef.value?.instance?.();
+  if (ins?.subtitle?.switch) {
+    try {
+      ins.subtitle.switch(subUrl, { type: ext });
+    } catch {
+      // 注入失败不影响播放
+    }
+    return;
+  }
+  // MultiPlayer 实例尚未就绪：延迟重试（换集/首集加载时常见）
+  if (retries > 0) {
+    setTimeout(injectLocalSubtitle, 500, subUrl, ext, retries - 1);
+  }
+};
+
+const probeLocalSubtitle = async (videoUrl: string): Promise<void> => {
+  const extra = storePlayer.data?.extra?.active;
+  if (!extra?.local) return;
+  const cached = localSubCache.get(videoUrl);
+  if (cached !== undefined) {
+    if (cached) injectLocalSubtitle(cached, cached.endsWith('.ass') ? 'ass' : 'srt');
+    return;
+  }
+  localSubCache.set(videoUrl, '');
+  const filePath = localFilePathOf(videoUrl);
+  if (!filePath) return;
+  const base = filePath.replace(/\.[^.\\/]+$/, '');
+  for (const ext of LOCAL_SUB_EXTS) {
+    const subUrl = `${PREFIX_API}/v1/file/stream?path=${encodeURIComponent(`${base}.${ext}`)}`;
+    try {
+      const resp = await fetch(subUrl, { headers: { Range: 'bytes=0-1' } });
+      if (!resp.ok) continue;
+      localSubCache.set(videoUrl, subUrl);
+      injectLocalSubtitle(subUrl, ext);
+      return;
+    } catch {
+      continue;
+    }
+  }
+};
+
+let lastProbedUrl = '';
+watch(
+  () => playerFormData.value.url,
+  (url) => {
+    if (!url || url === lastProbedUrl) return;
+    lastProbedUrl = url;
+    void probeLocalSubtitle(url);
+  },
+);
 
 const title = computed(() => {
   const type = storePlayer.type;

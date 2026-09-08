@@ -96,6 +96,17 @@
           <t-icon name="setting" />
         </div>
 
+        <!-- 旁挂字幕开关（仅本地媒体库会话有旁挂字幕概念） -->
+        <div
+          v-if="isLocalFile"
+          v-focusable="{ id: 'ctrl-subtitle' }"
+          class="tv-ctrl"
+          :class="[{ 'is-active': localSubtitleOn }]"
+          @click="toggleLocalSubtitle"
+        >
+          <t-icon name="subtitle" />
+        </div>
+
         <div v-if="flagList.length > 1" v-focusable="{ id: 'ctrl-source' }" class="tv-ctrl" @click="cycleSource">
           <t-icon name="swap" />
         </div>
@@ -219,6 +230,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { PREFIX_API } from '@shared/config/env';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { isPositiveFiniteNumber } from '@shared/modules/validate';
 import type { IDlnaDevice } from '@shared/types/dlna';
@@ -299,11 +311,18 @@ let lastResolved: { url: string; headers?: Record<string, string> } | null = nul
 /** 站点 key（播放历史的 relateId 存的是站点 key，与桌面端一致） */
 const siteKeyOf = (uuid?: string): string => tvStore.sources.find((site) => site.id === uuid)?.key ?? '';
 
+/** 本地媒体库直链会话的历史归属键（relateId；与站点 key 区分，视频 id 已隔离条目） */
+const LOCAL_RELATE_ID = 'local';
+
+/** 当前集是否本地媒体库直链（Detail from=library：uuid='' + local 标记） */
+const isLocalFile = computed(() => isFilm.value && !!session.value?.local);
+
 /** 当前集的续播基准：与历史记录同集时的上次观看进度（起播位置与保存兜底） */
 let episodeStartWatchTime = 0;
 
-/** 影视会话且站点/影片信息齐全时才持久化播放历史（直播/解析暂不写入） */
-const canPersistHistory = (): boolean => isFilm.value && !!session.value?.vodId && !!siteKeyOf(session.value.uuid);
+/** 影视会话（站点信息齐全，或本地媒体库直链）时才持久化播放历史（直播/解析暂不写入） */
+const canPersistHistory = (): boolean =>
+  isFilm.value && !!session.value?.vodId && (!!siteKeyOf(session.value.uuid) || isLocalFile.value);
 
 const {
   historyData,
@@ -313,7 +332,7 @@ const {
 } = useHistory({
   source: session,
   getQuery: (s) => ({
-    relateId: siteKeyOf(s?.uuid),
+    relateId: s?.local ? LOCAL_RELATE_ID : siteKeyOf(s?.uuid),
     videoId: s?.vodId ?? '',
     type: 1,
   }),
@@ -450,6 +469,79 @@ const onTimeUpdate = ({ currentTime: cur, duration: dur }: { currentTime: number
   }
 };
 
+/** 旁挂字幕（本地媒体库会话）：按当前集视频路径探测同名 .srt/.ass，命中注入 artplayer 原生字幕 */
+const LOCAL_SUB_EXTS = ['srt', 'ass'] as const;
+/** 已探测过的集：idx → 字幕 URL（''=确认无旁挂字幕），避免换集/重进重复探测 */
+const localSubCache = new Map<number, string>();
+
+/** 从本地文件直链（/v1/file/stream?path=…）还原绝对路径 */
+const localFilePathOf = (link?: string): string => {
+  if (!link) return '';
+  try {
+    return new URL(link, window.location.origin).searchParams.get('path') ?? '';
+  } catch {
+    return '';
+  }
+};
+
+const applyLocalSubtitle = (url: string, ext: 'srt' | 'ass'): void => {
+  try {
+    player()?.instance?.()?.subtitle?.switch?.(url, { type: ext });
+  } catch {
+    // 注入失败不影响播放
+  }
+};
+
+/** 旁挂字幕开关（本地媒体库会话；默认开） */
+const localSubtitleOn = ref(true);
+
+const toggleLocalSubtitle = (): void => {
+  localSubtitleOn.value = !localSubtitleOn.value;
+  showOsd(localSubtitleOn.value ? t('common.subtitleOn') : t('common.subtitleOff'), 1200);
+  try {
+    const ins = player()?.instance?.();
+    if (!ins?.subtitle) return;
+    if (localSubtitleOn.value) {
+      ins.subtitle.show?.();
+      // 恢复当前集字幕（缓存命中直接注入，否则交给下一集加载探测）
+      const idx = episodeIndex.value;
+      const cached = localSubCache.get(idx);
+      if (cached) applyLocalSubtitle(cached, cached.endsWith('.ass') ? 'ass' : 'srt');
+    } else {
+      ins.subtitle.hide?.();
+    }
+  } catch {
+    // 内核不支持即时显隐：开关在下一集加载时生效
+  }
+};
+
+const loadLocalSubtitle = async (idx: number): Promise<void> => {
+  if (!isLocalFile.value || !localSubtitleOn.value || idx < 0) return;
+  const cached = localSubCache.get(idx);
+  if (cached !== undefined) {
+    if (cached) applyLocalSubtitle(cached, cached.endsWith('.ass') ? 'ass' : 'srt');
+    return;
+  }
+  // 先占位，避免并发重复探测
+  localSubCache.set(idx, '');
+  const filePath = localFilePathOf(episodes.value[idx]?.link);
+  if (!filePath) return;
+  const base = filePath.replace(/\.[^.\\/]+$/, '');
+  for (const ext of LOCAL_SUB_EXTS) {
+    const subUrl = `${PREFIX_API}/v1/file/stream?path=${encodeURIComponent(`${base}.${ext}`)}`;
+    try {
+      // Range 0 字节探测存在性（正文由 artplayer 自行拉取解析）
+      const resp = await fetch(subUrl, { headers: { Range: 'bytes=0-1' } });
+      if (!resp.ok) continue;
+      localSubCache.set(idx, subUrl);
+      applyLocalSubtitle(subUrl, ext);
+      return;
+    } catch {
+      continue;
+    }
+  }
+};
+
 /**
  * 给播放器内核实例挂事件。
  *
@@ -472,6 +564,8 @@ const attachInstanceEvents = (): void => {
     // 音频轨正常 → 表现为"只有声音没有图像"且不触发 video:error，
     // 需要主动检查 videoWidth 并在多线路时自动切换。
     scheduleNoVideoCheck();
+    // 旁挂字幕（本地媒体库会话）：起播即探测当前集同名 srt/ass 并注入
+    void loadLocalSubtitle(episodeIndex.value);
   });
   ins.on?.('video:pause', () => {
     isPlaying.value = false;
@@ -490,7 +584,12 @@ const attachInstanceEvents = (): void => {
     if (switchingLine.value) return;
     clearLineTimeout();
     const total = episodes.value.length;
-    if (total <= 1) return;
+    if (total <= 1) {
+      // 单文件/本地直链：无线路可换——明确提示，避免静默白屏
+      // （文件被删/移动、格式不支持等都会走到这里）
+      showOsd(t('common.playError'), 4000);
+      return;
+    }
     const next = episodeIndex.value + 1;
     if (next < total) {
       switchingLine.value = true;
@@ -574,7 +673,7 @@ const switchLine = (delta: 1 | -1 = 1): void => {
   playIndex(next);
 };
 
-const loadEpisode = async (index: number): Promise<void> => {
+const loadEpisode = async (index: number, startFrom?: number): Promise<void> => {
   const s = session.value;
   if (!s) return;
   const ep = episodes.value[index];
@@ -596,10 +695,16 @@ const loadEpisode = async (index: number): Promise<void> => {
   switchingLine.value = false;
   clearNoVideoCheck();
 
-  // 同一集的历史进度作为起播基准（换集/首播则为 0）
+  // 同一集的历史进度作为起播基准（换集/首播则为 0）；
+  // startFrom（软硬解切换等就地重建场景）优先：以当前播放位置续播，避免从头开始
   const epKeyCurrent = `${ep.text}$${ep.link}`;
   const historyWatch = historyData.value?.videoIndex === epKeyCurrent ? Number(historyData.value?.watchTime) : 0;
-  episodeStartWatchTime = isPositiveFiniteNumber(historyWatch) ? historyWatch : 0;
+  episodeStartWatchTime =
+    typeof startFrom === 'number' && isPositiveFiniteNumber(startFrom)
+      ? startFrom
+      : isPositiveFiniteNumber(historyWatch)
+        ? historyWatch
+        : 0;
 
   const options: Partial<IMultiPlayerOptions> = {
     container: 'tv-player-mse',
@@ -671,8 +776,10 @@ const cycleRate = (): void => {
 const cycleDecode = (): void => {
   decodeSoft.value = !decodeSoft.value;
   const index = episodeIndex.value;
+  // 软/硬解切换会重建内核：就地重建时以当前播放位置续播（从头 1s 内则回退历史基准）
+  const resumeFrom = currentTime.value;
   showOsd(decodeSoft.value ? t('common.decodeSoft') : t('common.decodeAuto'));
-  loadEpisode(index);
+  loadEpisode(index, resumeFrom > 1 ? resumeFrom : undefined);
 };
 
 const cycleSource = (): void => {
@@ -1109,7 +1216,7 @@ onMounted(async () => {
   // 影视会话：预载持久化播放历史（选集/进度续播与回写都依赖它，须在首集起播前完成）
   if (s.type === 'film' && s.vodId) {
     await tvStore.ensureSites();
-    if (siteKeyOf(s.uuid)) await getPlayHistory();
+    if (siteKeyOf(s.uuid) || s?.local) await getPlayHistory();
   }
 
   await loadEpisode(episodeIndex.value);
@@ -1122,6 +1229,8 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  // 卸载时立即落盘播放进度（节流可能未触发），确保续播可用
+  if (canPersistHistory()) savePlayHistory();
   restoreHandler?.();
   window.removeEventListener('keyup', onSeekKeyUp);
   stopSeekLoop();

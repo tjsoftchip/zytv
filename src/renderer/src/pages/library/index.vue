@@ -306,7 +306,7 @@ const playEvent = async (item: IModels['media']) => {
         data: {
           info,
           extra: {
-            active: {},
+            active: { local: true },
             site: [],
           },
         },
@@ -320,6 +320,15 @@ const playEvent = async (item: IModels['media']) => {
 
     // 无站点（本地文件直链）：直接构造可播集数并播放
     if (isNil(site) || isObjectEmpty(site)) {
+      // 外置播放器（custom，如 mpv/ffplay）：本地文件直传路径——mpv 软解全格式，
+      // RMVB/DTS 等 Chromium 不支持的音视频格式由此兜底；进度续播交给播放器自身
+      // （mpv --watch-later）与内置窗口链路共用同一文件
+      const playerType = storePlayer.player.type;
+      const externalCmd = typeof storePlayer.player.external === 'string' ? storePlayer.player.external.trim() : '';
+      if (playerType === 'custom' && externalCmd) {
+        await bridge.callPlayer(externalCmd, item.path);
+        return;
+      }
       const streamUrl = `${PREFIX_API}/v1/file/stream?path=${encodeURIComponent(item.path)}`;
       const info = {
         vod_id: item.path,
@@ -335,7 +344,7 @@ const playEvent = async (item: IModels['media']) => {
         data: {
           info,
           extra: {
-            active: {},
+            active: { local: true },
             site: [],
           },
         },

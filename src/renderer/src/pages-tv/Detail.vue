@@ -203,6 +203,8 @@ const play = (episode: PlaySessionEpisode): void => {
     reverse: reverseOrder.value,
     vodId: vodId.value,
     pic: info.value.vod_pic || '',
+    // 本地媒体库直链会话标记（Player 据此放行历史写入/时间点断点续播）
+    local: libraryEntry.value,
   };
   router.push(`/tv/player?data=${buildPlayQuery(session)}`);
 };

@@ -155,6 +155,8 @@ export interface PlaySession {
   vodId?: string;
   /** 影片海报（写播放历史用） */
   pic?: string;
+  /** 本地媒体库直链会话（Detail from=library：uuid='' 但确为本地文件，放行历史写入/时间点续播） */
+  local?: boolean;
   /** 直播同源频道列表（直播播放界面上下键/确定键切换频道） */
   channels?: PlaySessionChannel[];
   /** 当前频道在 channels 中的下标 */

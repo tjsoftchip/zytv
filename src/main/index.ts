@@ -1,6 +1,7 @@
 // don't reorder this file, it's used to initialize the app data dir and
 // other which should be run before the main process is ready
 
+import { existsSync, readdirSync } from 'node:fs';
 import process from 'node:process';
 
 import { electronApp, optimizer } from '@electron-toolkit/utils';
@@ -35,6 +36,16 @@ import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer';
 import fixPath from 'fix-path';
 
 const logger = loggerService.withContext(LOG_MODULE.MAIN);
+
+/** Linux /dev/dri render 节点探测：存在才注入 VAAPI 硬解 feature（缺失自动降级软解） */
+const detectDriAvailable = (): boolean => {
+  try {
+    if (!existsSync('/dev/dri')) return false;
+    return readdirSync('/dev/dri').some((name) => name.startsWith('renderD'));
+  } catch {
+    return false;
+  }
+};
 
 // enable local crash reports
 crashReporter.start({
@@ -133,11 +144,21 @@ const setupApp = async () => {
     'EarlyEstablishGpuChannel', // early establish gpu channel
     'EstablishGpuChannelAsync', // early establish gpu channel
     'PlatformHEVCDecoderSupport', // HEVC video decoding support
-    'VaapiVideoDecoder', // VA-API video decoder
-    'UseMultiPlaneFormatForHardwareVideo', // Fix frame pool issue
-    'VaapiIgnoreDriverChecks', // Ignore driver compatibility check
     'CanvasOopRasterization', // Canvas OOP rasterization
   ];
+
+  /**
+   * Linux 硬解（VAAPI）：仅在硬件加速开启且 /dev/dri render 节点存在时注入。
+   * /dev/dri 缺失（容器/虚拟显卡/无 GPU 主机）自动降级软解——避免
+   * VaapiIgnoreDriverChecks 在无驱动环境下引发花屏/崩溃（M2a-1，软解兜底）。
+   */
+  if (isLinux && !disableHardwareAcceleration && detectDriAvailable()) {
+    enableFeatures.push(
+      'VaapiVideoDecoder', // VA-API video decoder (Intel/AMD)
+      'UseMultiPlaneFormatForHardwareVideo', // Fix frame pool issue
+      'VaapiIgnoreDriverChecks', // Ignore driver compatibility check
+    );
+  }
   app.commandLine.appendSwitch('enable-features', enableFeatures.join(','));
   app.commandLine.appendSwitch('ignore-certificate-errors'); // ignore certificate errors
   app.commandLine.appendSwitch('disable-web-security'); // disable web security

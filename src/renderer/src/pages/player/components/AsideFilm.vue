@@ -384,13 +384,13 @@ const { starData, getStarData, handleSwitchStar, resetStarData } = useStar({
 const { historyData, getHistoryData, throttleSaveHistory, resetHistoryData } = useHistory({
   source: infoConf,
   getQuery: (info) => ({
-    relateId: extraConf.value.active.key,
+    relateId: extraConf.value.active.key || (extraConf.value.active.local ? 'local' : ''),
     videoId: info.vod_id,
     type: 1,
   }),
   createDoc: (info) => ({
     type: 1,
-    relateId: extraConf.value.active.key,
+    relateId: extraConf.value.active.key || (extraConf.value.active.local ? 'local' : ''),
     siteSource: active.value.filmSource,
     playEnd: videoData.value.playEnd,
     videoId: info.vod_id,
@@ -995,10 +995,11 @@ const setup = async () => {
     type_name: key,
   }));
 
-  // 站点媒体（有 relateId）才读写收藏/历史：本地媒体库直链无站点，
-  // 查询会因缺少 relateId 被 moment schema 拒绝（400），故跳过
+  // 站点媒体（有 relateId）或本地媒体库直链（local 标记）才读写历史：
+  // 本地媒体库直链无站点 key，用 'local' 作为 relateId 与站点记录区分
   const hasSiteKey = !!extraConf.value?.active?.key;
-  if (hasSiteKey) {
+  const isLocalFile = !!extraConf.value?.active?.local;
+  if (hasSiteKey || isLocalFile) {
     await getHistoryData();
     if (historyData.value.siteSource && episode[historyData.value.siteSource]) {
       filmSource = historyData.value.siteSource;

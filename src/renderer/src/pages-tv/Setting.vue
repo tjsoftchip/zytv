@@ -85,6 +85,7 @@
 import { DATA_SIMPLE_TYPE } from '@shared/config/data';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { PLAYER_TYPE } from '@shared/config/setting';
+import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -298,6 +299,10 @@ const onItem = async (item: SettingItem): Promise<void> => {
     // 开机自启需要主进程注册/注销
     if (item.key === 'autoLaunch' && window.electron) {
       window.electron.ipcRenderer.invoke(IPC_CHANNEL.APP_AUTO_LAUNCH, newValue);
+    }
+    // 硬件加速开关在主进程启动阶段生效，重启后生效（与桌面端提示一致）
+    if (item.key === 'hardwareAcceleration') {
+      MessagePlugin.warning(t('pages.setting.message.effectReboot'));
     }
   } catch {
     // 设置失败静默
