@@ -80,10 +80,22 @@ export default {
 
   // Retrieves a paginated list of top-level records (movie/tv, excludes episode)
   // with optional keyword search and kind filter; tv rows carry episodeCount.
-  async page(orm: IOrm, schemas: ISchemas, page: number = 1, pageSize: number = 20, kw?: string, kind?: string) {
+  async page(
+    orm: IOrm,
+    schemas: ISchemas,
+    page: number = 1,
+    pageSize: number = 20,
+    kw?: string,
+    kind?: string,
+    siteId?: string,
+  ) {
     const conditions: SQLWrapper[] = [inArray(schemas.media.kind, [...TOP_KINDS])];
     if (kind && (kind === 'movie' || kind === 'tv')) {
       conditions.push(eq(schemas.media.kind, kind));
+    }
+    if (siteId) {
+      // 按源过滤：媒体源 / 影视站点 id（tbl_media.siteId 列，两种来源共用）
+      conditions.push(eq(schemas.media.siteId, siteId));
     }
     if (kw) {
       conditions.push(like(schemas.media.name, `%${kw}%`));

@@ -419,8 +419,8 @@ export class DbService {
         operater.media.removeByField(this.orm!, schemas, doc),
       set: (doc: Array<IModels['media']>) => operater.media.set(this.orm!, schemas, doc),
       clear: () => operater.media.clear(this.orm!, schemas),
-      page: (page: number = 1, pageSize: number = 20, kw?: string, kind?: string) =>
-        operater.media.page(this.orm!, schemas, page, pageSize, kw, kind),
+      page: (page: number = 1, pageSize: number = 20, kw?: string, kind?: string, siteId?: string) =>
+        operater.media.page(this.orm!, schemas, page, pageSize, kw, kind, siteId),
       episodesOf: (parentId: string) => operater.media.episodesOf(this.orm!, schemas, parentId),
       getTopLevelByIds: (ids: string[]) => operater.media.getTopLevelByIds(this.orm!, schemas, ids),
     };

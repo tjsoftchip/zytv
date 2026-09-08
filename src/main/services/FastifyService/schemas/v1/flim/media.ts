@@ -85,6 +85,7 @@ export const pageSchema = {
     Type.Object({
       kw: Type.String({ description: 'search keyword' }),
       kind: Type.String({ description: 'filter by kind: movie | tv' }),
+      siteId: Type.String({ description: 'filter by source siteId (media source / film site)' }),
       ...PageQuery,
     }),
   ),
