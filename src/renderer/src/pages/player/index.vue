@@ -252,7 +252,8 @@ const handlePlayerCreate = async (
   const player = storePlayer.player;
 
   if (player.type === 'custom') {
-    bridge.callPlayer(player.external, item.url);
+    // 携带分辨率链返回的 headers（Referer/UA 等），供 mpv 等外置播放器注入请求头
+    bridge.callPlayer(player.external, item.url, item.headers);
   } else {
     const finalItem: IMultiPlayerOptions = {
       ...item,

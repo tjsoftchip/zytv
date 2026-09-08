@@ -87,9 +87,9 @@ export const bridge = {
     return Promise.resolve(false);
   },
 
-  /** 打开外部播放器（Web 模式 no-op） */
-  callPlayer(_player: string, _url: string): Promise<void> {
-    if (isElectron) return ipcInvoke(IPC_CHANNEL.CALL_PLAYER, _player, _url);
+  /** 打开外部播放器（Web 模式 no-op）；headers 用于需 Referer/UA 校验的站点（mpv 等支持注入） */
+  callPlayer(_player: string, _url: string, _headers?: Record<string, any>): Promise<void> {
+    if (isElectron) return ipcInvoke(IPC_CHANNEL.CALL_PLAYER, _player, _url, _headers ?? {});
     return Promise.resolve();
   },
 
