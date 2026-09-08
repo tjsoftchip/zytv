@@ -39,6 +39,18 @@ export default {
     parseSource: '解析配置',
     ktv: 'KTV 配置',
     musicSource: '音乐配置',
+    mediaSource: '媒体库配置',
+  },
+
+  library: {
+    nameLabel: '源名称',
+    pathLabel: '目录路径',
+    pathHint: '本机已挂载目录（SMB/NFS 先系统挂载，再以本机目录添加）；扫描结果进入本地影视库',
+    typeLocal: '本机目录',
+    colPath: '路径',
+    colScanned: '最近扫描',
+    neverScanned: '未扫描',
+    scanOk: '扫描完成：共 {0} 个文件，刮削成功 {1}，失败 {2}',
   },
   music: {
     builtinTitle: '内置平台源',

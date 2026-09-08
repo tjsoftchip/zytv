@@ -39,6 +39,18 @@ export default {
     parseSource: '解析配置',
     ktv: 'KTV 配置',
     musicSource: '音樂配置',
+    mediaSource: '媒體庫配置',
+  },
+
+  library: {
+    nameLabel: '來源名稱',
+    pathLabel: '目錄路徑',
+    pathHint: '本機已掛載目錄（SMB/NFS 先系統掛載，再以本機目錄新增）；掃描結果進入本地影視庫',
+    typeLocal: '本機目錄',
+    colPath: '路徑',
+    colScanned: '最近掃描',
+    neverScanned: '未掃描',
+    scanOk: '掃描完成：共 {0} 個檔案，刮削成功 {1}，失敗 {2}',
   },
   music: {
     builtinTitle: '內建平台源',

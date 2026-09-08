@@ -539,6 +539,21 @@ body.tv-mode .tv-subtitle {
   background: var(--td-danger-color, #d54941);
 }
 
+/* 媒体库条目"纠错"入口：右下角小圆钮（改名重刮走 /v1/library/rescrape） */
+.tv-poster__fix {
+  position: absolute;
+  bottom: var(--tv-spacing-sm);
+  right: var(--tv-spacing-sm);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+}
+
 /**
  * 直播频道列表浮层（tvbox 式：确定键呼出，上下键选台，确认切台）
  */

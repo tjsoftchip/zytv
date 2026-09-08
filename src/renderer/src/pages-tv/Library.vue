@@ -6,13 +6,27 @@
         <span>{{ sourceName }}</span>
       </div>
 
+      <!-- 持久化媒体源：选择/新增/删除后扫描走 /v1/library/scan（M1 媒体源管理） -->
+      <div v-focusable="{ id: 'btn-msource' }" class="tv-chip" @click="openMSource">
+        <t-icon name="server" />
+        <span>{{ t('pages.library.mediaSource') }}</span>
+      </div>
+      <div v-if="activeMediaSource" class="tv-chip tv-chip--source">
+        {{ t('pages.library.mediaSource') }} · {{ activeMediaSource.name }}
+      </div>
+
       <div v-focusable="{ id: 'btn-dir' }" class="tv-chip" @click="openDirBrowser">
         <t-icon name="folder" />
         <span>{{ t('pages.library.dirPlaceholder') }}</span>
       </div>
       <div v-if="dir" class="tv-chip tv-chip--source">{{ dir }}</div>
 
-      <div v-focusable="{ id: 'btn-scan' }" class="tv-chip" :class="{ 'is-disabled': !dir }" @click="handleScan">
+      <div
+        v-focusable="{ id: 'btn-scan' }"
+        class="tv-chip"
+        :class="{ 'is-disabled': !dir && !activeMediaSource }"
+        @click="handleScan"
+      >
         <t-icon name="cloud-download" />
         <span>{{ t('pages.library.scan') }}</span>
       </div>
@@ -20,6 +34,25 @@
       <div v-focusable="{ id: 'btn-force' }" class="tv-chip" :class="[{ 'is-active': force }]" @click="force = !force">
         <t-icon name="refresh" />
         <span>{{ t('pages.library.forceRescan') }}</span>
+      </div>
+
+      <div
+        v-focusable="{ id: 'btn-kind-movie' }"
+        class="tv-chip"
+        :class="[{ 'is-active': kindFilter === 'movie' }]"
+        @click="toggleKind('movie')"
+      >
+        <t-icon name="film" />
+        <span>{{ t('pages.library.movieKind') }}</span>
+      </div>
+      <div
+        v-focusable="{ id: 'btn-kind-tv' }"
+        class="tv-chip"
+        :class="[{ 'is-active': kindFilter === 'tv' }]"
+        @click="toggleKind('tv')"
+      >
+        <t-icon name="tv" />
+        <span>{{ t('pages.library.tvKind') }}</span>
       </div>
 
       <div v-focusable="{ id: 'btn-search' }" class="tv-chip" @click="openSearch">
@@ -52,6 +85,9 @@
               @click.stop="handleDelItem(item)"
             >
               <t-icon :name="confirmDelId === item.id ? 'check' : 'delete'" />
+            </div>
+            <div v-focusable="{ id: `item-fix-${idx}` }" class="tv-poster__fix" @click.stop="openFixItem(item)">
+              <t-icon name="edit-1" />
             </div>
           </div>
           <div class="tv-poster__name">{{ item.name }}</div>
@@ -95,6 +131,47 @@
             @click="changeSource(site)"
           >
             {{ site.name }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 媒体源管理浮层：列表选中为当前扫描源 / 新增（目录浏览）/ 两步确认删除 -->
+    <div v-if="showMSource" class="tv-overlay">
+      <div class="tv-overlay__panel">
+        <div class="tv-subtitle">{{ t('pages.library.mediaSourceManage') }}</div>
+        <div class="tv-source-panel">
+          <div v-if="!mediaSources.length" class="tv-empty">{{ t('pages.library.mediaSourceEmpty') }}</div>
+          <div
+            v-for="(src, sIdx) in mediaSources"
+            :key="src.id"
+            v-focusable="{ id: `ms-${sIdx}` }"
+            class="tv-source-item"
+            :class="[{ 'is-active': activeMediaSource?.id === src.id }]"
+            @click="selectMSource(src)"
+          >
+            {{ src.name }} · {{ src.path }}
+          </div>
+        </div>
+        <div class="tv-dir-actions">
+          <div v-focusable="{ id: 'ms-add' }" class="tv-chip is-primary" @click="addMSource">
+            <t-icon name="plus" />
+            <span>{{ t('pages.library.addMediaSource') }}</span>
+          </div>
+          <div
+            v-focusable="{ id: 'ms-del' }"
+            class="tv-chip"
+            :class="[{ 'is-active': delMSourceConfirm }]"
+            @click="delMSource"
+          >
+            <t-icon :name="delMSourceConfirm ? 'check' : 'delete'" />
+            <span>{{
+              delMSourceConfirm ? t('pages.library.confirmDelSource') : t('pages.library.delMediaSource')
+            }}</span>
+          </div>
+          <div v-focusable="{ id: 'ms-cancel' }" class="tv-chip" @click="closeMSource">
+            <t-icon name="close" />
+            <span>{{ t('common.cancel') }}</span>
           </div>
         </div>
       </div>
@@ -150,11 +227,19 @@ import { PREFIX_API } from '@shared/config/env';
 import { SITE_TYPE } from '@shared/config/film';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import type { IModels } from '@shared/types/db';
+import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import { delMedia, fetchMediaPage, fetchSiteActive, scanMedia } from '@/api/film';
+import {
+  addLibrarySource,
+  delLibrarySources,
+  fetchLibrarySources,
+  rescrapeLibraryMedia,
+  scanLibrarySource,
+} from '@/api/library';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import { useTvOverlay } from '@/tv/useTvOverlay';
@@ -192,17 +277,122 @@ const loading = ref(false);
 const scanning = ref(false);
 /** 强制重新刮削：忽略 nfo/DB 缓存，全部重新豆瓣刮削 */
 const force = ref(false);
+/** 列表媒体类型筛选：''=全部 / movie / tv（与站点/媒体源筛选叠加） */
+const kindFilter = ref('' as '' | 'movie' | 'tv');
+
+const toggleKind = (kind: 'movie' | 'tv'): void => {
+  kindFilter.value = kindFilter.value === kind ? '' : kind;
+  page.value = 1;
+  load();
+};
 const showSource = ref(false);
 const showKeyboard = ref(false);
 const keyboardInitial = ref('');
 /** 当前软键盘用途：dir=输入目录 / search=搜索 */
-const keyboardMode = ref<'dir' | 'search'>('dir');
+const keyboardMode = ref<'dir' | 'search' | 'rename'>('dir');
 /** 目录浏览浮层状态 */
 const showDirBrowser = ref(false);
 const dirBrowserPath = ref('');
 const dirBrowserList = ref<Array<{ name: string; path: string }>>([]);
+interface IMediaSourceRow {
+  id: string;
+  name: string;
+  path: string;
+  isActive?: boolean;
+  createdAt?: number;
+}
+
+/** 持久化媒体源列表（/v1/library/source） */
+const mediaSources = ref<IMediaSourceRow[]>([]);
+const showMSource = ref(false);
+const activeMediaSource = ref<IMediaSourceRow | null>(null);
+/** 删除当前源的两步确认 */
+const delMSourceConfirm = ref(false);
+let mDelTimer: number | undefined;
+/** 目录浏览当前用途：新增媒体源（确认后写库）或仅作本次扫描目录 */
+const addSourceMode = ref(false);
+
+const resetMSourceDel = (): void => {
+  delMSourceConfirm.value = false;
+  if (mDelTimer !== undefined) {
+    window.clearTimeout(mDelTimer);
+    mDelTimer = undefined;
+  }
+};
+
+const loadMSources = async (): Promise<void> => {
+  try {
+    const resp = await fetchLibrarySources();
+    mediaSources.value = isArray(resp) ? resp : [];
+  } catch {
+    // 拉取失败保持现状
+  }
+};
+
+const openMSource = async (): Promise<void> => {
+  showMSource.value = true;
+  resetMSourceDel();
+  if (!mediaSources.value.length) await loadMSources();
+  requestAnimationFrame(() => focusTo(mediaSources.value.length ? 'ms-0' : 'ms-add'));
+};
+
+const closeMSource = (): void => {
+  showMSource.value = false;
+  resetMSourceDel();
+  requestAnimationFrame(() => focusTo('btn-msource'));
+};
+
+/** 选中媒体源：作为当前扫描目标并关闭浮层（扫描走 /v1/library/scan） */
+const selectMSource = (src: IMediaSourceRow): void => {
+  activeMediaSource.value = src;
+  closeMSource();
+  requestAnimationFrame(() => focusTo('btn-scan'));
+};
+
+/** 新增媒体源：打开目录浏览，确认后进入新增模式写入 mediaSources */
+const addMSource = (): void => {
+  addSourceMode.value = true;
+  openDirBrowser();
+};
+
+/** 目录确认（新增模式）：写入持久化源并选中 */
+const createMediaSource = async (path: string): Promise<void> => {
+  const seg = path.replace(/[\\/]+$/, '').split(/[\\/]/);
+  const name = seg.pop() || path;
+  try {
+    const doc = await addLibrarySource({ name, type: 'local', path });
+    if (doc && typeof doc.id === 'string') {
+      activeMediaSource.value = { id: doc.id, name: doc.name ?? name, path: doc.path ?? path };
+    }
+    await loadMSources();
+  } catch {
+    // 新增失败：保持现状（目录浏览已关闭）
+  }
+};
+
+/** 删除当前媒体源：两步确认防误触 */
+const delMSource = async (): Promise<void> => {
+  if (!activeMediaSource.value) return;
+  if (!delMSourceConfirm.value) {
+    delMSourceConfirm.value = true;
+    mDelTimer = window.setTimeout(resetMSourceDel, 3000);
+    return;
+  }
+  resetMSourceDel();
+  try {
+    await delLibrarySources([activeMediaSource.value.id]);
+  } catch {
+    // 删除失败保持选中
+  }
+  activeMediaSource.value = null;
+  await loadMSources();
+  requestAnimationFrame(() => focusTo('btn-msource'));
+};
+
 /** 单条删除两步确认：记录待确认删除的条目 id（Kodi 式） */
 const confirmDelId = ref('');
+/** 纠错目标条目 id（rename 键盘确认后单条改名重刮） */
+const fixTargetId = ref('');
 let delConfirmTimer: number | undefined;
 
 const resetDelConfirm = (): void => {
@@ -238,6 +428,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   resetDelConfirm();
+  resetMSourceDel();
 });
 
 /** 站点列表：仅展示 T5 类型源 */
@@ -267,6 +458,9 @@ const load = async (): Promise<void> => {
       pageNum: page.value,
       pageSize: PAGE_SIZE,
       kw: keyword.value.trim() || undefined,
+      // 已选媒体源 → 只看该源入库条目（siteId=源 id）；未选 → 全库
+      siteId: activeMediaSource.value?.id || undefined,
+      kind: kindFilter.value || undefined,
     });
     const list = resp?.list ?? [];
     items.value = list.map((item: any) => ({
@@ -305,6 +499,14 @@ const changeSource = async (site: SiteItem): Promise<void> => {
     await tvStore.setActive(site.id, site.name);
   }
   requestAnimationFrame(() => focusTo('btn-scan'));
+};
+
+/** 打开纠错键盘：输入正确片名 → 确认后单条改名重刮（POST /v1/library/rescrape） */
+const openFixItem = (item: TvFilmItem): void => {
+  fixTargetId.value = item.id;
+  keyboardMode.value = 'rename';
+  keyboardInitial.value = item.name || '';
+  showKeyboard.value = true;
 };
 
 const openSearch = (): void => {
@@ -353,10 +555,17 @@ const dirBrowserUp = async (): Promise<void> => {
   requestAnimationFrame(() => focusTo(dirBrowserList.value.length ? 'dir-0' : 'dir-up'));
 };
 
-/** 选中当前浏览目录作为扫描目录 */
-const dirBrowserConfirm = (): void => {
-  dir.value = dirBrowserPath.value;
+/** 选中当前浏览目录：新增媒体源模式 → 写入持久化源；否则作为本次扫描目录 */
+const dirBrowserConfirm = async (): Promise<void> => {
+  const picked = dirBrowserPath.value;
   closeDirBrowser();
+  if (addSourceMode.value) {
+    addSourceMode.value = false;
+    if (picked) await createMediaSource(picked);
+    requestAnimationFrame(() => focusTo('btn-msource'));
+    return;
+  }
+  dir.value = picked;
   requestAnimationFrame(() => focusTo('btn-scan'));
 };
 
@@ -376,22 +585,52 @@ useTvOverlay({
 
 const onKeyboardInput = (value: string): void => {
   if (keyboardMode.value === 'dir') dir.value = value;
-  else keyword.value = value;
+  else if (keyboardMode.value === 'search') keyword.value = value;
+  // rename：输入内容仅在确认时用于重刮检索
 };
 
-const onKeyboardConfirm = (value: string): void => {
+const onKeyboardConfirm = async (value: string): Promise<void> => {
   showKeyboard.value = false;
   if (keyboardMode.value === 'dir') {
     dir.value = value;
     requestAnimationFrame(() => focusTo('btn-scan'));
-  } else {
-    keyword.value = value.trim();
-    page.value = 1;
-    load();
+    return;
   }
+  if (keyboardMode.value === 'rename') {
+    const targetId = fixTargetId.value;
+    fixTargetId.value = '';
+    if (targetId) {
+      try {
+        const resp: any = await rescrapeLibraryMedia(targetId, value);
+        if (resp?.isScraped) MessagePlugin.success(`${t('common.success')}：${resp?.name ?? ''}`);
+        else MessagePlugin.warning(t('pages.library.fixFail'));
+      } catch (error) {
+        MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+      }
+      await load();
+    }
+    requestAnimationFrame(() => focusTo(items.value.length ? 'item-0' : 'btn-source'));
+    return;
+  }
+  keyword.value = value.trim();
+  page.value = 1;
+  load();
 };
 
 const handleScan = async (): Promise<void> => {
+  // 已选持久化媒体源 → 走 /v1/library/scan（源 id 作 siteId，成功后服务端回写 lastScannedAt）
+  if (activeMediaSource.value?.id) {
+    scanning.value = true;
+    try {
+      await scanLibrarySource(activeMediaSource.value.id, force.value);
+      page.value = 1;
+      keyword.value = '';
+      await load();
+    } finally {
+      scanning.value = false;
+    }
+    return;
+  }
   if (!dir.value) return;
 
   scanning.value = true;
@@ -416,6 +655,17 @@ useTvOverlay({
   closedId: 'btn-scan',
   onClose: () => {
     showSource.value = false;
+  },
+});
+
+// 媒体源浮层：焦点/back 同上；关闭时清理删除两步确认
+useTvOverlay({
+  visible: showMSource,
+  openedId: 'ms-0',
+  closedId: 'btn-msource',
+  onClose: () => {
+    showMSource.value = false;
+    resetMSourceDel();
   },
 });
 </script>

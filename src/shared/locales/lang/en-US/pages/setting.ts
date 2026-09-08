@@ -41,6 +41,19 @@ export default {
     parseSource: 'Parse Config',
     ktv: 'KTV Config',
     musicSource: 'Music Config',
+    mediaSource: 'Media Library',
+  },
+
+  library: {
+    nameLabel: 'Source name',
+    pathLabel: 'Folder path',
+    pathHint:
+      'A folder mounted on this machine (mount SMB/NFS first, then add it as a local folder). Scans go into the local media library.',
+    typeLocal: 'Local folder',
+    colPath: 'Path',
+    colScanned: 'Last scanned',
+    neverScanned: 'Never',
+    scanOk: 'Scan done: {0} files, {1} scraped, {2} failed',
   },
   music: {
     builtinTitle: 'Built-in Sources',
