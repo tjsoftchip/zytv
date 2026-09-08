@@ -77,6 +77,39 @@ export interface IMusicFreeRuntime {
   getLyric: (song: IMusicSong) => Promise<IMusicLyric>;
 }
 
+/**
+ * 原始 MusicItem 服务端缓存（platform:id → item）。搜索时写入，取流/歌词时回传完整
+ * 字段（aid/bvid/cid/primaryKey 等 MusicFree 扩展字段）——play 请求只带 source+id，
+ * raw 无法经 HTTP 回传，只能靠本缓存。上限 + FIFO 淘汰防内存膨胀。
+ */
+const RAW_ITEM_CACHE = new Map<string, IMusicFreeItem>();
+const RAW_ITEM_CACHE_MAX = 2000;
+
+function rememberRawItem(platform: string, id: string, item: IMusicFreeItem): void {
+  const key = `${platform}:${id}`;
+  RAW_ITEM_CACHE.set(key, item);
+  if (RAW_ITEM_CACHE.size > RAW_ITEM_CACHE_MAX) {
+    const oldest = RAW_ITEM_CACHE.keys().next().value;
+    if (oldest) RAW_ITEM_CACHE.delete(oldest);
+  }
+}
+
+function getRawItem(platform: string, id: string): IMusicFreeItem | undefined {
+  return RAW_ITEM_CACHE.get(`${platform}:${id}`);
+}
+
+/**
+ * lx 音质档位 → MusicFree 插件 quality。MusicFree 协议 quality 语义为
+ * low/standard/high/super（官方示例插件按此 switch 取值），与 lx 的 128k/320k/flac/wav
+ * 体系不同，直传会让 switch 落空导致插件拿不到播放地址。
+ */
+const QUALITY_TO_MUSICFREE: Record<MusicQuality, string> = {
+  '128k': 'standard',
+  '320k': 'high',
+  flac: 'super',
+  wav: 'super',
+};
+
 /** 简易 axios 兼容（仅 get/post/request，基于 undici fetch），供插件 require('axios') */
 function createAxiosShim() {
   const baseFetch = async (
@@ -211,6 +244,8 @@ export async function initMusicFreeRuntime(script: string): Promise<IMusicFreeRu
     }
     const raw = await plugin.search(keyword, page, 'music');
     const list = Array.isArray(raw) ? raw : (raw?.data ?? []);
+    // 缓存原始 MusicItem：取流/歌词回传完整字段（aid/bvid/cid 等），play 请求只带 id
+    for (const item of list) rememberRawItem(platform, String(item.id), item);
     return {
       list: list.map(toSong),
       total: 0,
@@ -223,11 +258,35 @@ export async function initMusicFreeRuntime(script: string): Promise<IMusicFreeRu
     if (typeof plugin.getMediaSource !== 'function') {
       throw new TypeError(`插件 ${platform} 未实现 getMediaSource`);
     }
-    // 用已带 url 的项直取；否则由 id 构造最小 item（大多数插件凭 id 即可解析）
-    const item: IMusicFreeItem = { id: song.id, title: song.name, artist: song.singer, album: song.albumName };
-    const result = await plugin.getMediaSource(item, quality);
+    // 优先回传搜索时缓存的原始 MusicItem（含 aid/bvid/cid 等扩展字段）；未命中回退最小 item
+    const cached = getRawItem(platform, song.id);
+    const item: IMusicFreeItem = cached ?? {
+      id: song.id,
+      title: song.name,
+      artist: song.singer,
+      album: song.albumName,
+    };
+    // lx 音质 → MusicFree quality 映射；映射档不可用（抛错/无 url）时回退 standard
+    const mapped = QUALITY_TO_MUSICFREE[quality] ?? 'super';
+    let result: { url?: string; headers?: Record<string, string> } | undefined;
+    let lastError: Error | undefined;
+    try {
+      result = await plugin.getMediaSource(item, mapped);
+    } catch (error) {
+      lastError = error as Error;
+    }
+    if (!result?.url && mapped !== 'standard') {
+      try {
+        result = await plugin.getMediaSource(item, 'standard');
+      } catch (error) {
+        lastError ??= error as Error;
+      }
+    }
     const url = result?.url ?? (song as IMusicSong & { url?: string }).url;
-    if (!url) throw new Error(`插件 ${platform} 未返回播放地址`);
+    if (!url) {
+      if (lastError) throw lastError;
+      throw new Error(`插件 ${platform} 未返回播放地址`);
+    }
     const headers = result?.headers && Object.keys(result.headers).length ? result.headers : undefined;
     return { url, quality, headers };
   };
@@ -236,7 +295,9 @@ export async function initMusicFreeRuntime(script: string): Promise<IMusicFreeRu
     if (typeof plugin.getLyric !== 'function') {
       return { lyric: '' };
     }
-    const item: IMusicFreeItem = { id: song.id, title: song.name, artist: song.singer };
+    // 与取流一致：优先回传缓存中的原始 MusicItem
+    const cached = getRawItem(platform, song.id);
+    const item: IMusicFreeItem = cached ?? { id: song.id, title: song.name, artist: song.singer };
     const result = await plugin.getLyric(item);
     return { lyric: result?.rawLrc ?? '', tlyric: null, rlyric: null };
   };
