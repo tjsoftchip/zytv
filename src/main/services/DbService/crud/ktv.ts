@@ -40,6 +40,9 @@ export default {
           durationSecs: doc.durationSecs,
           size: doc.size,
           mtime: doc.mtime,
+          hasVideo: doc.hasVideo,
+          audioTrackCount: doc.audioTrackCount,
+          subtitleTrackCount: doc.subtitleTrackCount,
         },
       });
     return await this.getByPath(orm, schemas, doc.path);

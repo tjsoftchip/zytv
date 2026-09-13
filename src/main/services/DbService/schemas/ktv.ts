@@ -17,6 +17,10 @@ export const ktvSongs = sqliteTable(
     durationSecs: real('durationSecs').default(0),
     size: integer('size').default(0),
     mtime: integer('mtime').default(0),
+    // 流信息（KTV 视频源判定）：有视频轨=视频源（mpv 播放，可切伴音/原声/字幕）；无=纯音频
+    hasVideo: integer('hasVideo', { mode: 'boolean' }).default(false),
+    audioTrackCount: integer('audioTrackCount').default(0),
+    subtitleTrackCount: integer('subtitleTrackCount').default(0),
     isAnalyzed: integer('isAnalyzed', { mode: 'boolean' }).default(false),
     language: text('language'),
     transcriptSource: text('transcriptSource'),

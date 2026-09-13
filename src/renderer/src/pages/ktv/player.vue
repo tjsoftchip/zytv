@@ -31,28 +31,52 @@
         </t-button>
       </span>
       <span class="spacer" />
-      <!-- 播放位置：本地（浏览器出声）/ 服务器（服务器声卡，点歌机场景） -->
-      <t-radio-group v-model="playLocation" variant="default-filled" size="small" @change="onPlayLocationChange">
+      <!-- 播放位置：本地（浏览器出声）/ 服务器（服务器声卡，点歌机场景）。视频源由 mpv 直接播放，无需切换 -->
+      <t-radio-group
+        v-if="!isVideoSong"
+        v-model="playLocation"
+        variant="default-filled"
+        size="small"
+        @change="onPlayLocationChange"
+      >
         <t-radio-button value="local">{{ t('pages.ktv.playLocationLocal') }}</t-radio-button>
         <t-radio-button value="server">{{ t('pages.ktv.playLocationServer') }}</t-radio-button>
       </t-radio-group>
       <span class="spacer" />
-      <!-- 人声/伴奏切换（音轨开关式：切换保留播放进度，不重头） -->
-      <t-radio-group v-model="trackMode" variant="default-filled" size="small" @change="onTrackModeChange">
+      <!-- 人声/伴奏切换（音轨开关式：切换保留播放进度，不重头）。
+           视频源（KTV mp4）改走容器内多音轨：伴音/原声切换 + 内嵌歌词字幕开关 -->
+      <template v-if="isVideoSong">
+        <span class="shift-control">
+          <t-button variant="outline" size="small" @click="cycleMpvAudio">
+            <template #icon><t-icon name="music" /></template>
+            {{ mpvAudioLabel }}
+          </t-button>
+        </span>
+        <span class="shift-control">
+          <t-button variant="outline" size="small" :theme="mpvSubOn ? 'success' : 'default'" @click="toggleMpvSub">
+            <template #icon><t-icon :name="mpvSubOn ? 'text' : 'text-recognition'" /></template>
+            {{ mpvSubOn ? t('pages.ktv.subtitleOn') : t('pages.ktv.subtitleOff') }}
+          </t-button>
+        </span>
+      </template>
+      <t-radio-group v-else v-model="trackMode" variant="default-filled" size="small" @change="onTrackModeChange">
         <t-radio-button value="instrumental">伴奏</t-radio-button>
         <t-radio-button value="vocals">原声</t-radio-button>
         <t-radio-button value="original">原曲</t-radio-button>
       </t-radio-group>
       <span class="spacer" />
-      <span class="shift-control">
-        变调
-        <t-select v-model="keyOffset" class="shift-select" :options="keyOptions" size="small" :disabled="shifting" />
-      </span>
-      <span class="shift-control">
-        变速
-        <t-select v-model="tempo" class="shift-select" :options="tempoOptions" size="small" :disabled="shifting" />
-      </span>
-      <span v-if="shifting" class="shift-loading">变调变速生成中…</span>
+      <!-- 变调/变速基于 stems 分离产物，视频源不适用（mpv 直出原文件） -->
+      <template v-if="!isVideoSong">
+        <span class="shift-control">
+          变调
+          <t-select v-model="keyOffset" class="shift-select" :options="keyOptions" size="small" :disabled="shifting" />
+        </span>
+        <span class="shift-control">
+          变速
+          <t-select v-model="tempo" class="shift-select" :options="tempoOptions" size="small" :disabled="shifting" />
+        </span>
+        <span v-if="shifting" class="shift-loading">变调变速生成中…</span>
+      </template>
       <!-- 麦克风监听（实时音准比对） -->
       <t-tooltip :content="micTip" placement="top">
         <t-button variant="outline" size="small" :theme="micOn ? 'success' : 'default'" @click="toggleMic">
@@ -175,46 +199,59 @@
       <div v-focusable="{ id: 'tv-fwd' }" class="tv-bar-btn" title="快进 10s" @click="seekBy(10)">
         <t-icon name="chevron-right-double" />
       </div>
-      <div v-focusable="{ id: 'tv-track' }" class="tv-bar-btn" @click="cycleTrackMode">
+      <div
+        v-focusable="{ id: 'tv-track' }"
+        class="tv-bar-btn"
+        @click="isVideoSong ? cycleMpvAudio() : cycleTrackMode()"
+      >
         <t-icon name="music" />
-        <span>{{ trackModeLabel }}</span>
+        <span>{{ isVideoSong ? mpvAudioLabel : trackModeLabel }}</span>
+      </div>
+      <!-- 视频源：内嵌歌词字幕开关（mpv sid） -->
+      <div v-if="isVideoSong" v-focusable="{ id: 'tv-sub' }" class="tv-bar-btn" @click="toggleMpvSub">
+        <t-icon :name="mpvSubOn ? 'text' : 'text-recognition'" />
+        <span>{{ mpvSubOn ? t('pages.ktv.subtitleOn') : t('pages.ktv.subtitleOff') }}</span>
       </div>
       <div v-focusable="{ id: 'tv-mode' }" class="tv-bar-btn" @click="cyclePlayMode">
         <t-icon :name="playModeIcon" />
         <span>{{ playModeLabel }}</span>
       </div>
-      <!-- 变调/变速步进（与桌面 t-select 共用 keyOffset/tempo，watch 自动生效） -->
-      <div class="tv-bar-group">
-        <span class="tv-bar-group__label">{{ t('pages.ktv.shiftKey') }}</span>
-        <div
-          v-focusable="{ id: 'tv-key-minus' }"
-          class="tv-bar-btn tv-bar-btn--step"
-          :class="{ 'is-disabled': shifting }"
-          @click="stepKeyOffset(-1)"
-        >
-          −
+      <!-- 变调/变速步进（与桌面 t-select 共用 keyOffset/tempo，watch 自动生效）；视频源不适用 -->
+      <template v-if="!isVideoSong">
+        <div class="tv-bar-group">
+          <span class="tv-bar-group__label">{{ t('pages.ktv.shiftKey') }}</span>
+          <div
+            v-focusable="{ id: 'tv-key-minus' }"
+            class="tv-bar-btn tv-bar-btn--step"
+            :class="{ 'is-disabled': shifting }"
+            @click="stepKeyOffset(-1)"
+          >
+            −
+          </div>
+          <span class="tv-bar-group__value">{{ keyOffsetLabel }}</span>
+          <div
+            v-focusable="{ id: 'tv-key-plus' }"
+            class="tv-bar-btn tv-bar-btn--step"
+            :class="{ 'is-disabled': shifting }"
+            @click="stepKeyOffset(1)"
+          >
+            +
+          </div>
         </div>
-        <span class="tv-bar-group__value">{{ keyOffsetLabel }}</span>
-        <div
-          v-focusable="{ id: 'tv-key-plus' }"
-          class="tv-bar-btn tv-bar-btn--step"
-          :class="{ 'is-disabled': shifting }"
-          @click="stepKeyOffset(1)"
-        >
-          +
+        <div class="tv-bar-group">
+          <span class="tv-bar-group__label">{{ t('pages.ktv.shiftTempo') }}</span>
+          <div v-focusable="{ id: 'tv-tempo-minus' }" class="tv-bar-btn tv-bar-btn--step" @click="stepTempo(-0.1)">
+            −
+          </div>
+          <span class="tv-bar-group__value">{{ tempoLabel }}</span>
+          <div v-focusable="{ id: 'tv-tempo-plus' }" class="tv-bar-btn tv-bar-btn--step" @click="stepTempo(0.1)">+</div>
         </div>
-      </div>
-      <div class="tv-bar-group">
-        <span class="tv-bar-group__label">{{ t('pages.ktv.shiftTempo') }}</span>
-        <div v-focusable="{ id: 'tv-tempo-minus' }" class="tv-bar-btn tv-bar-btn--step" @click="stepTempo(-0.1)">−</div>
-        <span class="tv-bar-group__value">{{ tempoLabel }}</span>
-        <div v-focusable="{ id: 'tv-tempo-plus' }" class="tv-bar-btn tv-bar-btn--step" @click="stepTempo(0.1)">+</div>
-      </div>
+      </template>
       <div v-focusable="{ id: 'tv-queue' }" class="tv-bar-btn" @click="toggleQueuePanel">
         <t-icon name="view-list" />
       </div>
-      <!-- 播放位置切换（本地 ⇄ 服务器声卡） -->
-      <div v-focusable="{ id: 'tv-location' }" class="tv-bar-btn" @click="cyclePlayLocation">
+      <!-- 播放位置切换（本地 ⇄ 服务器声卡）；视频源由 mpv 直接在本机出声，无需切换 -->
+      <div v-if="!isVideoSong" v-focusable="{ id: 'tv-location' }" class="tv-bar-btn" @click="cyclePlayLocation">
         <t-icon :name="playLocation === 'server' ? 'server' : 'desktop'" />
         <span>{{
           playLocation === 'server' ? t('pages.ktv.playLocationServer') : t('pages.ktv.playLocationLocal')
@@ -236,6 +273,7 @@ import { t } from '@/locales';
 import { isTvMode } from '@/router';
 import { useMusicPlayerStore } from '@/store';
 import { getKtvQueueStore } from '@/store/modules/ktvQueue';
+import { bridge } from '@/utils/bridge';
 import { MicPitch } from '@/utils/micPitch';
 
 const route = useRoute();
@@ -303,6 +341,87 @@ const tempoOptions = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3].map((v) => ({ label: `${v.to
 
 const songPath = ref('');
 const noStems = ref(false);
+
+// ─── 视频源（KTV mp4）：容器内有视频轨 → 走 mpv 外置播放器 ─────────────────────
+// 纯音频沿用原有 <audio> + stems 分离/变调变速流程；视频源直出原文件，
+// 伴音/原声切换 = mpv aid 循环，内嵌歌词字幕开关 = mpv sid。
+/** 当前是否视频源（hasVideo 优先，扫描未更新时按扩展名兜底） */
+const isVideoSong = ref(false);
+/** mpv track-list（当前文件轨道；音频轨用于伴音/原声切换） */
+const mpvTracks = ref<
+  Array<{ id: number; type: 'audio' | 'video' | 'sub'; lang?: string; title?: string; selected: boolean }>
+>([]);
+/** 内嵌字幕是否开启（sid） */
+const mpvSubOn = ref(false);
+/** mpv 播放进度（状态广播同步，歌词时间轴用） */
+const mpvPosition = ref(0);
+/** mpv 状态订阅退订函数 */
+let mpvStatusUnsub: (() => void) | null = null;
+/** 视频源判定兜底扩展名（hasVideo 列缺失/旧扫描数据时） */
+const VIDEO_EXT_RE = /\.(?:mp4|mkv|webm|mov|m4v|avi)$/i;
+
+/** 当前选中音频轨的展示名（优先轨道标题——KTV 文件常标注"伴音/原声"） */
+const mpvAudioLabel = computed(() => {
+  const audios = mpvTracks.value.filter((t) => t.type === 'audio');
+  if (!audios.length) return '音轨';
+  const cur = audios.find((t) => t.selected) ?? audios[0];
+  const label = cur?.title || cur?.lang;
+  return label ? `${cur.id}. ${label}` : `${cur.id}. 音轨`;
+});
+
+/** 伴音/原声切换：在容器音频轨间循环（mpv aid） */
+const cycleMpvAudio = async (): Promise<void> => {
+  const audios = mpvTracks.value.filter((t) => t.type === 'audio');
+  if (!audios.length) return;
+  const curIdx = audios.findIndex((t) => t.selected);
+  const next = audios[(curIdx + 1) % audios.length];
+  if (!next) return;
+  await bridge.mpvControl('setAudioTrack', next.id);
+  mpvTracks.value = mpvTracks.value.map((t) => ({ ...t, selected: t.id === next.id }));
+};
+
+/** 内嵌歌词字幕开关（mpv sid；无字幕轨时 no-op） */
+const toggleMpvSub = async (): Promise<void> => {
+  const subs = mpvTracks.value.filter((t) => t.type === 'sub');
+  if (!subs.length) return;
+  if (mpvSubOn.value) {
+    await bridge.mpvControl('setSubtitleTrack', 'no');
+    mpvSubOn.value = false;
+  } else {
+    await bridge.mpvControl('setSubtitleTrack', subs[0].id);
+    mpvSubOn.value = true;
+  }
+};
+
+/** 拉取 mpv track-list 并同步字幕开关状态（起播后/切轨后刷新） */
+const refreshMpvTracks = async (): Promise<void> => {
+  const tracks = await bridge.mpvControl('getTracks');
+  mpvTracks.value = Array.isArray(tracks) ? tracks : [];
+  mpvSubOn.value = mpvTracks.value.some((t) => t.type === 'sub' && t.selected);
+};
+
+/** 视频源起播：spawn mpv 播放本地文件（画面+多音轨+字幕由 mpv 承担） */
+const startMpvPlayback = async (): Promise<void> => {
+  if (!songPath.value) return;
+  // 停服务器声卡播放（mpv 直接在本机出声）
+  stopStatusPolling();
+  void serverPlayerStop().catch(() => {});
+  playing.value = true;
+  const ok = await bridge.mpvControl('play', { url: songPath.value });
+  if (!ok) {
+    // 非 Electron / mpv 不可用：回退 <audio> 纯音频轨播放（无声画）
+    playing.value = false;
+    isVideoSong.value = false;
+    MessagePlugin.warning('mpv 不可用，已回退音频播放');
+    return;
+  }
+  await refreshMpvTracks();
+};
+
+/** 停止 mpv（离开视频源/退出播放页时） */
+const stopMpvPlayback = (): void => {
+  void bridge.mpvControl('stop');
+};
 
 /** 变调/变速生成中（后端需生成变体，耗时数秒~数十秒）：期间禁用变调控件并提示 */
 const shifting = ref(false);
@@ -379,8 +498,9 @@ const shiftPaths = ref<{
   transcript: string;
 } | null>(null);
 
-/** 播放源：直链 > 变体/原曲（shift 结果按轨道取）> 原曲文件 */
+/** 播放源：直链 > 变体/原曲（shift 结果按轨道取）> 原曲文件；视频源由 mpv 播放，不走 audio */
 const audioSrc = computed(() => {
+  if (isVideoSong.value) return '';
   if (directUrl.value) return directUrl.value;
   const chosen = shiftPaths.value ? shiftPaths.value[trackMode.value] : '';
   const path = chosen || songPath.value;
@@ -392,6 +512,15 @@ const emptyHint = '暂未加载歌词，点击播放原曲';
 onMounted(async () => {
   // 进入 KTV 播放器即停止音乐播放（避免与 KTV 音频叠加）
   musicPlayer.stop();
+  // 订阅 mpv 状态：视频源同步进度/播放态；播完（keep-open 停在结尾）触发连播
+  mpvStatusUnsub = bridge.onMpvStatus((status: any) => {
+    if (!isVideoSong.value) return;
+    mpvPosition.value = Number(status?.position ?? 0);
+    playing.value = !status?.paused;
+    const ended =
+      !!status?.running && !!status?.paused && Number(status?.position ?? 0) >= Number(status?.duration ?? 0) - 0.5;
+    if (ended) onEnded();
+  });
   // 直接 URL 进入播放器时把当前曲注册为队首（列表页"播放"已 play()，这里兜底）
   if (!directUrl.value && hash.value && queueStore.currentHash !== hash.value) {
     queueStore.play(hash.value, { title: String(route.query.title ?? '') });
@@ -413,12 +542,20 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize);
   // 释放麦克风资源
   micPitch.stop();
+  // 退订 mpv 状态；视频源正在播放时停止 mpv 释放窗口
+  if (mpvStatusUnsub) {
+    mpvStatusUnsub();
+    mpvStatusUnsub = null;
+  }
+  if (isVideoSong.value) stopMpvPlayback();
   // 清理服务器播放轮询（停止服务器声卡播放，避免无人控制的持续出声）
   stopStatusPolling();
   void serverPlayerStop().catch(() => {});
 });
 
 const onVisibilityChange = () => {
+  // 视频源：mpv 独立窗口，不受页面隐藏影响
+  if (isVideoSong.value) return;
   if (document.hidden) {
     audioRef.value?.pause();
     playing.value = false;
@@ -443,6 +580,18 @@ const loadSong = async () => {
     songPath.value = song.path;
     songTitle.value = song.title || songTitle.value;
     requestAnimationFrame(() => measureTitleOverflow());
+    // 视频源判定：ffprobe hasVideo 优先，旧扫描数据按扩展名兜底
+    isVideoSong.value = !!song.hasVideo || VIDEO_EXT_RE.test(String(song.path ?? ''));
+    // 纯音频：确保上一首视频源的 mpv 已停止（混排队列视频→音频切歌）
+    if (!isVideoSong.value) stopMpvPlayback();
+    // 视频源：直出原文件（mpv），跳过 stems 分析产物/变调变速
+    if (isVideoSong.value) {
+      mpvTracks.value = [];
+      shiftPaths.value = null;
+      await loadSavedLyrics(hash.value);
+      await startMpvPlayback();
+      return;
+    }
     noStems.value = Boolean(song.noStems);
     // 未分析或 noStems：无 stems 可用，切到原曲避免 UI 停留在"伴奏"却播放原曲
     if (song.noStems || !song.isAnalyzed) trackMode.value = 'original';
@@ -793,6 +942,16 @@ const onPlayLocationChange = (): void => {
 };
 
 const togglePlay = () => {
+  // 视频源：mpv 切换播放/暂停
+  if (isVideoSong.value) {
+    void bridge
+      .mpvControl('togglePlay')
+      .then(() => {
+        playing.value = !playing.value;
+      })
+      .catch(() => {});
+    return;
+  }
   if (playLocation.value === 'server') {
     void serverPlayerToggle()
       .then(() => {
@@ -812,6 +971,13 @@ const togglePlay = () => {
 
 /** 快退/快进：按当前曲时长夹取目标时间并 seek（KTV 播放在同一文件内跳转） */
 const seekBy = (delta: number): void => {
+  // 视频源：mpv seek（进度来自状态广播）
+  if (isVideoSong.value) {
+    const target = Math.max(0, mpvPosition.value + delta);
+    void bridge.mpvControl('seek', target);
+    currentTime.value = target;
+    return;
+  }
   const audio = audioRef.value;
   if (!audio) return;
   const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
@@ -860,8 +1026,9 @@ const vocalEndOf = (seg: LyricSegment): number => {
   return Math.min(seg.end, seg.start + estimateVocalSec(seg.text));
 };
 
-/** 当前播放时间：rAF 直读 audio（暂停/切歌等 audio 缺省时回退 currentTime） */
-const nowTime = (): number => audioRef.value?.currentTime ?? currentTime.value;
+/** 当前播放时间：rAF 直读 audio（暂停/切歌等 audio 缺省时回退 currentTime）；视频源读 mpv 状态 */
+const nowTime = (): number =>
+  isVideoSong.value ? mpvPosition.value : (audioRef.value?.currentTime ?? currentTime.value);
 
 /** 当前应激活的歌词行 idx（-1 = 无激活：前奏/长间歇/播完） */
 const activeIdx = ref(-1);
@@ -1050,8 +1217,12 @@ const advanceToNext = (autoAfterEnd = false): void => {
   const mode = queueStore.playMode;
   if (mode === 'single' && autoAfterEnd) {
     // 单曲循环：重播当前（seek 0），无需重新加载
-    const audio = audioRef.value;
     playing.value = true;
+    if (isVideoSong.value) {
+      void bridge.mpvControl('seek', 0);
+      return;
+    }
+    const audio = audioRef.value;
     if (audio) {
       audio.currentTime = 0;
       void audio.play().catch(() => {});
@@ -1064,6 +1235,8 @@ const advanceToNext = (autoAfterEnd = false): void => {
     void loadSongByHash(h, item?.title ?? '');
   } else if (!h) {
     playing.value = false;
+    // 视频源停在结尾：mpv --keep-open 会保持画面，停止以释放窗口
+    if (isVideoSong.value) stopMpvPlayback();
   }
 };
 
@@ -1144,6 +1317,18 @@ const loadSongByHash = async (hashToPlay: string, title?: string): Promise<void>
     }
     songPath.value = song.path;
     noStems.value = Boolean(song.noStems);
+    // 视频源判定 + 直出原文件（与 loadSong 一致）
+    isVideoSong.value = !!song.hasVideo || VIDEO_EXT_RE.test(String(song.path ?? ''));
+    // 纯音频：确保上一首视频源的 mpv 已停止（混排队列视频→音频切歌）
+    if (!isVideoSong.value) stopMpvPlayback();
+    if (isVideoSong.value) {
+      mpvTracks.value = [];
+      shiftPaths.value = null;
+      currentTime.value = 0;
+      await loadSavedLyrics(hashToPlay);
+      await startMpvPlayback();
+      return;
+    }
     if (song.noStems || !song.isAnalyzed) trackMode.value = 'original';
     segments.value = [];
     shiftPaths.value = null;

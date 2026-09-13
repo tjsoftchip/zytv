@@ -104,7 +104,10 @@
             :class="[{ 'is-analyzed': isAnalyzed(song) }]"
             @click="handleRow(song)"
           >
-            <div class="tv-ktv-row__title">{{ song.title || song.name }}</div>
+            <div class="tv-ktv-row__title">
+              {{ song.title || song.name }}
+              <span v-if="song.hasVideo" class="tv-ktv-row__video-tag">{{ t('pages.ktv.videoTag') }}</span>
+            </div>
             <div class="tv-ktv-row__artist">{{ tvArtist(song.artist) }}</div>
             <div class="tv-ktv-row__album">{{ tvAlbum(song.album) }}</div>
             <div class="tv-ktv-row__dur">{{ formatDuration(song.durationSecs) }}</div>
@@ -416,6 +419,7 @@ const fetchTable = async (opts?: { preserveFocus?: boolean }): Promise<void> => 
       album: item.album ?? '',
       durationSecs: Number(item.durationSecs) || 0,
       isAnalyzed: !!item.isAnalyzed,
+      hasVideo: !!item.hasVideo,
       error: item.error ?? '',
     }));
     total.value = Number(resp?.total) || 0;
@@ -811,6 +815,20 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 16px;
+}
+
+/* 视频源徽标：KTV mp4（多音轨+内嵌字幕）与纯音频歌曲区分展示 */
+.tv-ktv-row__video-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  vertical-align: middle;
+  color: var(--tv-primary, #1677ff);
+  background: rgb(22 119 255 / 12%);
+  border: 1px solid rgb(22 119 255 / 35%);
 }
 
 .tv-ktv-row__artist {

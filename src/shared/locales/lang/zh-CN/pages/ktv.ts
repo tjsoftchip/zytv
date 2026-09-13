@@ -45,6 +45,10 @@ export default {
   shiftKey: '变调',
   shiftTempo: '变速',
   lyrics: '歌词',
+  // 视频源（KTV mp4：多音轨 + 内嵌歌词字幕）
+  videoTag: '视频',
+  subtitleOn: '字幕',
+  subtitleOff: '字幕关',
   lyricsEmpty: '暂无已存歌词（可先在播放页搜索下载，或完成分析自动转写）',
   lyricsLoadFailed: '歌词加载失败',
   searchLrclib: '从 LRCLIB 搜索',

@@ -48,6 +48,10 @@ export default {
   shiftKey: 'Key shift',
   shiftTempo: 'Tempo',
   lyrics: 'Lyrics',
+  // Video source (KTV mp4: multi-audio-track + embedded lyric subtitles)
+  videoTag: 'Video',
+  subtitleOn: 'Subtitle',
+  subtitleOff: 'Subtitle off',
   lyricsEmpty: 'No saved lyrics yet (search & download in the player, or run analysis for auto transcription)',
   lyricsLoadFailed: 'Failed to load lyrics',
   searchLrclib: 'Search on LRCLIB',

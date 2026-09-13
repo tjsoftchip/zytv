@@ -45,6 +45,10 @@ export default {
   shiftKey: '變調',
   shiftTempo: '變速',
   lyrics: '歌詞',
+  // 影片來源（KTV mp4：多音軌 + 內嵌歌詞字幕）
+  videoTag: '影片',
+  subtitleOn: '字幕',
+  subtitleOff: '字幕關',
   lyricsEmpty: '暫無已存歌詞（可先在播放頁搜尋下載，或完成分析自動轉寫）',
   lyricsLoadFailed: '歌詞載入失敗',
   searchLrclib: '從 LRCLIB 搜尋',

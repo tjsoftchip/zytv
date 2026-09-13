@@ -40,6 +40,12 @@ export interface IScannedSong {
   durationSecs: number;
   size: number;
   mtime: number;
+  /** 容器内是否有视频轨（KTV 视频源判定：有画面、可切伴音/原声、内嵌字幕） */
+  hasVideo: boolean;
+  /** 音频轨数量（≥2 = 伴音/原声可切换） */
+  audioTrackCount: number;
+  /** 字幕轨数量（内嵌歌词字幕） */
+  subtitleTrackCount: number;
 }
 
 export interface IScanResult {
@@ -118,7 +124,12 @@ const splitArtistFromName = (fallbackTitle: string): { title: string; artist: st
 const extractMetadata = async (
   filePath: string,
   fallbackTitle: string,
-): Promise<Pick<IScannedSong, 'title' | 'artist' | 'album' | 'durationSecs'>> => {
+): Promise<
+  Pick<
+    IScannedSong,
+    'title' | 'artist' | 'album' | 'durationSecs' | 'hasVideo' | 'audioTrackCount' | 'subtitleTrackCount'
+  >
+> => {
   // ffprobe 元数据：format.tags 优先，缺失时回退到文件名。
   // 注意：ffmpeg 二进制是懒初始化的（prepare 仅 /system/ffmpeg 路由触发），
   // 直接扫描时 getInfo 会因未初始化返回 null → 所有歌曲三列落默认值。
@@ -144,6 +155,14 @@ const extractMetadata = async (
   const tags = probe?.format?.tags ?? {};
   const duration = Number(probe?.format?.duration ?? 0);
 
+  // 流信息（KTV 视频源判定）：容器内视频轨/音频轨/字幕轨计数。
+  // 有视频轨 → 视频源（画面 + 多音轨伴音/原声 + 内嵌字幕，走 mpv）；
+  // 无视频轨 → 纯音频（stems 分离/变调变速/浏览器 audio 流程不变）。
+  const streams = probe?.streams ?? [];
+  const hasVideo = streams.some((s) => s.codec_type === 'video');
+  const audioTrackCount = streams.filter((s) => s.codec_type === 'audio').length;
+  const subtitleTrackCount = streams.filter((s) => s.codec_type === 'subtitle').length;
+
   let title = String(tags.title || fallbackTitle);
   let artist = String(tags.artist || '');
   const album = String(tags.album || '');
@@ -164,6 +183,9 @@ const extractMetadata = async (
     artist,
     album,
     durationSecs: Number.isFinite(duration) ? duration : 0,
+    hasVideo,
+    audioTrackCount,
+    subtitleTrackCount,
   };
 };
 
@@ -212,6 +234,9 @@ export async function scanDirectory(dir: string, options: IScanOptions = {}): Pr
           durationSecs: meta.durationSecs,
           size: info.size,
           mtime: Math.floor(info.mtimeMs),
+          hasVideo: meta.hasVideo,
+          audioTrackCount: meta.audioTrackCount,
+          subtitleTrackCount: meta.subtitleTrackCount,
         });
       } catch (error) {
         errors.push(`${fullPath}: ${(error as Error).message}`);
