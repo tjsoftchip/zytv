@@ -6,7 +6,10 @@
  * 于 main.ts 调用 installTvKeymap() 安装一次即可，随进程生命周期存续。
  */
 
+import { getMusicPlayerStore } from '@/store/modules/musicPlayer';
+
 import { getActiveEl, moveFocus, setActive } from './focus';
+import { adjustTvVolume } from './volume';
 
 /** 语义事件类型 */
 export type TvKeyEvent =
@@ -118,12 +121,28 @@ export const defaultTvKeyHandler: TvKeyHandler = (event, raw) => {
       raw.preventDefault();
       break;
     case 'volume-up':
-    case 'volume-down':
-      // 专用音量键：未安装自定义处理器的页面默认交给系统，不拦截
+    case 'volume-down': {
+      // 专用音量键：调节全局音量并弹出音量 OSD（全页面生效）
+      const next = adjustTvVolume(event === 'volume-up' ? 0.05 : -0.05);
+      syncMusicVolume(next);
       raw.preventDefault();
       break;
+    }
   }
 };
+
+/**
+ * 音乐正在播放时（TV 全局 audio 常驻 App 根部，跨页面不断播），
+ * 遥控音量键同时联动音乐音量，避免"OSD 变了、声音没变"。
+ */
+function syncMusicVolume(volume: number): void {
+  try {
+    const music = getMusicPlayerStore();
+    if (music.audioUrl || music.isPlaying) music.volume = volume;
+  } catch {
+    /* store 未初始化时忽略 */
+  }
+}
 
 /** 替换当前按键处理器（页面可安装自定义遥控逻辑，如播放页），返回还原函数 */
 export function setTvKeyHandler(handler: TvKeyHandler): () => void {

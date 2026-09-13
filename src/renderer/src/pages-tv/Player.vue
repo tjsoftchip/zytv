@@ -317,6 +317,7 @@ import type { PlaySession, PlaySessionChannel, PlaySessionEpisode } from '@/tv/p
 import { parsePlayQuery, resolvePlayUrl } from '@/tv/play';
 import { useTvSeekPreview } from '@/tv/useTvSeekPreview';
 import { useTvSkipMarks } from '@/tv/useTvSkipMarks';
+import { adjustTvVolume, setTvVolume, tvVolume } from '@/tv/volume';
 import { bridge } from '@/utils/bridge';
 import { normalRequest } from '@/utils/request';
 
@@ -356,7 +357,8 @@ const episodes = computed(() => {
 
 const isPlaying = ref(false);
 const isMuted = ref(false);
-const volume = ref(0.8);
+/** 音量源：全局 TV 音量（跨页面共享，遥控音量键直接调节） */
+const volume = tvVolume;
 const playbackRate = ref(1);
 const currentTime = ref(0);
 const duration = ref(0);
@@ -981,7 +983,7 @@ const loadEpisode = async (index: number, startFrom?: number): Promise<void> => 
 const syncAudioState = (): void => {
   const vol = Number(player()?.volume?.());
   // 内核未就绪时 volume() 兜底返回 0，避免把显示音量清零
-  if (Number.isFinite(vol) && vol > 0) volume.value = vol;
+  if (Number.isFinite(vol) && vol > 0) setTvVolume(vol);
   isMuted.value = !!player()?.muted?.();
 };
 
@@ -996,14 +998,13 @@ const seekBy = (delta: number): void => {
 };
 
 const changeVolume = (delta: number): void => {
-  const next = Math.max(0, Math.min(1, (player()?.volume?.() ?? volume.value) + delta));
-  volume.value = next;
+  // 经全局音量通道调节：更新共享音量、本地持久化并弹出音量条 OSD
+  const next = adjustTvVolume(delta);
   player()?.setVolume(next);
   if (next > 0 && isMuted.value) {
     isMuted.value = false;
     player()?.setMuted(false);
   }
-  showOsd(`${t('common.volume')} ${Math.round(next * 100)}%`);
 };
 
 const toggleMute = (): void => {

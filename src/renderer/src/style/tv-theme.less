@@ -1169,6 +1169,52 @@ body.tv-mode .tv-subtitle {
   transition: opacity 0.2s ease;
 }
 
+/* 全局音量条 OSD（遥控音量键弹出，挂在 App 根部覆盖所有 TV 页面） */
+.tv-volume-osd {
+  position: fixed;
+  top: 62%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-md);
+  min-width: 360px;
+  padding: var(--tv-spacing-md) var(--tv-spacing-lg);
+  border-radius: var(--tv-radius-md);
+  background: rgb(0 0 0 / 72%);
+  color: #fff;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.tv-volume-osd__icon {
+  font-size: 34px;
+  flex-shrink: 0;
+}
+
+.tv-volume-osd__bar {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 25%);
+  overflow: hidden;
+}
+
+.tv-volume-osd__fill {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--tv-accent, #ffd54f);
+  transition: width 0.1s ease;
+}
+
+.tv-volume-osd__num {
+  min-width: 56px;
+  font-size: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 选集浮层 */
 .tv-episode-panel {
   position: absolute;

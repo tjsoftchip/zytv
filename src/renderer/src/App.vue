@@ -3,6 +3,8 @@
     <router-view />
     <global-audio />
     <disclaimer-view type="init" />
+    <!-- TV 模式：全局音量 OSD（覆盖含 /tv/player 在内的所有独立路由页面） -->
+    <tv-volume-osd v-if="isTvMode()" />
   </t-config-provider>
 </template>
 <script setup lang="ts">
@@ -14,6 +16,8 @@ import { onMounted, ref, watch } from 'vue';
 import { fetchSetup } from '@/api/setting';
 import { useLocale } from '@/locales/useLocale';
 import DisclaimerView from '@/pages/Disclaimer.vue';
+import TvVolumeOsd from '@/pages-tv/components/TvVolumeOsd.vue';
+import { isTvMode } from '@/router';
 import { usePlayerStore, useSettingStore } from '@/store';
 import { start as startOSpy, stop as stopOSpy } from '@/utils/ospy';
 import { start as startVitals, stop as stopVitals } from '@/utils/vitalsObserver';

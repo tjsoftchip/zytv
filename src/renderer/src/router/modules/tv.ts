@@ -80,6 +80,12 @@ export const tvRoutes: RouteRecordRaw[] = [
     name: 'TvPlayer',
     component: () => import('@/pages-tv/Player.vue'),
   },
+  // 音乐播放控制页：全屏独立路由（不挂 TvLayout，与控制页/歌词全屏展示）
+  {
+    path: '/tv/music/player',
+    name: 'TvMusicPlayer',
+    component: () => import('@/pages-tv/MusicPlayer.vue'),
+  },
   // KTV 播放页：全屏独立路由（不挂 TvLayout，避免左侧导航栏占位导致无法全屏）
   {
     path: '/tv/ktv/player',

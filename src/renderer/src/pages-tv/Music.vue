@@ -48,7 +48,7 @@
           :key="`${song.source}-${song.id}`"
           v-focusable="{ id: `song-${idx}` }"
           class="tv-song-row"
-          :class="{ 'is-playing': playing?.id === song.id && playing?.source === song.source }"
+          :class="{ 'is-playing': player.current?.id === song.id && player.current?.source === song.source }"
           @click="playSong(song)"
         >
           <div class="tv-song-row__idx">{{ idx + 1 }}</div>
@@ -61,13 +61,45 @@
       </template>
     </div>
 
-    <!-- 底部播放条 -->
-    <div v-if="playing" class="tv-player">
-      <div class="tv-player__info">
-        <div class="tv-player__name">{{ playing.name }}</div>
-        <div class="tv-player__singer">{{ playing.singer }}</div>
+    <!-- 底部迷你播放条：由全局 audio 驱动（App.vue 的 <global-audio>），切页不中断；确认进入播放控制页。
+         类名用 tv-mini-player，避免与全局 tv-theme.less 的视频播放页 .tv-player（height:100vh 等）冲突 -->
+    <div v-if="player.current" class="tv-mini-player">
+      <div class="tv-mini-player__info" @click="openPlayerPage">
+        <div class="tv-mini-player__name">{{ player.current.name }}</div>
+        <div class="tv-mini-player__singer">{{ player.current.singer }}</div>
       </div>
-      <audio :src="audioUrl" controls autoplay class="tv-player__audio" @error="onAudioError" />
+      <div
+        v-focusable="{ id: 'mini-prev' }"
+        class="tv-mini-player__btn"
+        :title="t('pages.ktv.prevSong')"
+        @click="player.prev()"
+      >
+        <t-icon name="chevron-left-double" />
+      </div>
+      <div
+        v-focusable="{ id: 'mini-play' }"
+        class="tv-mini-player__btn"
+        :title="player.isPlaying ? t('common.pause') : t('common.play')"
+        @click="player.togglePlay()"
+      >
+        <t-icon :name="player.isPlaying ? 'pause' : 'play'" />
+      </div>
+      <div
+        v-focusable="{ id: 'mini-next' }"
+        class="tv-mini-player__btn"
+        :title="t('pages.ktv.nextSong')"
+        @click="player.next()"
+      >
+        <t-icon name="chevron-right-double" />
+      </div>
+      <div
+        v-focusable="{ id: 'mini-page' }"
+        class="tv-mini-player__btn"
+        :title="t('common.lyric')"
+        @click="openPlayerPage"
+      >
+        <t-icon name="fullscreen" />
+      </div>
     </div>
 
     <!-- 搜索软键盘 -->
@@ -81,11 +113,12 @@
   </div>
 </template>
 <script setup lang="ts">
-import { PREFIX_API } from '@shared/config/env';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 
 import { fetchMusicBang, fetchMusicPlaylists, fetchMusicSearch } from '@/api/music';
+import { useMusicPlayerStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
@@ -101,6 +134,8 @@ interface IMusicRow {
 }
 
 const { t } = useI18n();
+const router = useRouter();
+const player = useMusicPlayerStore();
 
 const BANG_LIST = [
   { source: 'kw', id: '16', name: '热歌榜' },
@@ -153,9 +188,6 @@ const keyword = ref('');
 const view = ref<'bang' | 'list'>('bang');
 const loading = ref(false);
 const songs = ref<IMusicRow[]>([]);
-const playing = ref<IMusicRow | null>(null);
-const audioUrl = ref('');
-const autoSwitched = ref(false);
 const showKeyboard = ref(false);
 
 const openSearch = (): void => {
@@ -211,44 +243,37 @@ const loadFavorites = async (): Promise<void> => {
 const backToBang = (): void => {
   view.value = 'bang';
   songs.value = [];
-  playing.value = null;
-  audioUrl.value = '';
 };
 
 const playSong = (song: IMusicRow): void => {
-  playing.value = song;
-  autoSwitched.value = false;
-  const resolve = '';
-  audioUrl.value = `${PREFIX_API}/v1/music/stream?source=${encodeURIComponent(song.source)}&id=${encodeURIComponent(song.id)}${resolve}`;
+  // 走共享 store：URL 由全局 <global-audio> 播放，切页不中断
+  player.play(song);
 };
 
-const onAudioError = (): void => {
-  const failed = playing.value;
-  if (failed && !autoSwitched.value) {
-    autoSwitched.value = true;
-    // 自动换源：用歌名搜索其他源
-    fetchMusicSearch({ keyword: failed.name, pageNum: 1, pageSize: 20 })
-      .then((resp: any) => {
-        const list: IMusicRow[] = resp?.list ?? [];
-        const candidate = list.find((s) => s.source !== failed.source && s.id !== failed.id);
-        if (candidate) {
-          playSong(candidate);
-          return;
-        }
-        playing.value = null;
-        audioUrl.value = '';
-      })
-      .catch(() => {
-        playing.value = null;
-        audioUrl.value = '';
-      });
-    return;
+/** 播放失败自动换源：按歌名在其他平台源中搜索可播替代（与桌面端逻辑一致） */
+const autoSwitchSource = async (song: IMusicRow): Promise<void> => {
+  try {
+    const resp: any = await fetchMusicSearch({ keyword: song.name, pageNum: 1, pageSize: 50 });
+    const list: IMusicRow[] = resp?.list ?? [];
+    const candidate = list.find((s) => s.source !== song.source && s.id !== song.id);
+    if (candidate) {
+      player.play(candidate);
+      return;
+    }
+    player.stop();
+  } catch {
+    player.stop();
   }
-  playing.value = null;
-  audioUrl.value = '';
+};
+
+/** 进入全屏播放控制页（歌词/进度/切歌） */
+const openPlayerPage = (): void => {
+  router.push('/tv/music/player');
 };
 
 onMounted(() => {
+  // 注册自动换源回调：全局 audio 播放失败 → store.onError → 按歌名搜索其他源
+  player.onErrorCallback((failed) => void autoSwitchSource(failed as IMusicRow));
   // TV 页面挂载后自动聚焦到搜索按钮
   setTimeout(focusTo, 100, 'btn-search');
 });
@@ -395,7 +420,7 @@ onMounted(() => {
   }
 }
 
-.tv-player {
+.tv-mini-player {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -406,6 +431,7 @@ onMounted(() => {
 
   &__info {
     min-width: 160px;
+    cursor: pointer;
   }
 
   &__name {
@@ -418,9 +444,22 @@ onMounted(() => {
     color: var(--tv-text-secondary);
   }
 
-  &__audio {
-    flex: 1;
-    height: 36px;
+  &__btn {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 20px;
+    color: var(--tv-text-primary);
+    transition: background 0.15s;
+
+    &.tv-focused {
+      background: var(--tv-brand-color);
+      color: #fff;
+    }
   }
 }
 
