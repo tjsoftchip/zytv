@@ -6,6 +6,7 @@ import { appLocale } from '@main/services/AppLocale';
 import { appService } from '@main/services/AppService';
 import AppUpdater from '@main/services/AppUpdater';
 import { binaryService } from '@main/services/BinaryService';
+import { cecService } from '@main/services/CecService';
 import { configManager } from '@main/services/ConfigManager';
 import { dlnaReceiverService } from '@main/services/DlnaReceiverService';
 import { dlnaService } from '@main/services/DlnaService';
@@ -188,6 +189,16 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
       logger.error(`Failed to push DLNA cast to renderer:`, error as Error);
     }
   };
+
+  // CEC 遥控（M2b-2）：设置页开关实时生效（按键经手机遥控 WS 通道中继到 TV，见 main() 接线）
+  ipcMain.handle(IPC_CHANNEL.CEC_SET, (_, enabled: boolean) => {
+    cecService.setEnabled(!!enabled);
+    return cecService.getStatus();
+  });
+
+  ipcMain.handle(IPC_CHANNEL.CEC_STATUS, () => {
+    return cecService.getStatus();
+  });
 
   ipcMain.handle(IPC_CHANNEL.DLNA_RECEIVER_SET, (_, enabled: boolean) => {
     dlnaReceiverService.setEnabled(!!enabled);

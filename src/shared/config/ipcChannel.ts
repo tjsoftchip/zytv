@@ -30,6 +30,12 @@ export enum IPC_CHANNEL {
   /** renderer→main：DLNA 收端开关实时切换 */
   DLNA_RECEIVER_SET = 'dlna-receiver:set',
 
+  // cec（M2b-2）
+  /** renderer→main：CEC 遥控开关实时切换 */
+  CEC_SET = 'cec:set',
+  /** renderer→main：查询 CEC 遥控状态（设备/可用性） */
+  CEC_STATUS = 'cec:status',
+
   // business
   BROWSER_NAVIGATE = 'business:browser-navigate',
   CALL_PLAYER = 'business:call-player',

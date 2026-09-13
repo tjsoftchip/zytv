@@ -8,6 +8,7 @@ import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { loggerService } from '@logger';
 import { registerIpc } from '@main/ipc';
 import { appLocale } from '@main/services/AppLocale';
+import { cecService } from '@main/services/CecService';
 import { configManager } from '@main/services/ConfigManager';
 import { dbService } from '@main/services/DbService';
 import { fastifyService } from '@main/services/FastifyService';
@@ -21,6 +22,7 @@ import { menuService } from '@main/services/MenuService';
 import { pluginService } from '@main/services/PluginService';
 import { handleProtocolUrl, setupAppImageDeepLink } from '@main/services/ProtocolClient';
 import { proxyManager } from '@main/services/ProxyManager';
+import { remoteControlService } from '@main/services/RemoteControlService';
 import { trayService } from '@main/services/TrayService';
 import { windowService } from '@main/services/WindowService';
 import { isDev, isHeadless, isLinux, isMacOS, isWindows } from '@main/utils/systemInfo';
@@ -343,6 +345,7 @@ const setupReady = () => {
     await analysisQueue.shutdown();
     await filmCmsTerminate();
     await fastifyService.stop();
+    cecService.close();
     await pluginService.clean();
     logger.finish();
 
@@ -365,6 +368,13 @@ const main = async () => {
     await dbService.init();
     await proxyManager.configureProxy(configManager.proxy);
     await fastifyService.start();
+
+    // CEC/红外遥控（M2b-2）：主进程采集电视遥控器按键 → 经手机遥控 WS 通道中继给 TV 渲染层。
+    // 复用 RemoteControlService 的 role=tv 长连：桌面 Electron TV 与浏览器 TV 页面都能收到。
+    cecService.onKey = (key) => {
+      remoteControlService.pushTvKey(key);
+    };
+    cecService.setEnabled(configManager.cec);
 
     appLocale.init();
     setupReady();

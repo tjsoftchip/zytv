@@ -139,6 +139,17 @@ class RemoteControlService {
     }
   }
 
+  /**
+   * 主进程本地按键源（CEC/红外遥控等）→ TV：与手机遥控 key 事件同通道投递，
+   * 使桌面 Electron TV 与浏览器 TV 页面（role=tv WS 客户端）都能收到。
+   */
+  public pushTvKey(key: string): boolean {
+    if (!this.tvSocket || this.tvSocket.readyState !== this.tvSocket.OPEN) return false;
+    if (!TV_KEY_EVENTS.has(key)) return false;
+    this.tvSocket.send(JSON.stringify({ t: 'key', k: key }));
+    return true;
+  }
+
   private closeSockets(): void {
     const sockets: WebSocket[] = [];
     if (this.tvSocket) sockets.push(this.tvSocket);

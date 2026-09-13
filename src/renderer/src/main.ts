@@ -21,7 +21,8 @@ if (isTvMode()) {
   import('@/style/tv-theme.less');
   document.body.classList.add('tv-mode');
   installTvKeymap();
-  // 手机遥控 WS 客户端（M2b-1）：手机扫码后按键/文本经服务端中继到这里
+  // 手机遥控 WS 客户端（M2b-1）：手机扫码后按键/文本经服务端中继到这里。
+  // CEC/红外遥控（M2b-2）按键也复用该通道（主进程 cecService → RemoteControlService pushTvKey）。
   startRemoteControl();
   // DLNA 收端（M2b-3）：手机投屏到达 → 打开播放页（?url 直链兜底会话）
   window.electron?.ipcRenderer.on(IPC_CHANNEL.DLNA_RECEIVED, (_event, payload: { url?: string }) => {

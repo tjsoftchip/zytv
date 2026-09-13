@@ -16,6 +16,8 @@ export enum IStore {
   HARDWARE_ACCELERATION = 'hardwareAcceleration',
   /** DLNA 收端（投屏接收）开关 */
   DLNA_RECEIVER = 'dlnaReceiver',
+  /** CEC/红外遥控开关（TV 模式遥控器控制） */
+  CEC = 'cec',
   TIMEOUT = 'timeout',
   UA = 'ua',
   DEBUG = 'debug',
@@ -63,6 +65,11 @@ export class ConfigManager {
 
   public get dlnaReceiver(): boolean {
     return !!this.get(IStore.DLNA_RECEIVER, false);
+  }
+
+  /** CEC/红外遥控（Linux + /dev/input 输入设备；TV 模式电视遥控器控制） */
+  public get cec(): boolean {
+    return !!this.get(IStore.CEC, false);
   }
 
   public get timeout(): number {

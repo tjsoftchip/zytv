@@ -12,8 +12,8 @@
 # 设备直通说明（可选，按需取消注释）：
 #   - /dev/dri：Intel/AMD VAAPI / RK V4L2 硬解入口（后续本地影视库硬解用）
 #   - /dev/snd：HDMI/声卡音频输出（KTV/直连电视场景）
-#   - /dev/input、/run/udev：遥控/键鼠与设备热插拔（后续 CEC/遥控守护用）
-#   镜像内用户已加入 video/audio 组；宿主机组号不同时用 group_add 补（见下）。
+#   - /dev/input、/run/udev：遥控/键鼠与设备热插拔（CEC/红外遥控 M2b-2 已实现，需读 input 设备）
+#   镜像内用户已加入 video/audio 组；宿主机组号不同时用 group_add 补（见下；遥控需 input 组）。
 #   网络：默认 bridge + 端口映射即可；如需 SSDP/DLNA/mDNS 自动发现（后续投屏收端/遥控发现），
 #   取消 network_mode: host 注释（同时去掉 ports，端口冲突自行处理）。
 
@@ -48,8 +48,9 @@ services:
     # volumes:
     #   - /run/udev:/run/udev:ro
     # group_add:
-    #   - '44'   # video 组 gid（宿主机不同时调整）
-    #   - '29'   # audio 组 gid
+    #   - '44'    # video 组 gid（宿主机不同时调整）
+    #   - '29'    # audio 组 gid
+    #   - '101'   # input 组 gid（CEC/红外遥控读 /dev/input 需要；宿主机不同时调整）
     # cap_add:
     #   - SYS_ADMIN   # 仅 DRM master / CEC 等特殊场景需要
     # security_opt: []
