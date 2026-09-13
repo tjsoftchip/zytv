@@ -14,6 +14,7 @@ import { dlnaReceiverService } from '@main/services/DlnaReceiverService';
 import { remoteControlService } from '@main/services/RemoteControlService';
 import { Schema } from '@main/types/server';
 import { pathExist } from '@main/utils/file';
+import { APP_RUNTIME_PATH } from '@main/utils/path';
 import { isDev } from '@main/utils/systemInfo';
 import { APP_NAME, APP_VERSION } from '@shared/config/appInfo';
 import { PORT } from '@shared/config/env';
@@ -28,6 +29,26 @@ import routeModules from './routes';
 import { ResponseErrorSchema, ResponseRedirectSchema, ResponseSuccessSchema } from './schemas/base';
 
 const logger = loggerService.withContext(LOG_MODULE.FASTIFY);
+
+/**
+ * 定位 renderer 静态产物目录（out/renderer），按可靠性排序：
+ * 1) import.meta.dirname/../renderer —— 与窗口加载路径完全一致（out/main → ../renderer）：
+ *    桌面 GUI 能打开页面，这里就一定能托管，打包/asar 场景最可靠；
+ * 2) app.getAppPath()/out/renderer —— 打包后为 resources/app.asar（内含 out/renderer），dev 下即项目根；
+ * 3) process.cwd()/out/renderer —— 兜底（部分启动方式 cwd 即项目根，如 electron-vite dev）。
+ */
+const rendererCandidates = (): string[] => [
+  resolve(import.meta.dirname, '../renderer'),
+  resolve(APP_RUNTIME_PATH, 'out', 'renderer'),
+  resolve(process.cwd(), 'out', 'renderer'),
+];
+
+async function resolveRendererRoot(): Promise<string> {
+  for (const candidate of rendererCandidates()) {
+    if (await pathExist(candidate)) return candidate;
+  }
+  return '';
+}
 
 export class FastifyService {
   private static instance: FastifyService | null = null;
@@ -144,6 +165,39 @@ export class FastifyService {
         data: error.validation,
       });
     });
+
+    // 根路径/静态资源 404 时给出可读提示（而非 Fastify 默认裸 404）：
+    // 常见原因是打包产物缺少 out/renderer（构建/安装版本不匹配），便于远程排查。
+    this.server!.setNotFoundHandler(async (req: FastifyRequest, reply: FastifyReply) => {
+      const url = req.url.split('?')[0];
+      if (url === '/' || url === '/index.html' || url.startsWith('/assets/')) {
+        // 列出全部候选路径及存在性，远程一眼定位缺哪一份产物
+        const probes = await Promise.all(
+          rendererCandidates().map(async (candidate) => ({
+            path: candidate,
+            exists: await pathExist(candidate),
+          })),
+        );
+        const probeHtml = probes
+          .map((p) => `<li><code>${p.path}</code> — ${p.exists ? '存在 ✓' : '缺失 ✗'}</li>`)
+          .join('');
+        reply
+          .code(404)
+          .type('text/html; charset=utf-8')
+          .send(
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>zyfun</title></head>' +
+              '<body style="font-family:sans-serif;background:#0f1420;color:#e8eaf0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">' +
+              '<div style="text-align:center;max-width:720px"><h2>渲染页面资源未找到 (404)</h2>' +
+              '<p>Fastify 服务已启动，但以下 renderer 静态资源候选路径均不存在：</p>' +
+              `<ul style="text-align:left;color:#9aa4b5;font-size:13px;line-height:1.8">${probeHtml}</ul>` +
+              '<p style="color:#9aa4b5">请使用当前代码重新执行 <code>pnpm build</code> 后重新打包安装，<br>' +
+              '或确认安装的 deb 与当前版本一致，并重启 zyfun-server 服务。</p></div></body></html>',
+          );
+        return;
+      }
+      // 其余路径保持 Fastify 默认 404 JSON 行为（API 客户端兼容）
+      reply.code(404).send({ statusCode: 404, error: 'Not Found', message: `Route ${req.method}:${url} not found` });
+    });
   }
 
   private async registerHooks(): Promise<void> {
@@ -194,9 +248,11 @@ export class FastifyService {
     await this.server!.register(fastifyMultipart);
 
     // Register static file serving for renderer
-    // 桌面/服务器模式都托管页面，局域网浏览器可访问（dev 下 out/renderer 可能缺失，缺失则跳过）
-    const rendererRoot = resolve(process.cwd(), 'out', 'renderer');
-    if (await pathExist(rendererRoot)) {
+    // 桌面/服务器模式都托管页面，局域网浏览器可访问（dev 下 out/renderer 可能缺失，缺失则跳过）。
+    // 打包后 process.cwd() 不是项目根目录（AppImage/deb 启动目录不定），必须按 app.getAppPath()
+    // （打包后为 resources/app.asar，内含 out/renderer）解析，dev 下两者等价。
+    const rendererRoot = await resolveRendererRoot();
+    if (rendererRoot) {
       await this.server!.register(fastifyStatic, {
         root: rendererRoot,
         prefix: '/',
@@ -204,7 +260,7 @@ export class FastifyService {
       });
       logger.info(`Serving renderer static files from ${rendererRoot}`);
     } else {
-      logger.warn(`Renderer static files not found at ${rendererRoot}, skip static serving`);
+      logger.warn(`Renderer static files not found (cwd=${process.cwd()}), skip static serving`);
     }
 
     // Register cache

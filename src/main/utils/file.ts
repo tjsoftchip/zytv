@@ -60,7 +60,11 @@ export const pathExist = async (filePath: string): Promise<boolean> => {
 
   try {
     const absolutePath = relativeToAbsolute(filePath);
-    return await fs.pathExists(absolutePath);
+    // 注意：fs-extra 的异步 pathExists 在打包版 Electron 中对 app.asar 内部路径
+    // 总是返回 false（asar 补丁未覆盖该调用链），导致静态托管被误跳过。
+    // 改用 fs.promises.stat（Electron 对 promises API 有 asar 补丁，实测可靠）。
+    await fs.promises.stat(absolutePath);
+    return true;
   } catch {
     return false;
   }

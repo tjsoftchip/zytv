@@ -9,6 +9,7 @@ import { fileDelete } from '@main/utils/file';
 import { APP_DATABASE_PATH } from '@main/utils/path';
 import { LOG_MODULE } from '@shared/config/logger';
 import type { ISetting, ISettingKey } from '@shared/config/tblSetting';
+import { settingList } from '@shared/config/tblSetting';
 import { isArrayEmpty, isObjectEmpty } from '@shared/modules/validate';
 import type { IClient, IConfig, IMigrations, IModels, IOrm, ITableName } from '@shared/types/db';
 import type { FSWatcher } from 'chokidar';
@@ -226,12 +227,32 @@ export class DbService {
   }
 
   /**
+   * 补齐 tbl_setting 缺失的默认键（新版本新增键如 cec/dlnaReceiver，旧库升级后没有该行）。
+   * 原因：/v1/setting 响应 schema 用 Type.Record(Union(settingKeys)) 编译出全键 required 校验，
+   * 旧库缺键时 Fastify 响应校验报 "<key> is required"。
+   */
+  private async ensureSettingDefaults(): Promise<void> {
+    if (!this.orm) return;
+    try {
+      const existing = await this.setting.all();
+      const missing = settingList.filter((item) => item.key !== 'version' && existing[item.key] === undefined);
+      for (const item of missing) {
+        await this.setting.add({ key: item.key as ISettingKey, value: item.value });
+        logger.info(`Setting default ensured: ${item.key}`);
+      }
+    } catch (error) {
+      logger.warn(`Failed to ensure setting defaults: ${(error as Error).message}`);
+    }
+  }
+
+  /**
    * Initialize the database connection and create tables
    */
   public async init(): Promise<void> {
     try {
       this.conn();
       await this.migrate();
+      await this.ensureSettingDefaults();
       await this.dbSyncStore();
       this.startWatcher();
 
