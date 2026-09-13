@@ -94,6 +94,8 @@ interface TvChannel {
   api: string;
   logo?: string;
   group?: string;
+  /** 回看模板（服务端 M3U 解析产出，PLTV/TVOD 或 catchup-source） */
+  playback?: string;
   /** 聚合后的全部播放线路 */
   urls: string[];
 }
@@ -137,7 +139,11 @@ const play = (ch: TvChannel): void => {
     name: ch.name,
     type: 'live' as const,
     reverse: false,
-    channels: channelList.map((c) => ({ name: c.name, urls: c.urls.length ? c.urls : [c.api] })),
+    channels: channelList.map((c) => ({
+      name: c.name,
+      urls: c.urls.length ? c.urls : [c.api],
+      playback: c.playback || '',
+    })),
     channelIndex: channelList.findIndex((c) => c.id === ch.id),
   };
   router.push(`/tv/player?data=${buildPlayQuery(session)}`);
@@ -178,6 +184,7 @@ const loadChannels = async (): Promise<void> => {
       const existing = map.get(name);
       if (existing) {
         existing.urls.push(api);
+        existing.playback ||= item.playback || '';
       } else {
         map.set(name, {
           id: String(item.id ?? ''),
@@ -185,6 +192,7 @@ const loadChannels = async (): Promise<void> => {
           api,
           logo: item.logo ?? '',
           group: item.group ?? '',
+          playback: item.playback || '',
           urls: [api],
         });
       }

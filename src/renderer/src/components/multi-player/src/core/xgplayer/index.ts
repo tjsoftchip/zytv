@@ -21,6 +21,7 @@ import { color, icons, language } from '../../utils/static';
 import { storage } from '../../utils/storage';
 import { publicBarrageSend } from '../../utils/tool';
 import { danmuSendPlugin as _danmuSendPlugin, danmuSettingsPlugin, playNextPlugin } from './plugins';
+import MpegtsPlugin from './plugins/mpegts';
 import type { PlayerAdapter } from './types';
 import { uiIconHandle } from './utils';
 
@@ -198,6 +199,12 @@ class XgPlayerAdapter {
         options.shakaplugin = { fetchOptions: { headers: rawOptions.headers } };
         break;
       }
+      case 'mpegts': {
+        // 裸 TS-over-HTTP 直播流（udpxy/IPTV 转发源）：mpegts.js 接管播放
+        options.plugins = [MpegtsPlugin];
+        options.mpegts = { fetchOptions: { headers: rawOptions.headers } };
+        break;
+      }
     }
 
     // 初始化
@@ -351,6 +358,10 @@ class XgPlayerAdapter {
       case 'dash':
         this.player.registerPlugin(ShakaPlugin);
         options.shakaplugin = { fetchOptions: { headers: rawOptions.headers } };
+        break;
+      case 'mpegts':
+        this.player.registerPlugin(MpegtsPlugin);
+        options.mpegts = { fetchOptions: { headers: rawOptions.headers } };
         break;
     }
 

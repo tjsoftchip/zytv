@@ -99,6 +99,7 @@ import { attachContent } from '@/config/global';
 import { useHistory } from '@/hooks/useHistory';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
+import { parseM3uFile } from '@/tv/m3u';
 import { bridge } from '@/utils/bridge';
 import emitter from '@/utils/emitter';
 import { normalRequest } from '@/utils/request';
@@ -235,6 +236,35 @@ const getSetting = async () => {
     active.value.loadStatus = 'error';
   } finally {
     active.value.lazyload = true;
+  }
+
+  // M3U 直播源：读取配置中的本地 M3U 文件路径，解析后填充频道列表
+  try {
+    const { getSettingDetail } = await import('@/api/setting');
+    const liveResp = await getSettingDetail('live');
+    const m3uPath = liveResp?.data?.m3u ?? liveResp?.m3u;
+    if (m3uPath && typeof m3uPath === 'string' && m3uPath.trim()) {
+      const m3uChannels = await parseM3uFile(m3uPath.trim());
+      if (m3uChannels.length) {
+        const m3uItems = m3uChannels.map((ch) => ({
+          id: ch.urls[0] ?? '',
+          api: ch.urls[0] ?? '',
+          name: ch.name,
+          group: '',
+          logo: null as string | null,
+          playback: null as string | null,
+          headers: null as Record<string, any> | null,
+          thumbnail: '',
+          ipMark: 0,
+          delay: 0,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        }));
+        channelList.value.push(...m3uItems);
+      }
+    }
+  } catch {
+    // M3U 加载失败静默降级
   }
 };
 

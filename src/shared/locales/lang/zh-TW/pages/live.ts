@@ -4,6 +4,8 @@ export default {
   epgPrev: '前一天',
   epgNext: '後一天',
   epgEmpty: '暫無節目單',
+  epgCatchup: '回看',
+  epgCatchupFail: '該頻道不支援回看',
   delay: '超時',
   infiniteLoading: {
     noConfig: '請前往 [設置->直播配置] 配置數據',

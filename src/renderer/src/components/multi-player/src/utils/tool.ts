@@ -246,6 +246,13 @@ const mediaUtils = (() => {
   const checkMediaType = async (url: string, headers: Record<string, any> = {}): Promise<string> => {
     if (!isValidMediaUrl(url)) return 'unknown';
 
+    // udpxy/IPTV 转发流特征：http://host:port/{rtp,udp}/组播IP:端口
+    // 无扩展名且 Content-Type 为 application/octet-stream 的裸 TS-over-HTTP 流，
+    // Chromium 原生 <video> 不支持，必须交给 mpegts.js → 直接识别为 ts
+    if (/^https?:\/\/.+?\/(?:rtp|udp)\/\d+\.\d+\.\d+\.\d+:\d+(?:\?|$)/i.test(url)) {
+      return 'ts';
+    }
+
     // 优先从 URL 扩展名判断
     const extension1 = getFileExtension(url);
     console.debug('[mediaUtils][checkMediaType] extension1:', extension1);

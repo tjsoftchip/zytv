@@ -669,6 +669,39 @@ body.tv-mode .tv-subtitle {
   border: 2px solid var(--td-brand-color, #0052d9);
 }
 
+/* 回看节目标记（EPG 浮层：已播时段且频道支持回看时高亮为可点击） */
+.tv-epg-item.is-catchup {
+  cursor: pointer;
+}
+
+.tv-epg-item.is-catchup:focus,
+.tv-epg-item.is-catchup:focus-visible {
+  outline: 2px solid var(--td-brand-color, #0052d9);
+  outline-offset: -2px;
+}
+
+.tv-epg-item__catchup {
+  flex-shrink: 0;
+  margin-left: var(--tv-spacing-sm);
+  padding: 2px 10px;
+  border-radius: var(--tv-radius-sm);
+  font-size: 14px;
+  color: var(--td-brand-color, #0052d9);
+  background: color-mix(in srgb, var(--td-brand-color, #0052d9) 14%, transparent);
+}
+
+/* 硬件解码失败 → 切软解重启确认浮层 */
+.tv-softdecode-panel {
+  max-width: 560px;
+}
+
+.tv-softdecode-msg {
+  margin: var(--tv-spacing-md) 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--tv-text-primary);
+}
+
 .tv-epg-empty {
   padding: var(--tv-spacing-lg);
   text-align: center;

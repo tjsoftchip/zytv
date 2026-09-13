@@ -4,6 +4,8 @@ export default {
   epgPrev: '前一天',
   epgNext: '后一天',
   epgEmpty: '暂无节目单',
+  epgCatchup: '回看',
+  epgCatchupFail: '该频道不支持回看',
   delay: '超时',
   infiniteLoading: {
     noConfig: '请前往 [设置->直播配置] 配置数据',

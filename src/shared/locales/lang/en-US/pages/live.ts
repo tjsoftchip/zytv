@@ -4,6 +4,8 @@ export default {
   epgPrev: 'Previous day',
   epgNext: 'Next day',
   epgEmpty: 'No program data',
+  epgCatchup: 'Catch-up',
+  epgCatchupFail: 'Catch-up not supported on this channel',
   delay: 'Delay',
   infiniteLoading: {
     noConfig: 'Please go to [Setting->Live Config] to configure the data',

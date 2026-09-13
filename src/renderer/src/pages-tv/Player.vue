@@ -249,10 +249,12 @@
             :key="`${item.start}-${idx}`"
             v-focusable="{ id: `epg-${idx}` }"
             class="tv-epg-item"
-            :class="[{ 'is-active': isEpgCurrent(item) }]"
+            :class="[{ 'is-active': isEpgCurrent(item) }, { 'is-catchup': isCatchupProgram(item) }]"
+            @click="playCatchup(item)"
           >
             <span class="tv-epg-item__time">{{ item.start }} - {{ item.end }}</span>
             <span class="tv-epg-item__title">{{ item.title }}</span>
+            <span v-if="isCatchupProgram(item)" class="tv-epg-item__catchup">{{ t('pages.live.epgCatchup') }}</span>
           </div>
         </div>
       </div>
@@ -307,8 +309,10 @@ import type { IMultiPlayerOptions, MultiPlayerInstance } from '@/components/mult
 import { MultiPlayer } from '@/components/multi-player';
 import { useHistory } from '@/hooks/useHistory';
 import { getTvStore } from '@/store';
+import { buildCatchupUrl } from '@/tv/catchup';
 import type { TvKeyEvent } from '@/tv/keymap';
 import { defaultTvKeyHandler, focusTo, setTvKeyHandler } from '@/tv/keymap';
+import { parseM3uFile } from '@/tv/m3u';
 import type { PlaySession, PlaySessionChannel, PlaySessionEpisode } from '@/tv/play';
 import { parsePlayQuery, resolvePlayUrl } from '@/tv/play';
 import { useTvSeekPreview } from '@/tv/useTvSeekPreview';
@@ -506,6 +510,55 @@ const shiftEpgDate = (delta: -1 | 1): void => {
   d.setDate(d.getDate() + delta);
   epgDate.value = toYMD(d);
   void loadEpg();
+};
+
+/** 节目起止时间 → 该日期的 Date（HH:MM；跨零点节目 end < start 时 end 顺延一天） */
+const programDate = (time: string, dayOffset = 0): Date => {
+  const [h = '0', m = '0'] = time.split(':');
+  const d = new Date(`${epgDate.value}T00:00:00`);
+  d.setDate(d.getDate() + dayOffset);
+  d.setHours(Number(h) || 0, Number(m) || 0, 0, 0);
+  return d;
+};
+
+/** 当前频道是否支持回看（playback 模板存在） */
+const catchupSupported = computed(() => {
+  const ch = channels.value[channelIndex.value];
+  return !!ch?.playback && !ch.playback.includes('-$');
+});
+
+/** EPG 节目是否可回看：支持回看 + 非当前日期之前的节目（过去/今天已播时段） */
+const isCatchupProgram = (item: { start: string; end: string }): boolean => {
+  if (!catchupSupported.value || !item.start) return false;
+  const now = new Date();
+  const start = programDate(item.start);
+  const end = item.end ? programDate(item.end, item.end < item.start ? 1 : 0) : start;
+  // 节目开始时间在过去（严格早于当前时刻）即视为可回看
+  return start.getTime() < now.getTime() && start.getTime() < end.getTime();
+};
+
+/** 回看播放：用频道 playback 模板展开起止时间 → 直链起播 */
+const playCatchup = (item: { title: string; start: string; end: string }): void => {
+  if (!isCatchupProgram(item)) return;
+  const ch = channels.value[channelIndex.value];
+  if (!ch?.playback) return;
+  const start = programDate(item.start);
+  const end = item.end
+    ? programDate(item.end, item.end < item.start ? 1 : 0)
+    : new Date(start.getTime() + 30 * 60 * 1000);
+  const url = buildCatchupUrl(ch.urls[0] || '', ch.playback, start, end);
+  if (!url) {
+    showOsd(t('pages.live.epgCatchupFail'));
+    return;
+  }
+  // 复用直播播放：把回看直链作为唯一"线路"起播（uuid 空 → resolvePlayUrl 直通）
+  episodesByFlag.value = { '': [{ text: item.title, link: url }] };
+  currentFlag.value = '';
+  episodeIndex.value = 0;
+  switchingLine.value = false;
+  closeEpg();
+  showOsd(`${t('pages.live.epgCatchup')} · ${item.start}`, 1500);
+  void loadEpisode(0);
 };
 
 /** 当前节目判定：HH:MM 字符串比较（零填充可直接比较；兼容跨零点节目） */
@@ -1471,6 +1524,22 @@ onMounted(async () => {
   title.value = s.name;
   // 直播同源频道列表：供播放界面 tvbox 式切换频道
   channels.value = Array.isArray(s.channels) ? s.channels : [];
+
+  // M3U 直播源：若频道列表为空且配置了本地 M3U 文件，解析加载
+  if (isLive.value && channels.value.length === 0) {
+    try {
+      const liveResp = await getSettingDetail('live');
+      const m3uPath = liveResp?.data?.m3u ?? liveResp?.m3u;
+      if (m3uPath && typeof m3uPath === 'string' && m3uPath.trim()) {
+        const m3uChannels = await parseM3uFile(m3uPath.trim());
+        if (m3uChannels.length) {
+          channels.value = m3uChannels;
+        }
+      }
+    } catch {
+      // M3U 加载失败静默降级
+    }
+  }
   channelIndex.value = typeof s.channelIndex === 'number' && s.channelIndex >= 0 ? s.channelIndex : episodeIndex.value;
   // 恢复该影片的历史片头/片尾记录点（须在首次 loadEpisode 前，起播即生效）
   loadSkipMarks();

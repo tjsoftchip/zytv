@@ -141,6 +141,8 @@ export interface PlaySessionChannel {
   name: string;
   /** 该频道的全部播放线路 */
   urls: string[];
+  /** 回看模板（`${mode}-${source}`，与服务端 tbl_channel.playback 一致；无回看能力为空） */
+  playback?: string;
 }
 
 export interface PlaySession {
