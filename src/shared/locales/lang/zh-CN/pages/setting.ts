@@ -3,6 +3,7 @@ export default {
   tv: {
     group: {
       base: '基础',
+      host: '影音主机',
       play: '播放',
       live: '直播',
     },
@@ -10,6 +11,9 @@ export default {
       hardwareAcceleration: '硬件加速',
       autoLaunch: '开机自启',
       dlnaReceiver: 'DLNA 投屏收端',
+      cecRemote: 'CEC 遥控（电视遥控器）',
+      cecUnavailable: '未检测到 CEC/红外遥控设备（需 Linux 主机 + /dev/input 输入设备）',
+      epgSource: 'EPG 来源',
     },
     play: {
       player: '播放器',

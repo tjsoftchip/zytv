@@ -120,8 +120,8 @@ interface SettingItem {
   key: string;
   label: string;
   value?: any;
-  /** 交互类型：toggle=布尔开关 / cycle=循环档位 / player=播放器 / import=源地址导入 / source=默认源选择 */
-  kind?: 'toggle' | 'cycle' | 'player' | 'import' | 'source';
+  /** 交互类型：toggle=布尔开关 / cycle=循环档位 / player=播放器 / import=源地址导入 / source=默认源选择 / text=文本输入 */
+  kind?: 'toggle' | 'cycle' | 'player' | 'import' | 'source' | 'text';
   /** source 类型对应的源接口：site / iptv / analyze */
   sourceType?: 'site' | 'iptv' | 'analyze';
   /** cycle 档位（原始值数组，如导入类型 tvbox/catvod/drpy、导入方式 覆盖/追加） */
@@ -150,25 +150,30 @@ const groups = reactive<SettingGroup[]>([
     label: 'pages.setting.tv.group.base',
     icon: 'setting',
     expanded: false,
-    items: [
-      { key: 'hardwareAcceleration', label: 'pages.setting.tv.base.hardwareAcceleration', kind: 'toggle' },
-      { key: 'autoLaunch', label: 'pages.setting.tv.base.autoLaunch', kind: 'toggle' },
-      { key: 'dlnaReceiver', label: 'pages.setting.tv.base.dlnaReceiver', kind: 'toggle' },
-    ],
+    items: [{ key: 'autoLaunch', label: 'pages.setting.tv.base.autoLaunch', kind: 'toggle' }],
   },
   {
-    id: 'grp-play',
-    label: 'pages.setting.tv.group.play',
-    icon: 'play-circle',
+    id: 'grp-host',
+    label: 'pages.setting.tv.group.host',
+    icon: 'server',
     expanded: false,
-    items: [{ key: 'player', label: 'pages.setting.tv.play.player', kind: 'player' }],
+    items: [
+      { key: 'hardwareAcceleration', label: 'pages.setting.tv.base.hardwareAcceleration', kind: 'toggle' },
+      { key: 'player', label: 'pages.setting.tv.play.player', kind: 'player' },
+      { key: 'cec', label: 'pages.setting.tv.base.cecRemote', kind: 'toggle' },
+      { key: 'dlnaReceiver', label: 'pages.setting.tv.base.dlnaReceiver', kind: 'toggle' },
+      { key: 'live.epg', label: 'pages.setting.tv.base.epgSource', kind: 'text' },
+    ],
   },
   {
     id: 'grp-live',
     label: 'pages.setting.tv.group.live',
     icon: 'radio-wave',
     expanded: false,
-    items: [{ key: 'defaultIptv', label: 'pages.setting.tv.live.defaultIptv', kind: 'source', sourceType: 'iptv' }],
+    items: [
+      { key: 'defaultIptv', label: 'pages.setting.tv.live.defaultIptv', kind: 'source', sourceType: 'iptv' },
+      { key: 'live.m3u', label: 'pages.setting.tv.live.m3u', kind: 'text' },
+    ],
   },
   {
     id: 'grp-source',
@@ -198,7 +203,7 @@ const toggleGroup = (group: SettingGroup): void => {
   group.expanded = !group.expanded;
 };
 
-/** TV 模式可选播放器：西瓜(xgplayer) / 艺术(artplayer) / mpv，与普通模式一致 */
+/** TV 模式可选播放器：西瓜(xgplayer) / 艺术(artplayer)，与普通模式一致 */
 const PLAYER_TYPES = [PLAYER_TYPE.XGPLAYER, PLAYER_TYPE.ARTPLAYER, PLAYER_TYPE.MPV] as const;
 
 const playerLabel = (type: string): string => {
@@ -215,6 +220,9 @@ const playerLabel = (type: string): string => {
 const sourceMsg = ref('');
 const showKeyboard = ref(false);
 const sourceUrl = ref('');
+
+/** 当前软键盘编辑的文本设置项（live.epg / live.m3u）；null = 播放源导入 */
+let textTarget: SettingItem | null = null;
 
 /** 观影网址（本机 IP + 服务端口） */
 const webUrl = ref('');
@@ -316,6 +324,14 @@ const importPutTypeLabel = (putType: string): string => {
 };
 
 const onItem = async (item: SettingItem): Promise<void> => {
+  // 文本设置项（含点分键 live.epg / live.m3u）：打开软键盘编辑
+  if (item.kind === 'text') {
+    textTarget = item;
+    sourceUrl.value = typeof item.value === 'string' ? item.value : '';
+    showKeyboard.value = true;
+    return;
+  }
+
   // 播放源导入：打开软键盘输入 tvbox 格式源地址
   if (item.kind === 'import') {
     sourceMsg.value = '';
@@ -373,6 +389,13 @@ const onItem = async (item: SettingItem): Promise<void> => {
     // DLNA 收端开关实时生效：主进程 SSDP 宣告启停
     if (item.key === 'dlnaReceiver' && window.electron) {
       window.electron.ipcRenderer.invoke(IPC_CHANNEL.DLNA_RECEIVER_SET, newValue);
+    }
+    // CEC 遥控开关实时生效：主进程采集 /dev/input 输入事件；开启且无设备时提示
+    if (item.key === 'cec' && window.electron) {
+      const status = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.CEC_SET, newValue);
+      if (newValue && status && !status.available) {
+        MessagePlugin.warning(t('pages.setting.tv.base.cecUnavailable'));
+      }
     }
   } catch {
     // 设置失败静默
@@ -432,9 +455,35 @@ const pickSource = async (opt: { id: string; name: string }): Promise<void> => {
   closeSourcePanel();
 };
 
-/** 播放源地址确认：使用当前选中的导入类型与导入方式（与桌面版一致） */
+/** 播放源地址确认：文本设置项保存到对应 key（含点分键），否则走播放源导入 */
 const onSourceConfirm = async (value: string): Promise<void> => {
   showKeyboard.value = false;
+
+  // 文本设置项（live.epg / live.m3u 等）：写回点分键对应的对象字段或直接 key
+  if (textTarget) {
+    const item = textTarget;
+    textTarget = null;
+    const text = value.trim();
+    if (!text) return;
+    try {
+      const dot = item.key.indexOf('.');
+      if (dot > 0) {
+        const parentKey = item.key.slice(0, dot);
+        const field = item.key.slice(dot + 1);
+        const resp = await getSettingDetail(parentKey);
+        const parent = (resp?.data && typeof resp.data === 'object' ? resp.data : {}) as Record<string, any>;
+        const next = { ...parent, [field]: text };
+        await putSetting({ key: parentKey, value: next });
+      } else {
+        await putSetting({ key: item.key, value: text });
+      }
+      item.value = text;
+    } catch {
+      // 保存失败静默（保持原值）
+    }
+    return;
+  }
+
   const api = value.trim();
   if (!api) return;
   const sourceGroup = groups.find((g) => g.id === 'grp-source');
@@ -465,6 +514,17 @@ const loadValues = async (): Promise<void> => {
       try {
         const resp = await getSettingDetail(item.key);
         item.value = resp?.data ?? resp;
+        // 点分键（live.epg / live.m3u）：从父对象设置里取对应字段
+        const dot = item.key.indexOf('.');
+        if (dot > 0) {
+          const parentKey = item.key.slice(0, dot);
+          const field = item.key.slice(dot + 1);
+          const parentResp = await getSettingDetail(parentKey);
+          const parent = parentResp?.data && typeof parentResp.data === 'object' ? parentResp.data : {};
+          item.value = (parent as Record<string, any>)[field] ?? '';
+        }
+        // DB 未落库的布尔开关用 tblSetting 默认值兜底（新版本新增键如 cec）
+        if (item.kind === 'toggle' && typeof item.value !== 'boolean') item.value = false;
       } catch {
         // 取值失败留 undefined
       }

@@ -31,12 +31,15 @@ export const settingList = [
       delay: false,
       epg: 'https://epg.112114.eu.org/?ch={name}&date={date}',
       logo: 'https://epg.112114.eu.org/logo/{name}.png',
+      m3u: '',
     },
   },
   { key: 'bossKey', value: '' },
   { key: 'autoLaunch', value: false },
   { key: 'hardwareAcceleration', value: true },
   { key: 'dlnaReceiver', value: false },
+  /** CEC/红外遥控（电视遥控器控制 TV 模式；Linux + /dev/input 输入设备） */
+  { key: 'cec', value: false },
   {
     key: 'ua',
     value: USER_AGENT.PC_DARWIN_CHROME,
@@ -107,10 +110,13 @@ export interface ISetting {
     delay: boolean;
     epg: string;
     logo: string;
+    m3u: string;
   };
   bossKey: string;
   autoLaunch: boolean;
   hardwareAcceleration: boolean;
+  /** CEC/红外遥控开关（Linux + /dev/input 输入设备；TV 模式遥控器控制） */
+  cec: boolean;
   ua: string;
   proxy: {
     type: string;

@@ -61,7 +61,7 @@ import { useI18n } from 'vue-i18n';
 
 import { moveFocus } from '@/tv/focus';
 import type { TvKeyEvent } from '@/tv/keymap';
-import { focusTo, setTvKeyHandler } from '@/tv/keymap';
+import { defaultTvKeyHandler, focusTo, setTvKeyHandler } from '@/tv/keymap';
 import { mergeCandidates, searchCandidates } from '@/tv/pinyin';
 
 const props = withDefaults(
@@ -349,16 +349,17 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
       break;
     }
     case 'back':
-      // 物理 Backspace：删除字符；Escape/遥控返回：关闭键盘
-      if (raw.key === 'Backspace') {
-        if (model.value.length) {
-          model.value = model.value.slice(0, -1);
-          emit('input', model.value);
-        }
-      } else {
-        close();
-      }
+      // 返回/Esc/遥控返回 统一关闭键盘：
+      // 遥控返回键在 DOM 层即 Backspace（Linux KEY_BACKSPACE=14 → key='Backspace'），
+      // 与物理退格无法区分——若在此删字符会导致"按返回无法关闭键盘"（实测问题）。
+      // 删字符统一走虚拟键盘退格键（kb 行内 backspace action）。
+      close();
       raw.preventDefault();
+      break;
+    case 'volume-up':
+    case 'volume-down':
+      // 音量键与输入无关：交回默认处理器调节全局音量并弹 OSD
+      defaultTvKeyHandler(event, raw);
       break;
     case 'menu':
       // 物理键盘 M 键（KeyM）应输入字母 m/M，而不是触发菜单激活

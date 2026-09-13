@@ -3,12 +3,15 @@ import { join } from 'node:path';
 import { loggerService } from '@logger';
 import { createDir, fileDelete, pathExist, saveFile } from '@main/utils/file';
 import { APP_EXE_PATH, APP_HOME_PATH } from '@main/utils/path';
-import { isLinux, isMacOS, isWindows } from '@main/utils/systemInfo';
+import { isLinux, isMacOS, isTvMode, isWindows } from '@main/utils/systemInfo';
 import { APP_DESC, APP_NAME } from '@shared/config/appInfo';
 import { LOG_MODULE } from '@shared/config/logger';
 import { app } from 'electron';
 
 const logger = loggerService.withContext(LOG_MODULE.APP_SERVICE);
+
+/** 自启动时附带的启动参数：TV 模式下开机自启直接进入全屏 TV 模式（?mode=tv + 全屏） */
+const AUTO_LAUNCH_ARGS: string[] = isTvMode ? ['--mode=tv'] : [];
 
 class AppService {
   private static instance: AppService;
@@ -28,7 +31,7 @@ class AppService {
     // Set login item settings for windows and mac
     // linux is not supported because it requires more file operations
     if (isWindows || isMacOS) {
-      app.setLoginItemSettings({ openAtLogin: isLaunchOnBoot });
+      app.setLoginItemSettings({ openAtLogin: isLaunchOnBoot, args: AUTO_LAUNCH_ARGS });
     } else if (isLinux) {
       try {
         const autostartDir = join(APP_HOME_PATH, '.config', 'autostart');
@@ -48,12 +51,15 @@ class AppService {
             executablePath = process.env.APPIMAGE;
           }
 
+          // TV 模式下自启动携带 --mode=tv：开机自启直接进入全屏 TV 模式
+          const launchArgs = AUTO_LAUNCH_ARGS.join(' ');
+
           // Create desktop file content
           const desktopContent = `[Desktop Entry]
   Type=Application
   Name=${APP_NAME}
   Comment=${APP_DESC}
-  Exec=${executablePath}
+  Exec=${executablePath}${launchArgs ? ` ${launchArgs}` : ''}
   Icon=${APP_NAME}
   Terminal=false
   StartupNotify=false

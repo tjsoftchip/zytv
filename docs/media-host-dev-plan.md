@@ -24,7 +24,7 @@
 | M0-5 部署文档 | ✅ | `docs/deploy-media-host.md`（docker / deb+systemd / NAS 三形态 + 机型对照初表） |
 | M1 本地影视库 + 刮削 | ✅ 功能收口（源管理/过滤/筛选/续播/字幕/纠错） | 剩真实目录端到端验证（需用户数据目录）；记录见下方各轮 |
 | M2a 播放引擎 | ✅ M2a-1/2/3 完成（硬解 + 外置路由 + 健壮性） | 见下方 M2a 各记录 |
-| M2b 遥控/投屏/EPG | 🟡 M2b-1/3 完成 + M2b-4 EPG 首版完成 | 见下方 M2b 各记录；M2b-2 CEC/红外未开始；回看记 backlog |
+| M2b 遥控/投屏/EPG | ✅ M2b-1/2/3/4/5 完成（遥控/投屏/EPG/回看/设置分区） | 见下方 M2b 各记录；回看链路已打通，真机源验证待补 |
 
 **M1 首轮记录（2026-09-07，后端/数据层收口）**
 - 勘察修正：film/media 已内置 Kodi 式两级扫描 + **豆瓣 rexxar 刮削 + NFO 本地优先**（非 TMDB，比原设想更适合 CN）；`tbl_media`/crud 齐全；TV/桌面 Library 页已有海报墙雏形（其"源"= film site T5 概念，非持久化媒体源）
@@ -81,6 +81,14 @@
 - 校验：vue-tsc/tsgo/eslint 全绿；单测 27/27
 - 待真机验证：手机同一局域网浏览器开遥控地址按键 → TV 焦点移动/确认/返回/音量；软键盘开启时手机输入文字上屏；M2b-2 CEC/红外与 M2b-3 投屏收端排后
 
+**M2b-2 记录（CEC/红外遥控：Linux 输入子系统 → 统一按键 → TV keymap）**
+- 勘察：CEC/红外遥控在 Linux 上由内核输入子系统归一为 evdev（HDMI-CEC 适配器/电视直连、rc-core + ir-keytable、USB IR 接收器都注册为 `/dev/input/eventX` 的 EV_KEY），渲染层 TV keymap 已具备 dispatchTvKey 注入点——**无需 libcec 原生绑定**（避免新增 native 依赖与 arm64 打包风险），直接读 evdev 即可覆盖 CEC 与红外两类遥控
+- 服务端 `CecService`（新）：`discoverDevices()` 扫描 `/dev/input/eventX` + sysfs 设备名（`/sys/class/input/eventX/device/name`）过滤遥控设备（含 cec/remote/ir/amlogic/rockchip 等关键词，排除键盘/鼠标/触控板）；`O_NONBLOCK` 打开设备 + 30ms 轮询读 EV_KEY 帧（24 字节 struct input_event 解析，支持跨 poll 拼接部分帧）+ 5s 热插拔重扫；`keymap.ts` 纯逻辑层（evdev keycode → 方向/确认/返回/菜单/音量语义事件，KEY_POWER 映射菜单唤起控制栏）
+- 接线：按键经 **RemoteControlService.pushTvKey** 复用手机遥控 WS 通道（role=tv 长连）投递到 TV 渲染层——桌面 Electron TV 与浏览器 TV 页面都收到（remote.ts 原样处理，无需渲染层改动）；IPC `cec:set`（设置页实时开关 + 返回状态）/ `cec:status`（设备/可用性查询）；main() 启动时按 tblSetting `cec` 开关自动 setEnabled
+- TV 设置页：base 组新增"CEC 遥控（电视遥控器）"开关（默认关，实时生效）；开启但无设备时提示（三语 `cecUnavailable`）
+- 校验：tsgo/vue-tsc/eslint 全绿；单测 9/9（`CecService/__tests__/cec.test.ts`：keycode 映射/EV_KEY 帧解析（含部分帧尾缀/EV_SYN 跳过）/设备名过滤）；全量 194/194
+- 待真机验证：电视遥控器（HDMI-CEC，电视端开启 CEC）或 USB IR 接收器按键 → TV 焦点移动/确认/返回/音量；无设备时设置页提示。**权限注意**：读 `/dev/input` 需 root 或 input 组（容器见 docker-compose `group_add: input`）。backlog：libcec 守护（USB-CEC 适配器）、CEC 开关机联动、ir-keytable 红外键码自学习 UI
+
 **M2b-3 记录（DLNA 收端 DMR：手机投屏到 TV）**
 - 协议选型：自研最小 UPnP/DLNA MediaRenderer（延续项目无第三方 UPnP 依赖、UDP 技术栈自研的风格）；AirPlay 记 backlog
 - 服务端 `DlnaReceiverService`（新）：SSDP 常驻 239.255.255.250:1900（M-SEARCH 应答 + 30s 周期 ssdp:alive 宣告 + byebye 退场），LOCATION → `/dlna-receiver/device.xml`；Fastify 挂设备/AVTransport/RenderingControl 描述 SCPD + SOAP 控制端点（SetAVTransportURI/Play/Pause/Stop/Seek/GetTransportInfo/GetPositionInfo/GetMediaInfo/音量/Mute），传输状态机 + 位置/时长回填（updatePosition）
@@ -89,13 +97,18 @@
 - 校验：tsgo/vue-tsc/eslint 全绿；单测 27/27
 - 待真机验证：手机（哔哩哔哩/夸克/自带视频 App"投屏到电视"）→ 选 zyfun 电视 → TV 自动打开播放；控制条播放/暂停/拖动/音量联动；M2b-2 CEC/红外、M2b-4 EPG 排后
 
-**M2b-4 记录（直播 EPG 节目单首版 + 回看勘察）**
+**M2b-4 记录（直播 EPG 节目单首版 + 回看链路）**
 - 勘察：EPG **服务端已存在**（`/v1/live/epg?ch=&date=` + `utils/epg.ts` convertToStandard：diyp json/xml 双格式、日期参数、频道匹配）；EPG API 模板内建于 tblSetting（`https://epg.112114.eu.org/?ch={name}&date={date}`）；缺口 = 服务端无缓存 + TV 端无 EPG 展示
 - EPG 缓存：convertToStandard 加 30min TTL 缓存（按 源地址+频道+日期 命中，CacheService）；gzip 由 axios 默认自动解压，无需改动
 - TV 端 EPG 浮层（Player.vue）：直播频道浮层新增"节目单"入口 → EPG 浮层（当前频道标题 + 日期切换 前一天/后一天 + 节目列表：起止时间/标题，**当前节目高亮**（HH:MM 字符串比较、兼容跨零点节目））；handleTvKey 加 showEpg 态（方向/确认导航、back/menu 关闭）；api/live.ts 新增 fetchLiveEpg；三语文案（epgTitle/epgPrev/epgNext/epgEmpty）+ tv-theme.less 样式
-- **回看（记 backlog）**：源侧机制存在（M3U 解析 PLTV/TVOD 自动检测 + catchup-source 模板 → playback 字段，tbl_channel 已有该列），但链路未打通——/v1/live/channel 未输出 playback、playseek 模板（`${(b)/(e)yyyyMMddHHmmss}`）无展开实现、renderer 无回看触发。落地清单：channel 接口透出 playback → PlaySessionChannel 带 playback → EPG 浮层对过去时段节目加"回看"触发 → playseek 展开函数 → 播放；需用户提供支持回看的 IPTV 源（PLTV/TVOD）真机验证
-- 校验：tsgo/vue-tsc/eslint 全绿；单测 27/27
-- 待真机验证：TV 直播 → 频道浮层"节目单" → 查看当天节目单/切日期/当前节目高亮；EPG 源未配置或查不到时显示空态文案
+- **回看链路（已打通，2026-09-10）**：源侧机制确认（M3U 解析 PLTV/TVOD 自动检测 + catchup/catchup-source 模板 → `tbl_channel.playback` 列，`routes/v1/live/utils/channel.ts` resolveCatchup 产出 `${mode}-${source}` 格式）；`/v1/live/channel/page` 经 `...item` 展开已透出 playback（schema 含 playback 字段）。renderer 补齐：`tv/play.ts` `PlaySessionChannel.playback` 字段 + `Live.vue` 频道聚合/会话透出 + `tv/m3u.ts` 解析本地 M3U 的 catchup/catchup-source 与 PLTV/TVOD 自动检测；新增 `tv/catchup.ts`（parseCatchupTemplate/expandCatchupTemplate/buildCatchupUrl：`${(b)/(e)yyyyMMddHHmmss}` 占位符展开为节目起止时间戳）；Player EPG 浮层过去时段节目显示"回看"标记（isCatchupProgram，开始时间早于当前即视为已播）→ 确认/点击 playCatchup 复用直播起播（uuid 空直通 resolvePlayUrl）。三语文案 epgCatchup/epgCatchupFail + is-catchup 样式；单测 `tv/__tests__/catchup.test.ts` 13 例
+- 校验：tsgo/vue-tsc/eslint 全绿；单测 207/207
+- 待真机验证：TV 直播 → 频道浮层"节目单" → 查看当天节目单/切日期/当前节目高亮；**有回看能力的 IPTV 源（PLTV/TVOD 或 catchup-source）真机点"回看"验证播放**；EPG 源未配置或查不到时显示空态文案
+
+**M2b-5 记录（设置页"影音主机"分区整合，2026-09-10）**
+- TV 设置页（pages-tv/Setting.vue）分组重构：新增 **grp-host"影音主机"分区**（icon server），集中硬解（hardwareAcceleration）/播放器引擎（player）/CEC 遥控（cec）/DLNA 投屏收端（dlnaReceiver）/EPG 来源（live.epg）；grp-base 仅留 autoLaunch，grp-play 并入 host——单页完成主要开关配置
+- **补 text 项编辑**：live.epg / live.m3u 点分键（`live.xxx` → live 对象字段）支持软键盘编辑与回显（onItem text 分支 + onSourceConfirm 写回父对象 + loadValues 读父对象字段）；三语文案 group.host/epgSource
+- 校验：vue-tsc/tsgo/eslint 全绿；单测 207/207（含 CEC 9 + catchup 13 新增）
 
 **未竟事项**（需硬件/环境）：CI 首次真跑（GitHub Actions 需仓库权限）、目标机型对照表实测回填、
 装机演练（M0 出口验收：干净机/容器白纸安装可用）。
@@ -269,9 +282,9 @@ M0（交付基座） ──► M1（本地库/刮削） ──► M2a（播放�
 | S1 | 目标机 Chromium 硬解：N100(VAAPI)/RK3588(V4L2) 播 H.264/HEVC/AV1 | 决定 M2a 参数与兜底 | ✅ 本机 x86 参照（Ubuntu24.04 + AMD Vega20 + Mesa 26.1.3 radeonsi/libva1.20）VAAPI 驱动正常：H.264/HEVC(Main/Main10) **VLD 硬解 + 硬编**、VideoProc 可用；**无 AV1**（需 VCN4+，AV1 走软解）。诊断依赖 vainfo（目标机需装 `libva2 mesa-va-drivers vainfo`）。M2a 参数方向：`VaapiVideoDecoder` feature + ozone wayland + 忽略 GPU blocklist（实现时验证）。RK3588/V4L2 待真机补测 |
 | S2 | arm64 打包链路：`build:linux:server:arm64` + `@zy/vlc` 等 native 依赖 | 决定 M0 CI 与裁剪策略 | ✅ native 盘点：`@libsql/client` 已含 **linux-arm64-gnu 预编译**（node_modules 实证）；`7zip-bin-full` 含 arm64 7za；`@zy/vlc`（Rust napi）**不在 dependencies 且 src 零引用** → server 包无阻塞，桌面若启用需另出 arm64 prebuild。electron-builder 26.15.3：deb/rpm 走内部 FPM，Linux 全架构可在 Linux host/Docker 构建。**决策：CI 用原生 arm64 runner（`ubuntu-24.04-arm`）matrix，deb 为 server 主产物，规避 AppImage 交叉不确定性** |
 | S3 | TMDB 在本机/目标网络可达性 + 最快镜像/代理通道 | 决定 M1-3 刮削实现 | ✅ 本机实测：`api.themoviedb.org` **直连超时**，走本地代理 `401`（可达，需 API key 属正常）；`image.tmdb.org` 与 `www.themoviedb.org` **直连可达**（404/200）。结论：API 层需支持代理或 CN 镜像通道（如 tmdb 反代域名），海报图可直连——刮削器设计为"API 走可配置代理/镜像 + 图片直连 + 本地 NFO/JSON 优先兜底" |
-| S4 | SMB/NFS 接入选型（系统 mount vs node 客户端库）与中文文件名兼容 | 决定 M1-2 | |
-| S5 | CEC 库（libcec 绑定 vs cec-client 子进程）与红外键码 | 决定 M2b-2 | |
-| S6 | DLNA/AirPlay 收端候选库成熟度与许可（GPL/AGPL 注意） | 决定 M2b-3 | |
+| S4 | SMB/NFS 接入选型（系统 mount vs node 客户端库）与中文文件名兼容 | 决定 M1-2 | ✅ **系统挂载方案**：`MediaSourceType` 支持 local/smb/nfs/webdav（`@shared/types/library.ts`），smb/nfs 以"系统挂载后按本地目录扫描"落地（设置页 pathHint 已明示）；webdav 走既有 `StorageService`/t5-webdav。不引入 node 客户端库（SMB2/NFS 库增加 native 依赖与 arm64 打包风险）；中文文件名由系统挂载（utf8）与既有文件名解析兜底 |
+| S5 | CEC 库（libcec 绑定 vs cec-client 子进程）与红外键码 | 决定 M2b-2 | ✅ **内核输入子系统（evdev）方案**：CEC/红外遥控在 Linux 上由内核归一为 `/dev/input/eventX` 的 EV_KEY，M2b-2 已落地 `CecService`（设备发现 + O_NONBLOCK 轮询 + keycode → TV keymap 语义事件），**无需 libcec 绑定**（避免 native 依赖与 arm64 打包风险）；libcec 守护（USB-CEC 适配器）与红外键码自学习记 backlog |
+| S6 | DLNA/AirPlay 收端候选库成熟度与许可（GPL/AGPL 注意） | 决定 M2b-3 | ✅ **DLNA 自研最小 MediaRenderer**：M2b-3 已落地（SSDP 应答 + 设备/AVTransport/RenderingControl 描述 + SOAP 控制端点，无第三方 UPnP 库）；**AirPlay 收端记 backlog**（协议逆向维护成本高，开源库许可多 GPL/AGPL 且需重签名体系，暂不引入） |
 
 ---
 

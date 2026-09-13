@@ -3,6 +3,7 @@ export default {
   tv: {
     group: {
       base: 'Base',
+      host: 'Media Host',
       play: 'Play',
       live: 'Live',
     },
@@ -10,6 +11,9 @@ export default {
       hardwareAcceleration: 'Hardware Acceleration',
       autoLaunch: 'Auto Launch',
       dlnaReceiver: 'DLNA receiver (cast to TV)',
+      cecRemote: 'CEC remote (TV remote control)',
+      cecUnavailable: 'No CEC/IR remote input device detected (requires Linux + /dev/input)',
+      epgSource: 'EPG Source',
     },
     play: {
       player: 'Player',
