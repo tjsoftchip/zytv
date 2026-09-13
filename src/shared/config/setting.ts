@@ -34,6 +34,7 @@ export enum PLAYER_TYPE {
   // ALIPLAYER = 'aliplayer',
   // VEPLAYER = 'veplayer',
   // VLCPLAYER = 'vlcplayer',
+  MPV = 'mpv',
   CUSTOM = 'custom',
 }
 export type IPlayerType = `${PLAYER_TYPE}`;

@@ -21,5 +21,6 @@ export default {
     ckplayer: 'CkPlayer',
     vlcplayer: 'VlcPlayer',
     customplayer: 'CustomPlayer',
+    mpvplayer: 'MpvPlayer',
   },
 };

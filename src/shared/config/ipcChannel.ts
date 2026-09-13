@@ -141,4 +141,8 @@ export enum IPC_CHANNEL {
   WINDOW_PLAYER = 'window:player',
   WINDOW_MAIN = 'window:main',
   WINDOW_BROWSER = 'window:browser',
+
+  // mpv 外置播放器
+  MPV_CONTROL = 'mpv:control',
+  MPV_STATUS = 'mpv:status',
 }

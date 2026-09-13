@@ -21,5 +21,6 @@ export default {
     ckplayer: '超酷播放器',
     vlcplayer: 'Vlc播放器',
     customplayer: '自定义播放器',
+    mpvplayer: 'Mpv播放器',
   },
 };

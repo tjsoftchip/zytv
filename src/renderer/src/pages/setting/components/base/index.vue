@@ -331,6 +331,7 @@ const PLAYER_OPTIONS = computed(() => [
   // { value: PLAYER_TYPE.NPLAYER, label: t('media.playerMap.nplayer') },
   // { value: PLAYER_TYPE.OPLAYER, label: t('media.playerMap.oplayer') },
   // { value: PLAYER_TYPE.VLCPLAYER, label: t('media.playerMap.vlcplayer') },
+  { value: PLAYER_TYPE.MPV, label: t('media.playerMap.mpvplayer') },
   { value: PLAYER_TYPE.CUSTOM, label: t('media.playerMap.customplayer') },
 ]);
 

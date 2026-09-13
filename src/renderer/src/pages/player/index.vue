@@ -37,14 +37,16 @@
 import { APP_NAME } from '@shared/config/appInfo';
 import { PREFIX_API, SYSTEM_M3U8_AD_REMOVE_API } from '@shared/config/env';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
+import { PLAYER_TYPE } from '@shared/config/setting';
 import { WINDOW_NAME } from '@shared/config/window';
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import type { IBarrageResult } from '@shared/types/barrage';
 import { merge } from 'es-toolkit';
 import { ChevronLeftIcon, ChevronRightIcon } from 'tdesign-icons-vue-next';
+import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
-import type { IMultiPlayerOptions, MultiPlayerInstance } from '@/components/multi-player';
+import type { IMultiPlayerOptions, IMultiPlayerType, MultiPlayerInstance } from '@/components/multi-player';
 import { MultiPlayer } from '@/components/multi-player';
 import { prefix } from '@/config/global';
 import type { IStorePlayer } from '@/config/player';
@@ -254,6 +256,10 @@ const handlePlayerCreate = async (
   if (player.type === 'custom') {
     // 携带分辨率链返回的 headers（Referer/UA 等），供 mpv 等外置播放器注入请求头
     bridge.callPlayer(player.external, item.url, item.headers);
+  } else if (player.type === PLAYER_TYPE.MPV) {
+    // 启动/加载失败（mpv 缺失、URL 打不开、超时）时明确提示，避免"打不开"静默黑屏
+    const ok = await bridge.mpvControl('play', { url: item.url, headers: item.headers, isLive: item.isLive });
+    if (!ok) MessagePlugin.error(t('common.playError'));
   } else {
     const finalItem: IMultiPlayerOptions = {
       ...item,
@@ -264,7 +270,8 @@ const handlePlayerCreate = async (
           : [],
     };
     playerFormData.value = merge(playerFormData.value, finalItem);
-    await playerRef.value?.create(playerFormData.value, player.type, mode);
+    // custom/mpv 已在上方分支处理，此处仅剩 xgplayer/artplayer
+    await playerRef.value?.create(playerFormData.value, player.type as IMultiPlayerType, mode);
   }
 };
 

@@ -46,6 +46,11 @@ export default {
   lineFailed: 'Playback failed, switching line',
   allLinesFailed: 'All lines failed',
   playError: 'Playback failed — file may be missing or unsupported. Try an external player',
+  hardwareDecodeFail:
+    'Hardware decode failed (interlaced/unsupported encoding?). Disable "Hardware Acceleration" in Settings and restart, or use the mpv player',
+  softDecodeRebootConfirm:
+    'Hardware decode failed. Switch to the mpv player (FFmpeg decoding, supports interlaced/special encodings)?',
+  softDecodeRebooting: 'Switching to mpv player…',
   lineTimeout: 'Line timeout, switching line',
   lineNoVideo: 'No video on this line, switching',
   decodeAuto: 'Decode: Auto',

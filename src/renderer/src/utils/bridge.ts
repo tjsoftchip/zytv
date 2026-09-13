@@ -93,6 +93,20 @@ export const bridge = {
     return Promise.resolve();
   },
 
+  /** mpv 外置播放器控制（Web 模式 no-op） */
+  mpvControl(action: string, payload?: any): Promise<any> {
+    if (isElectron) return ipcInvoke(IPC_CHANNEL.MPV_CONTROL, action, payload);
+    return Promise.resolve(false);
+  },
+
+  /** 订阅 mpv 播放状态；返回退订函数 */
+  onMpvStatus(cb: (status: any) => void): () => void {
+    if (!isElectron) return () => undefined;
+    const handler = (_event: any, status: any) => cb(status);
+    (window as any).electron.ipcRenderer.on(IPC_CHANNEL.MPV_STATUS, handler);
+    return () => (window as any).electron.ipcRenderer.removeListener(IPC_CHANNEL.MPV_STATUS, handler);
+  },
+
   /** 打开播放器窗口 */
   openPlayerWindow(): Promise<void> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.WINDOW_PLAYER);

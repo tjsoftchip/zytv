@@ -173,6 +173,22 @@
       </div>
     </div>
 
+    <!-- 硬件解码失败 → 一键切软解重启确认浮层（VAAPI 不兼容隔行/特殊编码时兜底） -->
+    <div v-if="showSoftDecode" class="tv-overlay">
+      <div class="tv-overlay__panel tv-softdecode-panel">
+        <div class="tv-subtitle">{{ t('common.hardwareDecodeFail') }}</div>
+        <div class="tv-softdecode-msg">{{ t('common.softDecodeRebootConfirm') }}</div>
+        <div class="tv-cast-actions">
+          <div v-focusable="{ id: 'sd-ok' }" class="tv-chip is-active" @click="confirmSoftDecodeReboot">
+            <span>{{ t('common.confirm') }}</span>
+          </div>
+          <div v-focusable="{ id: 'sd-cancel' }" class="tv-chip" @click="closeSoftDecode">
+            <span>{{ t('common.cancel') }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 直播频道列表浮层（tvbox 式：确定键呼出，上下键选台，确认切台） -->
     <div v-if="showChannel && channelList.length" class="tv-overlay">
       <div class="tv-overlay__panel tv-channel-panel">
@@ -277,6 +293,7 @@
 <script setup lang="ts">
 import { PREFIX_API } from '@shared/config/env';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
+import { PLAYER_TYPE } from '@shared/config/setting';
 import { toHMS, toYMD } from '@shared/modules/date';
 import { isPositiveFiniteNumber } from '@shared/modules/validate';
 import type { IDlnaDevice } from '@shared/types/dlna';
@@ -345,12 +362,22 @@ const osdMsg = ref('');
 const decodeSoft = ref(false);
 /** 正在切换线路，避免 video:error 递归触发 */
 const switchingLine = ref(false);
-/** 播放器内核类型（设置中可选择西瓜/艺术），custom 外部播放器在 TV 模式下回退 artplayer */
-const playerType = ref<'artplayer' | 'xgplayer'>('artplayer');
+/** 播放器内核类型（设置中可选择西瓜/艺术/mpv），custom 外部播放器在 TV 模式下回退 artplayer */
+const playerType = ref<'artplayer' | 'xgplayer' | 'mpv'>('artplayer');
+/** mpv 会话态：遥控键路由 + 续播保存 */
+const mpvActive = ref(false);
+/** mpv 是否内嵌渲染（wid）：内嵌时 OSD 走 mpv show-text，且无独立窗口抢焦点 */
+const mpvEmbedded = ref(false);
+const mpvPosition = ref(0);
+const mpvVolume = ref(100);
+/** mpv 连续启动失败计数（直播自动换源防死循环：轮完所有线路即停） */
+let mpvFailStreak = 0;
 
 /** DLNA 投屏（仅桌面壳内可用；Web/服务器模式无主进程） */
 const isElectron = bridge.isElectron;
 const showCast = ref(false);
+/** 硬件解码失败 → 一键切软解重启确认浮层 */
+const showSoftDecode = ref(false);
 const castSearching = ref(false);
 const castDevices = ref<IDlnaDevice[]>([]);
 /** 当前投屏目标；null 表示未投屏 */
@@ -687,7 +714,9 @@ const attachInstanceEvents = (): void => {
     if (total <= 1) {
       // 单文件/本地直链：无线路可换——明确提示，避免静默白屏
       // （文件被删/移动、格式不支持等都会走到这里）
-      showOsd(t('common.playError'), 4000);
+      // 直播单线路 + 解码失败：大概率是 VAAPI 硬解不兼容（隔行/特殊编码），
+      // 提示关闭硬件加速重启或改用 mpv（Chromium 软解路径在重启后生效）
+      showOsd(isLive.value ? t('common.hardwareDecodeFail') : t('common.playError'), 4000);
       return;
     }
     const next = episodeIndex.value + 1;
@@ -735,14 +764,16 @@ let noVideoCheckTimer: number | undefined;
 
 const scheduleNoVideoCheck = (): void => {
   clearNoVideoCheck();
-  // 仅直播聚合多线路场景需要自动切换
-  if (!isLive.value || episodes.value.length <= 1) return;
+  // 仅直播场景需要检测：点播有 video:ended/error 兜底；
+  // 单线路直播同样检测——VAAPI 硬解失败时 videoWidth 保持 0 且不触发 video:error，
+  // 不检查就会永久黑屏（M2b udpxy 单线路源实测场景）
+  if (!isLive.value) return;
   noVideoCheckTimer = window.setTimeout(() => {
     if (switchingLine.value) return;
     const ins = player()?.instance?.() as any;
     const video = ins?.video as HTMLVideoElement | undefined;
     const width = video?.videoWidth ?? 0;
-    // videoWidth 为 0 说明视频轨没有解码成功（HEVC 等不支持编码），只有音频在播
+    // videoWidth 为 0 说明视频轨没有解码成功（HEVC/隔行等编码硬解失败），只有音频在播
     if (width > 0) return;
     const total = episodes.value.length;
     const next = episodeIndex.value + 1;
@@ -751,7 +782,10 @@ const scheduleNoVideoCheck = (): void => {
       showOsd(`${t('common.lineNoVideo')} → ${next + 1}/${total}`, 1500);
       playIndex(next);
     } else {
-      showOsd(t('common.allLinesFailed'), 2000);
+      // 全部/单线路无图像：大概率是编码不被 Chromium 硬解支持（隔行/HEVC 等），
+      // 给出可操作提示（关闭硬件加速重启 / 改用 mpv），避免静默黑屏
+      showOsd(t('common.hardwareDecodeFail'), 3000);
+      requestSoftDecodeReboot();
     }
   }, NO_VIDEO_CHECK_DELAY);
 };
@@ -761,6 +795,31 @@ const clearNoVideoCheck = (): void => {
     window.clearTimeout(noVideoCheckTimer);
     noVideoCheckTimer = undefined;
   }
+};
+
+/** 弹出"切 mpv"确认浮层（仅 Electron 壳内且内置内核硬解失败时；否则仅 OSD 提示已显示） */
+const requestSoftDecodeReboot = (): void => {
+  if (!isElectron) return;
+  showSoftDecode.value = true;
+  requestAnimationFrame(() => focusTo('sd-ok'));
+};
+
+/** 关闭确认浮层（取消/已处理） */
+const closeSoftDecode = (): void => {
+  showSoftDecode.value = false;
+  requestAnimationFrame(() => focusTo('ctrl-play'));
+};
+
+/**
+ * 确认切 mpv 播放：把当前集交给外置 mpv（FFmpeg 解码，兼容隔行/特殊编码，VAAPI 硬解失败场景实测可播）。
+ * 复用 loadEpisode 的 PLAYER_TYPE.MPV 分支（uuid 空直通 resolvePlayUrl → bridge.mpvControl('play')），
+ * 无需重启应用，即时生效。
+ */
+const confirmSoftDecodeReboot = async (): Promise<void> => {
+  showSoftDecode.value = false;
+  playerType.value = PLAYER_TYPE.MPV;
+  showOsd(t('common.softDecodeRebooting'), 1500);
+  void loadEpisode(episodeIndex.value);
 };
 
 /** 手动切换线路：delta=1 下一条，delta=-1 上一条（循环） */
@@ -818,6 +877,40 @@ const loadEpisode = async (index: number, startFrom?: number): Promise<void> => 
     startTime: !isLive.value ? Math.max(skipHeadTime.value, episodeStartWatchTime) : 0,
     headers: resolved.headers,
   };
+
+  // mpv 外置播放器：跳过 MultiPlayer 内核，走 IPC 控制
+  if (playerType.value === PLAYER_TYPE.MPV) {
+    mpvActive.value = true;
+    // isLive 透传：直播断流即退出（keep-open=no），状态回传后可自动换源
+    const ok = await bridge.mpvControl('play', { url: resolved.url, headers: resolved.headers, isLive: isLive.value });
+    if (!ok) {
+      // 启动/加载失败（mpv 缺失、URL 打不开、超时）：明确提示，避免"打不开"黑屏静默
+      mpvActive.value = false;
+      mpvEmbedded.value = false;
+      if (isLive.value && episodes.value.length > 1 && mpvFailStreak < episodes.value.length) {
+        // 直播：自动切下一线路（有线路可换时）；轮完所有线路仍失败则停止并提示
+        mpvFailStreak += 1;
+        switchLine(1);
+      } else {
+        mpvFailStreak = 0;
+        showOsd(t('common.playError'), 4000);
+      }
+      return;
+    }
+    mpvFailStreak = 0;
+    episodeIndex.value = index;
+    tvStore.markPlayed(s.vodId ?? '', `${ep.text}$${ep.link}`);
+    switchingLine.value = false;
+    clearNoVideoCheck();
+    return;
+  }
+
+  // 从 mpv 会话切回内置内核：停止旧 mpv 并保存续播
+  if (mpvActive.value) {
+    mpvActive.value = false;
+    void bridge.mpvControl('stop');
+  }
+
   await player()?.create(options, playerType.value);
   attachInstanceEvents();
   startLineTimeout();
@@ -864,6 +957,14 @@ const toggleMute = (): void => {
   isMuted.value = !isMuted.value;
   player()?.setMuted(isMuted.value);
   showOsd(isMuted.value ? t('common.muted') : `${t('common.volume')} ${Math.round(volume.value * 100)}%`);
+};
+
+/** mpv 会话音量增减：直控 mpv（0-130）；OSD 提示统一走 mpv show-text
+ * （内嵌时渲染层 OSD 被视频盖住；独立窗口时被 mpv 窗口盖住，两条路都不可见） */
+const mpvAdjustVolume = (delta: number): void => {
+  mpvVolume.value = Math.max(0, Math.min(130, mpvVolume.value + delta));
+  void bridge.mpvControl('setVolume', mpvVolume.value);
+  void bridge.mpvControl('osd', `${t('common.volume')} ${Math.round(mpvVolume.value / 130)}%`);
 };
 
 const cycleRate = (): void => {
@@ -1155,6 +1256,24 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
     }
   }
 
+  // 软解重启确认浮层态：方向/确认在浮层内导航，back/menu 关闭
+  if (showSoftDecode.value) {
+    switch (event) {
+      case 'move-up':
+      case 'move-down':
+      case 'move-left':
+      case 'move-right':
+      case 'confirm':
+        defaultTvKeyHandler(event, raw);
+        return;
+      case 'back':
+      case 'menu':
+        closeSoftDecode();
+        raw.preventDefault();
+        return;
+    }
+  }
+
   // 投屏面板态：方向/确认在浮层内导航，menu/back 关闭
   if (showCast.value) {
     switch (event) {
@@ -1212,6 +1331,41 @@ const handleTvKey = (event: TvKeyEvent, raw: KeyboardEvent): void => {
       case 'menu':
         controlsVisible.value = false;
         (document.activeElement as HTMLElement | null)?.blur?.();
+        raw.preventDefault();
+        return;
+    }
+  }
+
+  // mpv 外置播放器会话：遥控键直接控制 mpv（暂停/进度/音量/退出）
+  if (mpvActive.value) {
+    switch (event) {
+      case 'confirm':
+        void bridge.mpvControl('togglePlay');
+        raw.preventDefault();
+        return;
+      case 'move-left':
+        void bridge.mpvControl('seek', Math.max(0, mpvPosition.value - 10));
+        raw.preventDefault();
+        return;
+      case 'move-right':
+        void bridge.mpvControl('seek', mpvPosition.value + 10);
+        raw.preventDefault();
+        return;
+      case 'move-up':
+      case 'volume-up':
+        mpvAdjustVolume(5);
+        raw.preventDefault();
+        return;
+      case 'move-down':
+      case 'volume-down':
+        mpvAdjustVolume(-5);
+        raw.preventDefault();
+        return;
+      case 'back':
+      case 'menu':
+        savePlayHistory();
+        mpvActive.value = false;
+        void bridge.mpvControl('stop');
         raw.preventDefault();
         return;
     }
@@ -1326,10 +1480,33 @@ onMounted(async () => {
   try {
     const playerResp = await getSettingDetail('player');
     const type = playerResp?.data?.type ?? playerResp?.type;
-    if (type === 'xgplayer' || type === 'artplayer') playerType.value = type;
+    if (type === 'xgplayer' || type === 'artplayer' || type === 'mpv') playerType.value = type;
   } catch {
     // 读取失败用默认 artplayer
   }
+
+  // mpv 状态订阅：进度/音量同步，退出时保存续播
+  bridge.onMpvStatus((status) => {
+    if (!mpvActive.value) return;
+    mpvPosition.value = status.position ?? mpvPosition.value;
+    mpvVolume.value = status.volume ?? mpvVolume.value;
+    currentTime.value = status.position ?? currentTime.value;
+    if (status.duration && status.duration > 0) duration.value = status.duration;
+    mpvEmbedded.value = !!status.embedded;
+    if (!status.running) {
+      // 直播断流/异常退出（keep-open=no 使 mpv 直接退出）：有线路可换时自动换源，
+      // 轮完所有线路仍失败则保存续播并结束会话；用户主动 back/menu 退出时
+      // mpvActive 已先置 false，这里不会重复触发
+      if (isLive.value && episodes.value.length > 1 && mpvFailStreak < episodes.value.length) {
+        mpvFailStreak += 1;
+        switchLine(1);
+        return;
+      }
+      savePlayHistory();
+      mpvActive.value = false;
+      mpvEmbedded.value = false;
+    }
+  });
 
   // 影视会话：预载持久化播放历史（选集/进度续播与回写都依赖它，须在首集起播前完成）
   if (s.type === 'film' && s.vodId) {

@@ -12,6 +12,7 @@ import { dlnaService } from '@main/services/DlnaService';
 import { fastifyService } from '@main/services/FastifyService';
 import { fileStorage } from '@main/services/FileStorage';
 import { menuService } from '@main/services/MenuService';
+import { mpvPlayerService } from '@main/services/MpvPlayerService';
 import NotificationService from '@main/services/NotificationService';
 import { pluginService } from '@main/services/PluginService';
 import { proxyManager } from '@main/services/ProxyManager';
@@ -22,7 +23,16 @@ import { createDir, fileDelete, pathExist, readDirFaster, readFile, saveFile } f
 import type { IHomePath, ISystemPath, IUserPath } from '@main/utils/path';
 import { getHomePath, getSystemPath, getUserPath } from '@main/utils/path';
 import { execAsync } from '@main/utils/shell';
-import { arch, generateUserAgent, isLinux, isMacOS, isPortable, isWindows, platform } from '@main/utils/systemInfo';
+import {
+  arch,
+  generateUserAgent,
+  isLinux,
+  isMacOS,
+  isPortable,
+  isTvMode,
+  isWindows,
+  platform,
+} from '@main/utils/systemInfo';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { LOG_MODULE } from '@shared/config/logger';
 import type { INotification } from '@shared/config/notification';
@@ -46,6 +56,26 @@ import { BrowserWindow, ipcMain, shell, webContents } from 'electron';
 import { getDomain } from 'tldts';
 
 const logger = loggerService.withContext(LOG_MODULE.APP_IPC);
+
+/**
+ * mpv 内嵌目标 X11 窗口 id：
+ * - 仅 TV 模式 + Linux X11（Wayland 下 getNativeWindowHandle 返回 wl_surface 指针，mpv --wid 不适用）
+ * - 取主窗口原生句柄：X11 下为 32 位小端窗口 id
+ * - 其余场景返回 undefined → mpv 走独立窗口（桌面/服务器模式行为不变）
+ */
+function resolveMpvEmbedWid(): number | undefined {
+  if (!isTvMode || !isLinux) return undefined;
+  if (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland') return undefined;
+  const win = windowService.getWindow(WINDOW_NAME.MAIN);
+  if (!win || win.isDestroyed()) return undefined;
+  try {
+    const buf = win.getNativeWindowHandle();
+    if (buf.byteLength < 4) return undefined;
+    return buf.readUInt32LE(0);
+  } catch {
+    return undefined;
+  }
+}
 
 export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
   const appUpdater = new AppUpdater(mainWindow);
@@ -171,7 +201,10 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
   // business
   ipcMain.handle(IPC_CHANNEL.CALL_PLAYER, async (_, app: string, url: string, headers?: Record<string, any>) => {
     if (!url || !app) return false;
-    if (!isHttp(url) && !(await pathExist(url))) return false;
+    // 带协议的媒体 URL（http/https/rtp/udp/rtsp/rtmp/mms 等）直接放行——mpv 原生支持 rtp 多播；
+    // 无协议的裸路径（本地文件）校验存在性
+    const isSchemeUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(url);
+    if (!isSchemeUrl && !(await pathExist(url))) return false;
 
     const quote = (value: string) => {
       if (!value) return `""`;
@@ -225,6 +258,62 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
     } catch (error) {
       logger.error(`Failed to call player:`, error as Error);
       return false;
+    }
+  });
+
+  // mpv 外置播放器：控制命令分发
+  ipcMain.handle(IPC_CHANNEL.MPV_CONTROL, async (_, action: string, payload?: any) => {
+    try {
+      switch (action) {
+        case 'play':
+          return await mpvPlayerService.play(payload?.url ?? '', payload?.headers, {
+            // TV 模式 + Linux X11：内嵌渲染到主窗口（消除独立窗口、保住遥控焦点）；
+            // Wayland/桌面/服务器模式回退独立窗口
+            wid: resolveMpvEmbedWid(),
+            isLive: !!payload?.isLive,
+          });
+        case 'stop':
+          await mpvPlayerService.stop();
+          return true;
+        case 'togglePlay':
+          await mpvPlayerService.togglePlay();
+          return true;
+        case 'seek':
+          await mpvPlayerService.seek(Number(payload ?? 0));
+          return true;
+        case 'setVolume':
+          await mpvPlayerService.setVolume(Number(payload ?? 100));
+          return true;
+        case 'setMute':
+          await mpvPlayerService.setMute(!!payload);
+          return true;
+        case 'osd':
+          // 内嵌模式下 OSD 文本透传 mpv（音量/频道提示在视频上层显示）
+          await mpvPlayerService.showText(String(payload ?? ''));
+          return true;
+        case 'getTracks':
+          return await mpvPlayerService.getTracks();
+        case 'setAudioTrack':
+          await mpvPlayerService.setAudioTrack(Number(payload ?? 0));
+          return true;
+        case 'setSubtitleTrack':
+          await mpvPlayerService.setSubtitleTrack(typeof payload === 'number' ? payload : 'no');
+          return true;
+        case 'getStatus':
+          return mpvPlayerService.getStatus();
+        default:
+          return false;
+      }
+    } catch (error) {
+      logger.error(`Failed to control mpv:`, error as Error);
+      return false;
+    }
+  });
+
+  // mpv 状态广播
+  mpvPlayerService.onStatus((status) => {
+    for (const win of windowService.getAllWindows()) {
+      win.webContents.send(IPC_CHANNEL.MPV_STATUS, status);
     }
   });
 

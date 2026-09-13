@@ -1,0 +1,488 @@
+import type { Buffer } from 'node:buffer';
+import type { ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, unlinkSync } from 'node:fs';
+import type { Socket } from 'node:net';
+import { createConnection } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { loggerService } from '@logger';
+import { LOG_MODULE } from '@shared/config/logger';
+
+const logger = loggerService.withContext(LOG_MODULE.APP_SERVICE);
+
+/** mpv 启动 IPC server 的等待上限（ms） */
+const SOCKET_WAIT_MS = 3000;
+/** 状态轮询间隔（ms） */
+const POLL_INTERVAL_MS = 1000;
+/** 单条命令响应超时（ms） */
+const COMMAND_TIMEOUT_MS = 5000;
+/** 播放启动校验：等待"真正开始加载"的宽限（ms） */
+const STARTUP_WAIT_MS = 8000;
+/** 启动校验轮询间隔（ms） */
+const STARTUP_POLL_MS = 500;
+
+/** play() 附加选项 */
+export interface IMpvPlayOptions {
+  /** X11 窗口 id：传入后 mpv 内嵌渲染到该窗口（TV 模式消除独立窗口、保住主窗口焦点） */
+  wid?: number;
+  /** 直播流：关闭 keep-open，流中断即退出并上报 running:false */
+  isLive?: boolean;
+}
+
+/** 引用安全：与 CALL_PLAYER 同款规则（headers 值可能含空格/引号） */
+function quoteHeader(value: string): string {
+  if (!value) return `""`;
+  const trimmed = value.trim();
+  const first = trimmed[0];
+  const last = trimmed.at(-1);
+  if (first === `'` && last === `'`) return `"${trimmed.slice(1, -1)}"`;
+  if (first === `"` && last === `"`) return trimmed;
+  return `"${trimmed.replace(/^['"]|['"]$/g, '')}"`;
+}
+
+/**
+ * 组装 mpv 启动参数（纯函数，便于单测）。
+ * 网络健壮性：http(s)/rtsp 超时、rtsp 强制 tcp、直播/点播缓存缓冲。
+ */
+export function buildMpvArgs(
+  url: string,
+  headers?: Record<string, any>,
+  opts: IMpvPlayOptions = {},
+  socketPath: string = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`),
+): string[] {
+  const args = [
+    '--no-terminal',
+    `--input-ipc-server=${socketPath}`,
+    // 直播流断流即退出（状态回传渲染层可自动换源）；文件保留末帧便于回看
+    `--keep-open=${opts.isLive ? 'no' : 'yes'}`,
+    '--save-position-on-quit=no',
+    // 网络健壮性：避免 http(s) 源长时间无响应导致"打不开/卡死"
+    '--network-timeout=15',
+    '--cache=yes',
+  ];
+
+  // 内嵌播放：渲染进指定 X11 窗口，不再弹独立窗口；同时不抢焦点，
+  // 保证遥控/键盘事件仍落在 Electron 主窗口（TV 遥控键路由的前提）
+  if (opts.wid !== undefined && Number.isFinite(opts.wid)) {
+    args.push(`--wid=${opts.wid}`);
+    args.push('--focus-on-open=no');
+  }
+  // RTSP 源强制 TCP（部分 IPTV 源 UDP 不稳）
+  if (typeof url === 'string' && url.toLowerCase().startsWith('rtsp://')) {
+    args.push('--rtsp-transport=tcp');
+  }
+
+  const headerArgs = Object.entries(headers ?? {})
+    .filter(([k, v]) => !!k && typeof v === 'string' && v !== '')
+    .map(([k, v]) => `--http-header-fields=${quoteHeader(`${k}: ${v}`)}`);
+  args.push(...headerArgs);
+  args.push(url);
+  return args;
+}
+
+export interface IMpvStatus {
+  running: boolean;
+  duration: number;
+  position: number;
+  paused: boolean;
+  volume: number;
+  muted: boolean;
+  /** 是否内嵌渲染（wid 模式；渲染层据此把 OSD 消息路由到 mpv show-text） */
+  embedded: boolean;
+}
+
+/** mpv track-list 中的一条轨道（KTV 视频源：伴音/原声切换 + 内嵌字幕开关） */
+export interface IMpvTrack {
+  /** mpv 轨道 id（aid/sid 使用） */
+  id: number;
+  type: 'audio' | 'video' | 'sub';
+  /** 轨道语言（ffprobe/mp4 元数据） */
+  lang?: string;
+  /** 轨道标题（KTV 文件常标注"伴音"/"原声"/"伴奏"等） */
+  title?: string;
+  defaultTrack: boolean;
+  selected: boolean;
+}
+
+const EMPTY_STATUS: IMpvStatus = {
+  running: false,
+  duration: 0,
+  position: 0,
+  paused: true,
+  volume: 100,
+  muted: false,
+  embedded: false,
+};
+
+interface IMpvCommandResponse {
+  request_id?: number;
+  error?: string;
+  data?: unknown;
+}
+
+/**
+ * mpv 外置播放器管理：spawn + IPC socket 控制 + 状态轮询回写。
+ * TV 模式遥控键、桌面进度同步均走此服务。
+ */
+class MpvPlayerService {
+  private static instance: MpvPlayerService | null = null;
+  private proc: ChildProcess | null = null;
+  private socket: Socket | null = null;
+  private socketPath = '';
+  private pollTimer: NodeJS.Timeout | null = null;
+  private buf = '';
+  private requestSeq = 0;
+  private pending = new Map<
+    number,
+    { resolve: (v: IMpvCommandResponse) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+  >();
+
+  private listeners = new Set<(status: IMpvStatus) => void>();
+  private lastStatus: IMpvStatus = { ...EMPTY_STATUS };
+
+  public static getInstance(): MpvPlayerService {
+    if (!MpvPlayerService.instance) MpvPlayerService.instance = new MpvPlayerService();
+    return MpvPlayerService.instance;
+  }
+
+  public isRunning(): boolean {
+    return !!this.proc;
+  }
+
+  public getStatus(): IMpvStatus {
+    return this.lastStatus;
+  }
+
+  public onStatus(cb: (status: IMpvStatus) => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private locateMpv(): string {
+    if (existsSync('/usr/bin/mpv')) return '/usr/bin/mpv';
+    if (existsSync('/usr/local/bin/mpv')) return '/usr/local/bin/mpv';
+    return 'mpv';
+  }
+
+  /**
+   * 播放：spawn mpv + 建立 IPC 连接 + 校验真正开始加载 + 启动状态轮询。
+   * 返回 false 表示启动/加载失败（mpv 未安装、URL 打不开、超时等），渲染层据此提示/换源。
+   */
+  public async play(url: string, headers?: Record<string, any>, opts: IMpvPlayOptions = {}): Promise<boolean> {
+    if (!url) return false;
+    // 内部重启：静默清理，不广播 running:false——避免渲染层把"换集重启"误判为"会话结束"
+    // （旧实现 play() 内先调 stop() 会推 running:false，TV 端 mpvActive 被立刻清掉导致遥控键路由失效）
+    this.reset(false);
+
+    const mpvPath = this.locateMpv();
+    this.socketPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`);
+    const args = buildMpvArgs(url, headers, opts, this.socketPath);
+    // 内嵌态透出给渲染层：TV 模式下 OSD 走 mpv show-text，避免独立窗口焦点问题
+    this.lastStatus.embedded = opts.wid !== undefined && Number.isFinite(opts.wid);
+
+    logger.debug(`[MpvPlayer] spawn: ${mpvPath} ${args.join(' ')}`);
+    try {
+      // 捕获 stderr：mpv 加载失败/协议报错都从这里暴露，便于定位"打不开"根因
+      this.proc = spawn(mpvPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (error) {
+      logger.error(`[MpvPlayer] spawn failed: ${(error as Error).message}`);
+      this.proc = null;
+      return false;
+    }
+
+    const proc = this.proc;
+    proc.stderr?.on('data', (chunk: Buffer) => {
+      const line = chunk.toString('utf8').trim();
+      if (line) logger.debug(`[MpvPlayer] stderr: ${line.slice(0, 500)}`);
+    });
+    // 换代保护：仅当仍是当前进程时才清理——旧进程被 reset() 杀掉后的 exit 事件
+    // 不得清掉新进程的 this.proc 引用（否则 stop() 失效、isRunning 误报）
+    proc.on('exit', (code) => {
+      logger.info(`[MpvPlayer] exited with code ${code}`);
+      if (this.proc === proc) this.cleanup();
+    });
+    proc.on('error', (error) => {
+      logger.error(`[MpvPlayer] process error: ${error.message}`);
+      if (this.proc === proc) this.cleanup();
+    });
+
+    const connected = await this.waitForSocket();
+    if (!connected) {
+      await this.stop();
+      return false;
+    }
+
+    // 校验"真正开始加载"：URL 打不开时 mpv 会一直 idle，这里在宽限内轮询 idle-active
+    const started = await this.waitForStartup();
+    if (!started) {
+      logger.warn(`[MpvPlayer] startup check failed, stop: ${url.slice(0, 120)}`);
+      await this.stop();
+      return false;
+    }
+
+    this.startPolling();
+    return true;
+  }
+
+  private waitForSocket(): Promise<boolean> {
+    const deadline = Date.now() + SOCKET_WAIT_MS;
+    return new Promise((resolve) => {
+      const tryConnect = (): void => {
+        if (this.socket) return resolve(true);
+        if (!existsSync(this.socketPath)) {
+          if (Date.now() > deadline || !this.proc) return resolve(false);
+          setTimeout(tryConnect, 100);
+          return;
+        }
+        const sock = createConnection(this.socketPath);
+        sock.setNoDelay(true);
+        sock.on('connect', () => {
+          this.socket = sock;
+          sock.on('data', (chunk: Buffer) => this.onData(chunk));
+          sock.on('error', (e) => logger.warn(`[MpvPlayer] socket error: ${e.message}`));
+          sock.on('close', () => {
+            if (this.socket === sock) this.socket = null;
+          });
+          resolve(true);
+        });
+        sock.on('error', () => {
+          if (Date.now() > deadline || !this.proc) return resolve(false);
+          sock.destroy();
+          setTimeout(tryConnect, 100);
+        });
+      };
+      tryConnect();
+    });
+  }
+
+  /**
+   * 启动校验：轮询 idle-active。mpv 成功加载（或正在缓冲）时 idle-active=no；
+   * URL 打不开/协议错误时保持 idle=yes，宽限结束仍未离开 idle 视为失败。
+   */
+  private waitForStartup(): Promise<boolean> {
+    const deadline = Date.now() + STARTUP_WAIT_MS;
+    return new Promise((resolve) => {
+      const check = async (): Promise<void> => {
+        if (!this.proc || !this.socket) return resolve(false);
+        try {
+          const resp = await this.sendCommand(['get_property', 'idle-active']);
+          // idle-active 返回 "yes"/"no"
+          if (String(resp.data) === 'no') return resolve(true);
+        } catch {
+          /* 进程刚起、命令未就绪：继续轮询 */
+        }
+        if (Date.now() > deadline || !this.proc) return resolve(false);
+        setTimeout(() => void check(), STARTUP_POLL_MS);
+      };
+      void check();
+    });
+  }
+
+  private onData(chunk: Buffer): void {
+    this.buf += chunk.toString('utf8');
+    let idx = this.buf.indexOf('\n');
+    while (idx >= 0) {
+      const line = this.buf.slice(0, idx).trim();
+      this.buf = this.buf.slice(idx + 1);
+      if (!line) {
+        idx = this.buf.indexOf('\n');
+        continue;
+      }
+      try {
+        const msg = JSON.parse(line) as IMpvCommandResponse;
+        if (msg.request_id !== undefined) {
+          const waiter = this.pending.get(msg.request_id);
+          if (waiter) {
+            this.pending.delete(msg.request_id);
+            clearTimeout(waiter.timer);
+            msg.error === 'success' ? waiter.resolve(msg) : waiter.reject(new Error(msg.error ?? 'mpv error'));
+          }
+        }
+      } catch {
+        /* 非 JSON 忽略 */
+      }
+      idx = this.buf.indexOf('\n');
+    }
+  }
+
+  private sendCommand(command: string[]): Promise<IMpvCommandResponse> {
+    return new Promise((resolve, reject) => {
+      if (!this.socket) return reject(new Error('mpv not connected'));
+      const id = ++this.requestSeq;
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error('mpv timeout'));
+      }, COMMAND_TIMEOUT_MS);
+      this.pending.set(id, { resolve, reject, timer });
+      this.socket.write(`${JSON.stringify({ command, request_id: id })}\n`);
+    });
+  }
+
+  // ---- 公共控制命令 ----
+
+  public async togglePlay(): Promise<void> {
+    await this.sendCommand(['cycle', 'pause']);
+  }
+
+  public async seek(position: number): Promise<void> {
+    await this.sendCommand(['seek', String(position), 'absolute']);
+  }
+
+  public async setVolume(volume: number): Promise<void> {
+    await this.sendCommand(['set_property', 'volume', String(Math.max(0, Math.min(130, volume)))]);
+  }
+
+  public async setMute(muted: boolean): Promise<void> {
+    await this.sendCommand(['set_property', 'mute', muted ? 'yes' : 'no']);
+  }
+
+  /** 内嵌模式下把 OSD 文本推到 mpv 显示（渲染层的音量/频道提示经此透传） */
+  public async showText(text: string, durationMs = 2000): Promise<void> {
+    if (!text) return;
+    await this.sendCommand(['show-text', text.slice(0, 200), String(durationMs)]);
+  }
+
+  /** 枚举容器内轨道（track-list）：KTV 视频源据此做伴音/原声切换与字幕开关 */
+  public async getTracks(): Promise<IMpvTrack[]> {
+    try {
+      const resp = await this.sendCommand(['get_property', 'track-list']);
+      const list = resp.data;
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter((t: any) => t && typeof t.id === 'number')
+        .map((t: any) => ({
+          id: t.id,
+          type: t.type === 'video' ? 'video' : t.type === 'sub' ? 'sub' : 'audio',
+          lang: typeof t.lang === 'string' ? t.lang : undefined,
+          title: typeof t.title === 'string' ? t.title : undefined,
+          defaultTrack: !!t.default,
+          selected: !!t.selected,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  /** 切换音频轨（aid；KTV 视频源：伴音/原声轨道之间切换） */
+  public async setAudioTrack(id: number): Promise<void> {
+    await this.sendCommand(['set_property', 'aid', String(id)]);
+  }
+
+  /** 切换字幕轨（sid；'no' = 关闭，内嵌歌词字幕开关） */
+  public async setSubtitleTrack(id: number | 'no'): Promise<void> {
+    await this.sendCommand(['set_property', 'sid', String(id)]);
+  }
+
+  // ---- 状态轮询 ----
+
+  private async pollStatus(): Promise<void> {
+    if (!this.socket) return;
+    try {
+      const [position, duration, pause, volume, mute] = await Promise.all([
+        this.sendCommand(['get_property', 'time-pos']),
+        this.sendCommand(['get_property', 'duration']),
+        this.sendCommand(['get_property', 'pause']),
+        this.sendCommand(['get_property', 'volume']),
+        this.sendCommand(['get_property', 'mute']),
+      ]);
+      this.lastStatus = {
+        running: true,
+        position: Number(position.data ?? 0),
+        duration: Number(duration.data ?? 0),
+        paused: pause.data === 'yes',
+        volume: Number(volume.data ?? 100),
+        muted: mute.data === 'yes',
+        // 轮询只刷新播放进度，内嵌态保持 play() 时设定的值
+        embedded: this.lastStatus.embedded,
+      };
+      this.emitStatus();
+    } catch {
+      /* 轮询失败忽略 */
+    }
+  }
+
+  private startPolling(): void {
+    this.stopPolling();
+    this.pollTimer = setInterval(() => void this.pollStatus(), POLL_INTERVAL_MS);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  private emitStatus(): void {
+    for (const cb of this.listeners) cb(this.lastStatus);
+  }
+
+  /** 停止：关闭 socket → kill 进程 → 清理状态（对外停止会广播 running:false） */
+  public async stop(): Promise<void> {
+    this.reset(true);
+  }
+
+  /**
+   * 清理并可选广播状态。emit=false 用于 play() 内部重启（换集/换源），
+   * 避免渲染层把重启误判为会话结束而清掉 mpvActive（遥控键路由失效的根因之一）。
+   */
+  private reset(emit: boolean): void {
+    this.stopPolling();
+    if (this.socket) {
+      try {
+        this.socket.destroy();
+      } catch {}
+      this.socket = null;
+    }
+    for (const { reject, timer } of this.pending.values()) {
+      clearTimeout(timer);
+      reject(new Error('stopped'));
+    }
+    this.pending.clear();
+    if (this.proc) {
+      const proc = this.proc;
+      this.proc = null;
+      try {
+        proc.kill('SIGTERM');
+      } catch {}
+    }
+    try {
+      if (existsSync(this.socketPath)) unlinkSync(this.socketPath);
+    } catch {}
+    this.socketPath = '';
+    this.lastStatus = { ...EMPTY_STATUS };
+    if (emit) this.emitStatus();
+  }
+
+  /** 进程退出/错误：同步清理并广播 running:false（渲染层据此保存续播/换源） */
+  private cleanup(): void {
+    this.stopPolling();
+    this.proc = null;
+    if (this.socket) {
+      try {
+        this.socket.destroy();
+      } catch {}
+      this.socket = null;
+    }
+    for (const { reject, timer } of this.pending.values()) {
+      clearTimeout(timer);
+      reject(new Error('exited'));
+    }
+    this.pending.clear();
+    try {
+      if (existsSync(this.socketPath)) unlinkSync(this.socketPath);
+    } catch {}
+    this.socketPath = '';
+    this.lastStatus = { ...EMPTY_STATUS };
+    this.emitStatus();
+  }
+
+  public async cleanupAll(): Promise<void> {
+    await this.stop();
+  }
+}
+
+export const mpvPlayerService = MpvPlayerService.getInstance();

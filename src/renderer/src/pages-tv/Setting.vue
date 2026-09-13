@@ -198,11 +198,16 @@ const toggleGroup = (group: SettingGroup): void => {
   group.expanded = !group.expanded;
 };
 
-/** TV 模式可选播放器：西瓜(xgplayer) / 艺术(artplayer)，与普通模式一致 */
-const PLAYER_TYPES = [PLAYER_TYPE.XGPLAYER, PLAYER_TYPE.ARTPLAYER] as const;
+/** TV 模式可选播放器：西瓜(xgplayer) / 艺术(artplayer) / mpv，与普通模式一致 */
+const PLAYER_TYPES = [PLAYER_TYPE.XGPLAYER, PLAYER_TYPE.ARTPLAYER, PLAYER_TYPE.MPV] as const;
 
 const playerLabel = (type: string): string => {
-  const key = type === PLAYER_TYPE.XGPLAYER ? 'media.playerMap.xgplayer' : 'media.playerMap.artplayer';
+  const key =
+    type === PLAYER_TYPE.XGPLAYER
+      ? 'media.playerMap.xgplayer'
+      : type === PLAYER_TYPE.MPV
+        ? 'media.playerMap.mpvplayer'
+        : 'media.playerMap.artplayer';
   return t(key);
 };
 
