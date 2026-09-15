@@ -68,6 +68,7 @@ packages/*/build
 .zed/*
 .bitfun/*
 .codeartsdoer/*
+.atomcode/*
 
 # Env
 .env
