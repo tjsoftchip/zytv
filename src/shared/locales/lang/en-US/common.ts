@@ -51,6 +51,7 @@ export default {
   softDecodeRebootConfirm:
     'Hardware decode failed. Switch to the mpv player (FFmpeg decoding, supports interlaced/special encodings)?',
   softDecodeRebooting: 'Switching to mpv player…',
+  fallbackToMpv: 'Built-in player failed, falling back to mpv…',
   lineTimeout: 'Line timeout, switching line',
   lineNoVideo: 'No video on this line, switching',
   decodeAuto: 'Decode: Auto',

@@ -46,6 +46,7 @@ export default {
   hardwareDecodeFail: '硬體解碼失敗（該源可能為隔行/特殊編碼），請到設定關閉"硬體加速"後重啟應用，或改用 mpv 播放',
   softDecodeRebootConfirm: '偵測到硬體解碼失敗，是否切換到 mpv 播放器播放（FFmpeg 解碼，相容隔行/特殊編碼）？',
   softDecodeRebooting: '正在切換 mpv 播放器…',
+  fallbackToMpv: '內建核心播放失敗，自動切換 mpv 兜底…',
   decodeAuto: '解碼:自動',
   subtitleOn: '字幕:開',
   subtitleOff: '字幕:關',
