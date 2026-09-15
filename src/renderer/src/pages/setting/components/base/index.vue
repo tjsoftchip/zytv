@@ -443,8 +443,17 @@ const getSetting = async () => {
   }
 };
 
+/**
+ * 专有 store 管理的设置键：由独立接口（音乐源/媒体库/歌单/KTV 曲库路径）维护，
+ * 不随基础设置表单回写，避免 formData 旧快照把这些键覆盖回过期值。
+ */
+const STORE_OWNED_KEYS: (keyof ISetting)[] = ['musicSources', 'musicPlaylists', 'mediaSources', 'ktvLibraryPath'];
+
 const sourceSettingConf = async (val: ISetting) => {
-  await sourceSetting(val);
+  const patch = Object.fromEntries(
+    Object.entries(val).filter(([key]) => !STORE_OWNED_KEYS.includes(key as keyof ISetting)),
+  );
+  await sourceSetting(patch);
 };
 
 const onTimeoutBlur = (val: number) => {

@@ -158,17 +158,22 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         const settingMap = new Map(tblSetting.map((s) => [s.key, s.value]));
         const dbValue = await dbService.setting.all();
 
+        // 部分补丁语义：仅回写请求体中出现的键，缺失键保持不动。
+        // 禁止用默认值补齐缺失键——全量快照回写（如设置页 formData）会把
+        // 专有 store（musicSources/mediaSources/musicPlaylists 等）在快照
+        // 之后写入的数据覆盖回旧值，导致导入配置重启丢失。
         const upsertPromises: Promise<unknown>[] = [];
-        for (const [key, fallback] of settingMap) {
-          const value = destMap.get(key) ?? fallback;
+        for (const [key, value] of destMap) {
+          if (!settingMap.has(key as ISettingKey)) continue;
           if (!Object.hasOwn(dbValue, key)) {
-            upsertPromises.push(dbService.setting.add({ key, value }));
+            upsertPromises.push(dbService.setting.add({ key: key as ISettingKey, value }));
           } else if (dbValue[key as ISettingKey] !== value) {
-            upsertPromises.push(dbService.setting.update({ key, value }));
+            upsertPromises.push(dbService.setting.update({ key: key as ISettingKey, value }));
           }
         }
         await Promise.all(upsertPromises);
 
+        // 清理已不在 settingList 中的遗留键
         const toDelete = Object.keys(dbValue).filter((key) => !settingMap.has(key as ISettingKey));
         if (toDelete.length) {
           await dbService.setting.remove(toDelete as ISettingKey[]);
