@@ -5,6 +5,7 @@ import { print as consolePrint } from '@/utils/console';
 import { dom as initDom } from '@/utils/setup';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { isTvMode } from '@/router';
+import { bridge } from '@/utils/bridge';
 import { focusableDirective } from '@/tv/focusableDirective';
 import { installTvKeymap } from '@/tv/keymap';
 import { startRemoteControl } from '@/tv/remote';
@@ -15,6 +16,10 @@ import { store } from './store';
 
 import '@/style/index.less';
 import 'tdesign-vue-next/es/style/index.css';
+
+// 初始上报当前界面模式（TV/桌面）：主进程据此判定生效模式（内嵌渲染等），
+// 与启动方式（dev/dev:tv/打包后手动切 TV）无关
+void bridge.notifyTvMode(isTvMode());
 
 // TV 模式：加载主题 + 安装遥控器键码映射 + 监听返回事件
 if (isTvMode()) {

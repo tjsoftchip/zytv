@@ -151,4 +151,19 @@ export enum IPC_CHANNEL {
   // mpv 外置播放器
   MPV_CONTROL = 'mpv:control',
   MPV_STATUS = 'mpv:status',
+
+  // 渲染层界面模式通知（TV/桌面切换，主进程据此判定生效模式）
+  TV_MODE_CHANGE = 'tv:mode-change',
+
+  // TV 设置：WiFi / 蓝牙管理（nmcli / bluetoothctl）
+  NETWORK_WIFI_LIST = 'network:wifi-list',
+  NETWORK_WIFI_CONNECT = 'network:wifi-connect',
+  NETWORK_WIFI_DISCONNECT = 'network:wifi-disconnect',
+  NETWORK_WIFI_STATUS = 'network:wifi-status',
+  NETWORK_BT_STATUS = 'network:bt-status',
+  NETWORK_BT_LIST = 'network:bt-list',
+  NETWORK_BT_NEW = 'network:bt-new',
+  NETWORK_BT_SCAN_START = 'network:bt-scan-start',
+  NETWORK_BT_CONNECT = 'network:bt-connect',
+  NETWORK_BT_DISCONNECT = 'network:bt-disconnect',
 }

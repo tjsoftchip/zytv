@@ -70,6 +70,10 @@ const setupEnv = () => {
     app.commandLine.appendSwitch('no-sandbox');
   }
 
+  // 注意：ozone-platform / disable-gpu 等 Chromium 开关必须在 electron 进程启动时
+  // 以命令行参数传入（见 package.json dev:tv 的 `-- --ozone-platform=x11 --disable-gpu`），
+  // 这里 appendSwitch 已无效——ozone 平台在主进程 JS 执行前就初始化定型。
+
   process.on('warning', (warning) => {
     logger.warn(`Capture Warning: ${warning.message}`);
   });

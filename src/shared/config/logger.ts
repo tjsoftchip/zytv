@@ -75,6 +75,8 @@ export enum LOG_MODULE {
   UTIL_PROCESS = 'UtilProcess',
   UTIL_ZIP = 'UtilZip',
 
+  NETWORK = 'Network',
+
   VLC = 'Vlc',
 
   I18N = 'I18n',

@@ -35,7 +35,7 @@
     "dev": "dotenv electron-vite dev",
     "dev:watch": "dotenv electron-vite dev -- -w",
     "dev:server": "dotenv cross-env ZYFUN_HEADLESS=true ELECTRON_DISABLE_SANDBOX=1 electron-vite dev",
-    "dev:tv": "dotenv cross-env ELECTRON_DISABLE_SANDBOX=1 electron-vite dev -- --mode=tv",
+    "dev:tv": "dotenv cross-env ELECTRON_DISABLE_SANDBOX=1 ZYFUN_TV_MODE=true electron-vite dev -- --mode=tv -- --ozone-platform=x11 --disable-gpu",
     "debug": "electron-vite -- --inspect --sourcemap --remote-debugging-port=9222",
     "build": "npm run typecheck && electron-vite build",
     "build:check": "pnpm lint && pnpm test",

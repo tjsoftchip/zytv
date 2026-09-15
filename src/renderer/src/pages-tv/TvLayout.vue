@@ -31,6 +31,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+import { bridge } from '@/utils/bridge';
+
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
@@ -85,6 +87,8 @@ const goDesktop = (): void => {
   const params = new URLSearchParams(window.location.search);
   params.delete('mode');
   const search = params.toString();
+  // 同步主进程生效模式（内嵌渲染等行为与界面一致；刷新后 main.ts 也会再次上报）
+  void bridge.notifyTvMode(false);
   window.location.href = `${pathname}${search ? `?${search}` : ''}#/film`;
 };
 </script>

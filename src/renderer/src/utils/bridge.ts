@@ -107,6 +107,12 @@ export const bridge = {
     return () => (window as any).electron.ipcRenderer.removeListener(IPC_CHANNEL.MPV_STATUS, handler);
   },
 
+  /** 通知主进程当前界面模式（true=TV 界面，false=桌面界面）：内嵌渲染等行为与实际界面保持一致 */
+  notifyTvMode(enabled: boolean): Promise<void> {
+    if (isElectron) return ipcInvoke(IPC_CHANNEL.TV_MODE_CHANGE, enabled);
+    return Promise.resolve();
+  },
+
   /** 打开播放器窗口 */
   openPlayerWindow(): Promise<void> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.WINDOW_PLAYER);

@@ -84,6 +84,23 @@ export const isHeadless: boolean = process.env.ZYFUN_HEADLESS === 'true';
  * 通过启动参数 --mode=tv 或环境变量 ZYFUN_TV_MODE=true 启用。
  */
 export const isTvMode: boolean = process.env.ZYFUN_TV_MODE === 'true' || parseCLIArgs().mode === 'tv';
+
+/**
+ * 运行时 TV 模式状态：渲染层切 TV/桌面界面（URL ?mode=tv 整页刷新）时经
+ * IPC TV_MODE_CHANGE 通知主进程，使内嵌渲染等行为与"内部实际界面"一致，
+ * 不受启动方式（dev/dev:tv/打包后手动切 TV）影响。
+ */
+let runtimeTvMode = false;
+
+/** 渲染层切换界面模式时调用（true=TV 界面，false=桌面界面） */
+export function setRuntimeTvMode(enabled: boolean): void {
+  runtimeTvMode = enabled;
+}
+
+/** 生效的 TV 模式判定：启动参数（--mode=tv / ZYFUN_TV_MODE）或运行时界面切换 */
+export function isTvModeEffective(): boolean {
+  return isTvMode || runtimeTvMode;
+}
 export const isPortable: boolean = isWindows && 'PORTABLE_EXECUTABLE_DIR' in process.env; // only available on Windows
 export const isPackaged: boolean = app.isPackaged;
 
