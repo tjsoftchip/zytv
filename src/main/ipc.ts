@@ -14,6 +14,7 @@ import { fastifyService } from '@main/services/FastifyService';
 import { fileStorage } from '@main/services/FileStorage';
 import { menuService } from '@main/services/MenuService';
 import { mpvPlayerService } from '@main/services/MpvPlayerService';
+import { networkService } from '@main/services/NetworkService';
 import NotificationService from '@main/services/NotificationService';
 import { pluginService } from '@main/services/PluginService';
 import { proxyManager } from '@main/services/ProxyManager';
@@ -30,9 +31,9 @@ import {
   isLinux,
   isMacOS,
   isPortable,
-  isTvMode,
   isWindows,
   platform,
+  setRuntimeTvMode,
 } from '@main/utils/systemInfo';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { LOG_MODULE } from '@shared/config/logger';
@@ -57,26 +58,6 @@ import { BrowserWindow, ipcMain, shell, webContents } from 'electron';
 import { getDomain } from 'tldts';
 
 const logger = loggerService.withContext(LOG_MODULE.APP_IPC);
-
-/**
- * mpv 内嵌目标 X11 窗口 id：
- * - 仅 TV 模式 + Linux X11（Wayland 下 getNativeWindowHandle 返回 wl_surface 指针，mpv --wid 不适用）
- * - 取主窗口原生句柄：X11 下为 32 位小端窗口 id
- * - 其余场景返回 undefined → mpv 走独立窗口（桌面/服务器模式行为不变）
- */
-function resolveMpvEmbedWid(): number | undefined {
-  if (!isTvMode || !isLinux) return undefined;
-  if (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland') return undefined;
-  const win = windowService.getWindow(WINDOW_NAME.MAIN);
-  if (!win || win.isDestroyed()) return undefined;
-  try {
-    const buf = win.getNativeWindowHandle();
-    if (buf.byteLength < 4) return undefined;
-    return buf.readUInt32LE(0);
-  } catch {
-    return undefined;
-  }
-}
 
 export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
   const appUpdater = new AppUpdater(mainWindow);
@@ -276,13 +257,20 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
   ipcMain.handle(IPC_CHANNEL.MPV_CONTROL, async (_, action: string, payload?: any) => {
     try {
       switch (action) {
-        case 'play':
-          return await mpvPlayerService.play(payload?.url ?? '', payload?.headers, {
-            // TV 模式 + Linux X11：内嵌渲染到主窗口（消除独立窗口、保住遥控焦点）；
-            // Wayland/桌面/服务器模式回退独立窗口
-            wid: resolveMpvEmbedWid(),
+        case 'play': {
+          // 独立窗口模式：不传 wid 内嵌。内嵌（--wid）下 mpv 子窗口盖在 HTML 上，
+          // 必须禁用 mpv 键位（否则吞掉焦点按键），遥控操作全靠渲染层转发；
+          // 独立窗口保留 mpv 自带快捷键（快进快退/暂停/ESC 退出），ESC 经
+          // end-file quit(userClosed) 回渲染层结束会话，语义与返回键一致
+          const ok = await mpvPlayerService.play(payload?.url ?? '', payload?.headers, {
             isLive: !!payload?.isLive,
           });
+          if (ok) {
+            // 不拉回焦点：独立窗口下 mpv 必须持有键盘焦点，自带快捷键
+            // （方向键快进快退/空格暂停/ESC 退出）才能生效
+          }
+          return ok;
+        }
         case 'stop':
           await mpvPlayerService.stop();
           return true;
@@ -301,6 +289,18 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
         case 'osd':
           // 内嵌模式下 OSD 文本透传 mpv（音量/频道提示在视频上层显示）
           await mpvPlayerService.showText(String(payload ?? ''));
+          return true;
+        case 'keypress':
+          // 遥控/键盘按键按 mpv 键位规则转发（等价用户在 mpv 窗口按键，
+          // 走 mpv 自带 keybind：RIGHT/LEFT 快进快退、SPACE 暂停、m 静音…）
+          await mpvPlayerService.keypress(String(payload ?? ''));
+          return true;
+        case 'videoOff':
+          // 内嵌子窗口盖在 HTML 上：控制栏/面板呼出时销毁子窗口让位
+          await mpvPlayerService.setVideo(false);
+          return true;
+        case 'videoOn':
+          await mpvPlayerService.setVideo(true);
           return true;
         case 'getTracks':
           return await mpvPlayerService.getTracks();
@@ -326,6 +326,51 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
     for (const win of windowService.getAllWindows()) {
       win.webContents.send(IPC_CHANNEL.MPV_STATUS, status);
     }
+  });
+
+  // 渲染层界面模式通知：TV/桌面切换（URL ?mode=tv 整页刷新）时同步主进程，
+  // 使内嵌渲染判定与实际界面一致（不受启动方式影响）
+  ipcMain.handle(IPC_CHANNEL.TV_MODE_CHANGE, (_, enabled: boolean) => {
+    setRuntimeTvMode(!!enabled);
+    return true;
+  });
+
+  // TV 设置：WiFi 管理（NetworkManager）
+  ipcMain.handle(IPC_CHANNEL.NETWORK_WIFI_LIST, () => networkService.wifiScan());
+  ipcMain.handle(IPC_CHANNEL.NETWORK_WIFI_STATUS, () => networkService.wifiStatus());
+  ipcMain.handle(IPC_CHANNEL.NETWORK_WIFI_CONNECT, (_, ssid: string, password?: string) => {
+    // 边界校验：ssid 必填且长度合理；密码仅允许合法 ASCII，
+    // 长度合法（WPA 8-63 位 / WEP 5 或 13 位），非法长度交由 nmcli 连接时报错
+    const name = String(ssid ?? '').trim();
+    if (!name || name.length > 64) return { ok: false, message: 'invalid-ssid' };
+    if (password !== undefined && password !== '') {
+      const isAscii = /^[\x20-\x7E]+$/.test(password);
+      const len = password.length;
+      const validLen = (len >= 8 && len <= 63) || len === 5 || len === 13;
+      if (!isAscii || !validLen) return { ok: false, message: 'invalid-password' };
+    }
+    return networkService.wifiConnect(name, password || undefined);
+  });
+  ipcMain.handle(IPC_CHANNEL.NETWORK_WIFI_DISCONNECT, (_, ssid: string) => {
+    const name = String(ssid ?? '').trim();
+    if (!name) return false;
+    return networkService.wifiDisconnect(name);
+  });
+
+  // TV 设置：蓝牙管理（BlueZ）
+  ipcMain.handle(IPC_CHANNEL.NETWORK_BT_STATUS, () => networkService.btStatus());
+  ipcMain.handle(IPC_CHANNEL.NETWORK_BT_LIST, () => networkService.btListDevices());
+  ipcMain.handle(IPC_CHANNEL.NETWORK_BT_NEW, () => networkService.btListNewDevices());
+  ipcMain.handle(IPC_CHANNEL.NETWORK_BT_SCAN_START, () => networkService.btStartDiscovery());
+  ipcMain.handle(IPC_CHANNEL.NETWORK_BT_CONNECT, (_, mac: string) => {
+    if (!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(mac ?? ''))) {
+      return { ok: false, message: 'invalid-mac' };
+    }
+    return networkService.btConnect(String(mac).toUpperCase());
+  });
+  ipcMain.handle(IPC_CHANNEL.NETWORK_BT_DISCONNECT, (_, mac: string) => {
+    if (!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(mac ?? ''))) return false;
+    return networkService.btDisconnect(String(mac).toUpperCase());
   });
 
   // change

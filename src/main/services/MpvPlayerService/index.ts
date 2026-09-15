@@ -62,6 +62,9 @@ export function buildMpvArgs(
     // 网络健壮性：避免 http(s) 源长时间无响应导致"打不开/卡死"
     '--network-timeout=15',
     '--cache=yes',
+    // 优先硬件解码：auto-safe 只在驱动确信可用时启用（VAAPI/VDPAU/NVDEC…），
+    // 失败自动回退软解，不需要按平台探测
+    '--hwdec=auto-safe',
   ];
 
   // 内嵌播放：渲染进指定 X11 窗口，不再弹独立窗口；同时不抢焦点，
@@ -69,6 +72,19 @@ export function buildMpvArgs(
   if (opts.wid !== undefined && Number.isFinite(opts.wid)) {
     args.push(`--wid=${opts.wid}`);
     args.push('--focus-on-open=no');
+    // 强制 gpu vo 走 X11 EGL 上下文：Wayland 会话下 mpv 的 gpu vo 默认选
+    // wayland context，而 mpv 的 Wayland 后端不支持 --wid（静默忽略并渲染到
+    // 独立 Wayland surface，表现为"独立窗口"）；x11egl 才会把视频画进 wid 窗口。
+    // 即使剥离 WAYLAND_DISPLAY，mpv 仍会经 XDG_RUNTIME_DIR 默认 socket 连上
+    // Wayland，故必须显式指定 context。
+    args.push('--vo=gpu');
+    args.push('--gpu-context=x11egl');
+    // 内嵌时 mpv 不处理任何键盘输入：X 焦点偶尔落在 mpv 子窗口上时（点击视频区），
+    // 默认键位会吞掉按键（q 直接退出视频），渲染层控制键全部失灵。禁默认绑定 +
+    // vo 键盘后，误入 mpv 的按键被丢弃，焦点由主进程 blur 补焦拉回 Electron。
+    args.push('--input-default-bindings=no');
+    args.push('--input-vo-keyboard=no');
+    args.push('--osc=no');
   }
   // RTSP 源强制 TCP（部分 IPTV 源 UDP 不稳）
   if (typeof url === 'string' && url.toLowerCase().startsWith('rtsp://')) {
@@ -92,6 +108,8 @@ export interface IMpvStatus {
   muted: boolean;
   /** 是否内嵌渲染（wid 模式；渲染层据此把 OSD 消息路由到 mpv show-text） */
   embedded: boolean;
+  /** 会话结束时置位：mpv end-file reason=quit/stop（用户主动 q/关窗），渲染层据此不自动换源重开 */
+  userClosed?: boolean;
 }
 
 /** mpv track-list 中的一条轨道（KTV 视频源：伴音/原声切换 + 内嵌字幕开关） */
@@ -121,6 +139,10 @@ interface IMpvCommandResponse {
   request_id?: number;
   error?: string;
   data?: unknown;
+  /** mpv JSON IPC 事件推送（如 end-file） */
+  event?: string;
+  /** end-file 原因：quit/stop=用户主动退出；eof/error/redirect=流结束或异常 */
+  reason?: string;
 }
 
 /**
@@ -142,6 +164,14 @@ class MpvPlayerService {
 
   private listeners = new Set<(status: IMpvStatus) => void>();
   private lastStatus: IMpvStatus = { ...EMPTY_STATUS };
+  /** mpv end-file reason=quit/stop 时置位：本次退出由用户主动触发（渲染层据此不自动换源） */
+  private userClosed = false;
+  /** SIGTERM 宽限期兜底定时器：mpv 卡死（如 video 切换中 EGL 抖动）不响应 TERM 时强杀 */
+  private killTimer: NodeJS.Timeout | null = null;
+  /** video 属性最新目标态（null=未知）：去重快速 videoOff/videoOn 风暴 */
+  private videoState: boolean | null = null;
+  /** video 命令串行队列：进行中时后续请求合并为"按最新目标态执行一次" */
+  private videoQueue: Promise<void> = Promise.resolve();
 
   public static getInstance(): MpvPlayerService {
     if (!MpvPlayerService.instance) MpvPlayerService.instance = new MpvPlayerService();
@@ -176,6 +206,8 @@ class MpvPlayerService {
     // 内部重启：静默清理，不广播 running:false——避免渲染层把"换集重启"误判为"会话结束"
     // （旧实现 play() 内先调 stop() 会推 running:false，TV 端 mpvActive 被立刻清掉导致遥控键路由失效）
     this.reset(false);
+    // 新会话开始：清掉上一会话的用户关闭标记
+    this.userClosed = false;
 
     const mpvPath = this.locateMpv();
     this.socketPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`);
@@ -185,8 +217,17 @@ class MpvPlayerService {
 
     logger.debug(`[MpvPlayer] spawn: ${mpvPath} ${args.join(' ')}`);
     try {
+      // 内嵌（--wid）模式下剥离子进程的 Wayland 环境：mpv 检测到 WAYLAND_DISPLAY
+      // 会优先走 Wayland 视频输出，而其 Wayland 后端不支持 --wid 内嵌（静默忽略、
+      // 创建独立窗口）；剥离后 mpv 退回 X11/XWayland 输出，--wid 才生效。
+      // 独立窗口模式不受影响（Wayland 下 mpv 原生窗口体验更好）。
+      const env = { ...process.env };
+      if (opts.wid !== undefined) {
+        delete env.WAYLAND_DISPLAY;
+        delete env.XDG_SESSION_TYPE;
+      }
       // 捕获 stderr：mpv 加载失败/协议报错都从这里暴露，便于定位"打不开"根因
-      this.proc = spawn(mpvPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      this.proc = spawn(mpvPath, args, { stdio: ['ignore', 'pipe', 'pipe'], env });
     } catch (error) {
       logger.error(`[MpvPlayer] spawn failed: ${(error as Error).message}`);
       this.proc = null;
@@ -259,8 +300,17 @@ class MpvPlayerService {
   }
 
   /**
-   * 启动校验：轮询 idle-active。mpv 成功加载（或正在缓冲）时 idle-active=no；
-   * URL 打不开/协议错误时保持 idle=yes，宽限结束仍未离开 idle 视为失败。
+   * mpv JSON IPC 布尔属性归一化：JSON IPC 会把 yes/no 属性转成布尔
+   * （实测 idle-active 返回 false=播放中、pause 返回 true=已暂停），
+   * 但老版本/部分属性可能仍是字符串 "yes"/"no"，这里两者都兼容。
+   */
+  private static isYes(data: unknown): boolean {
+    return data === true || data === 'yes';
+  }
+
+  /**
+   * 启动校验：轮询 idle-active。mpv 成功加载（或正在缓冲）时 idle-active=no(false)；
+   * URL 打不开/协议错误时保持 idle=yes(true)，宽限结束仍未离开 idle 视为失败。
    */
   private waitForStartup(): Promise<boolean> {
     const deadline = Date.now() + STARTUP_WAIT_MS;
@@ -269,8 +319,8 @@ class MpvPlayerService {
         if (!this.proc || !this.socket) return resolve(false);
         try {
           const resp = await this.sendCommand(['get_property', 'idle-active']);
-          // idle-active 返回 "yes"/"no"
-          if (String(resp.data) === 'no') return resolve(true);
+          // idle-active：JSON IPC 返回布尔 false=播放中；字符串 "no" 同义
+          if (resp.data === false || resp.data === 'no') return resolve(true);
         } catch {
           /* 进程刚起、命令未就绪：继续轮询 */
         }
@@ -293,6 +343,11 @@ class MpvPlayerService {
       }
       try {
         const msg = JSON.parse(line) as IMpvCommandResponse;
+        // mpv 主动事件推送：end-file reason=quit/stop 表示用户主动退出（q 键/关窗），
+        // 区别于直播断流（error）与播完（eof）——渲染层据此决定是否自动换源重开
+        if (msg.event === 'end-file' && (msg.reason === 'quit' || msg.reason === 'stop')) {
+          this.userClosed = true;
+        }
         if (msg.request_id !== undefined) {
           const waiter = this.pending.get(msg.request_id);
           if (waiter) {
@@ -308,7 +363,10 @@ class MpvPlayerService {
     }
   }
 
-  private sendCommand(command: string[]): Promise<IMpvCommandResponse> {
+  // mpv JSON IPC 的 command 元素是 mpv_node（任意 JSON 值）：
+  // 数值/布尔属性（volume/mute/video/aid/sid…）必须传原生类型，传字符串报
+  // unsupported format for accessing property
+  private sendCommand(command: Array<string | number | boolean | null>): Promise<IMpvCommandResponse> {
     return new Promise((resolve, reject) => {
       if (!this.socket) return reject(new Error('mpv not connected'));
       const id = ++this.requestSeq;
@@ -331,18 +389,55 @@ class MpvPlayerService {
     await this.sendCommand(['seek', String(position), 'absolute']);
   }
 
+  // JSON IPC 的 set_property 以 NODE 格式下发：数值/布尔属性必须传原生 JSON 类型，
+  // 传字符串（"100"/"yes"）会报 unsupported format for accessing property
   public async setVolume(volume: number): Promise<void> {
-    await this.sendCommand(['set_property', 'volume', String(Math.max(0, Math.min(130, volume)))]);
+    await this.sendCommand(['set_property', 'volume', Math.max(0, Math.min(130, volume))]);
   }
 
   public async setMute(muted: boolean): Promise<void> {
-    await this.sendCommand(['set_property', 'mute', muted ? 'yes' : 'no']);
+    await this.sendCommand(['set_property', 'mute', !!muted]);
   }
 
   /** 内嵌模式下把 OSD 文本推到 mpv 显示（渲染层的音量/频道提示经此透传） */
   public async showText(text: string, durationMs = 2000): Promise<void> {
     if (!text) return;
     await this.sendCommand(['show-text', text.slice(0, 200), String(durationMs)]);
+  }
+
+  /**
+   * 内嵌模式下开关视频输出：X11 子窗口由 mpv vo 持有并永远盖在 HTML 之上，
+   * video=no 时 mpv 销毁子窗口（HTML 控制栏露出），video=yes 时重建。
+   * 用于控制栏/面板呼出时让位。
+   */
+  public async setVideo(enabled: boolean): Promise<void> {
+    this.videoState = enabled;
+    // 去重合并：同一目标态直接短路（hideControls 自动 videoOn 紧跟手动 videoOff 时，
+    // 只有最终目标态下发一次，避免 video=no/yes 快速往返触发 X11 子窗口反复
+    // 销毁/重建 + EGL 上下文抖动——这是 mpv 卡死不响应 SIGTERM 的根因场景）
+    const run = async (): Promise<void> => {
+      const target = this.videoState;
+      if (target === null) return;
+      const desired = target ? 'yes' : 'no';
+      const resp = await this.sendCommand(['get_property', 'video']);
+      const current = MpvPlayerService.isYes(resp.data) ? 'yes' : 'no';
+      if (current !== desired) {
+        await this.sendCommand(['set_property', 'video', target]);
+      }
+      // 不回写 videoState：排队期间新目标态可能已更新（on→off→on 合并后
+      // 旧 run 的"回写"会把最新目标冲掉，后续命令直接短路）
+    };
+    this.videoQueue = this.videoQueue.then(run, run);
+    return this.videoQueue;
+  }
+
+  /**
+   * 按键转发：把遥控/渲染层按键按 mpv 键位规则注入（等价用户在 mpv 窗口按键），
+   * 走 mpv 自带 keybind（RIGHT=快进 10s、LEFT=快退、SPACE=暂停、m=静音…）。
+   * 独立窗口模式下遥控事件落在 Electron 主窗口，经此转发后行为与物理键盘一致。
+   */
+  public async keypress(name: string): Promise<void> {
+    await this.sendCommand(['keypress', name]);
   }
 
   /** 枚举容器内轨道（track-list）：KTV 视频源据此做伴音/原声切换与字幕开关 */
@@ -368,12 +463,12 @@ class MpvPlayerService {
 
   /** 切换音频轨（aid；KTV 视频源：伴音/原声轨道之间切换） */
   public async setAudioTrack(id: number): Promise<void> {
-    await this.sendCommand(['set_property', 'aid', String(id)]);
+    await this.sendCommand(['set_property', 'aid', id]);
   }
 
   /** 切换字幕轨（sid；'no' = 关闭，内嵌歌词字幕开关） */
   public async setSubtitleTrack(id: number | 'no'): Promise<void> {
-    await this.sendCommand(['set_property', 'sid', String(id)]);
+    await this.sendCommand(['set_property', 'sid', id === 'no' ? 'no' : id]);
   }
 
   // ---- 状态轮询 ----
@@ -392,9 +487,9 @@ class MpvPlayerService {
         running: true,
         position: Number(position.data ?? 0),
         duration: Number(duration.data ?? 0),
-        paused: pause.data === 'yes',
+        paused: MpvPlayerService.isYes(pause.data),
         volume: Number(volume.data ?? 100),
-        muted: mute.data === 'yes',
+        muted: MpvPlayerService.isYes(mute.data),
         // 轮询只刷新播放进度，内嵌态保持 play() 时设定的值
         embedded: this.lastStatus.embedded,
       };
@@ -442,19 +537,47 @@ class MpvPlayerService {
       reject(new Error('stopped'));
     }
     this.pending.clear();
-    if (this.proc) {
-      const proc = this.proc;
-      this.proc = null;
-      try {
-        proc.kill('SIGTERM');
-      } catch {}
-    }
+    // 会话重建：丢弃旧 video 队列与目标态（旧 run 会因 socket 销毁而 reject，
+    // 其 IPC 调用方仍持有对应 promise 并 catch，不会悬空）
+    this.videoState = null;
+    this.videoQueue = Promise.resolve();
+    this.killMpvProcess();
     try {
       if (existsSync(this.socketPath)) unlinkSync(this.socketPath);
     } catch {}
     this.socketPath = '';
     this.lastStatus = { ...EMPTY_STATUS };
     if (emit) this.emitStatus();
+  }
+
+  /**
+   * 终止 mpv 进程：先 SIGTERM 优雅退出，宽限期后仍存活则 SIGKILL 强杀。
+   * 兜底场景：video=no/yes 快速切换中 mpv 在 X11 子窗口/EGL 上下文重分配里卡死，
+   * 不响应 TERM——残留进程仍持有 wid 的 GL 资源，下次 play() spawn 新 mpv 抢同一
+   * XID 时两个进程互锁，整个播放器会话卡死。
+   */
+  private killMpvProcess(): void {
+    if (this.killTimer) {
+      clearTimeout(this.killTimer);
+      this.killTimer = null;
+    }
+    if (!this.proc) return;
+    const proc = this.proc;
+    this.proc = null;
+    try {
+      proc.kill('SIGTERM');
+    } catch {}
+    if (typeof proc.pid === 'number') {
+      // 注意：proc.killed 在 kill() 调用后即置 true，不能用来判断存活；
+      // 对已退出进程 process.kill 抛 ESRCH（catch 兜住），等价 no-op
+      const pid = proc.pid;
+      this.killTimer = setTimeout(() => {
+        this.killTimer = null;
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {}
+      }, 3000);
+    }
   }
 
   /** 进程退出/错误：同步清理并广播 running:false（渲染层据此保存续播/换源） */
@@ -476,7 +599,7 @@ class MpvPlayerService {
       if (existsSync(this.socketPath)) unlinkSync(this.socketPath);
     } catch {}
     this.socketPath = '';
-    this.lastStatus = { ...EMPTY_STATUS };
+    this.lastStatus = { ...EMPTY_STATUS, userClosed: this.userClosed };
     this.emitStatus();
   }
 
