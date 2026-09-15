@@ -75,6 +75,16 @@
       @confirm="onSourceConfirm"
     />
 
+    <!-- WiFi 密码输入软键盘（加密网络） -->
+    <tv-soft-keyboard
+      v-model:visible="showPasswordKeyboard"
+      mode="text"
+      :initial="wifiPassword"
+      :suggest="false"
+      @input="wifiPassword = $event"
+      @confirm="onWifiPasswordConfirm"
+    />
+
     <!-- 源选择浮层（默认影视源/直播源/解析源） -->
     <div v-if="showSourcePanel" class="tv-overlay">
       <div class="tv-overlay__panel">
@@ -91,6 +101,103 @@
             {{ opt.name }}
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- WiFi 设置浮层 -->
+    <div v-if="showWifiPanel" class="tv-overlay">
+      <div class="tv-overlay__panel tv-network">
+        <div class="tv-subtitle">
+          {{ t('pages.setting.tv.network.wifi') }}
+          <span v-if="wifiIp" class="tv-network__ip">{{ t('pages.setting.tv.network.wifiIp') }}: {{ wifiIp }}</span>
+        </div>
+        <div class="tv-network__head">
+          <span class="tv-network__state">
+            {{ wifiSsid ? `${t('pages.setting.tv.network.wifiConnected')}: ${wifiSsid}` : '' }}
+          </span>
+        </div>
+        <div v-if="wifiScanning" class="tv-network__empty">{{ t('pages.setting.tv.network.wifiScanning') }}</div>
+        <div v-else-if="!wifiList.length" class="tv-network__empty">{{ t('pages.setting.tv.network.wifiEmpty') }}</div>
+        <div class="tv-network__list">
+          <div
+            v-for="(net, idx) in wifiList"
+            :key="net.ssid"
+            v-focusable="{ id: `net-wifi-${idx}` }"
+            class="tv-network__item"
+            :class="{ 'is-active': net.connected }"
+            @click="pickWifi(net)"
+          >
+            <t-icon name="wifi" class="tv-network__icon" />
+            <span class="tv-network__name">{{ net.ssid }}</span>
+            <span class="tv-network__meta">
+              {{
+                net.connected
+                  ? t('pages.setting.tv.network.wifiConnected')
+                  : net.secured
+                    ? ''
+                    : t('pages.setting.tv.network.wifiOpen')
+              }}
+            </span>
+            <t-icon v-if="net.connected" name="check" class="tv-network__check" />
+          </div>
+        </div>
+        <div v-if="networkMsg" class="tv-network__msg">{{ networkMsg }}</div>
+      </div>
+    </div>
+
+    <!-- 蓝牙设置浮层 -->
+    <div v-if="showBtPanel" class="tv-overlay">
+      <div class="tv-overlay__panel tv-network">
+        <div class="tv-subtitle">{{ t('pages.setting.tv.network.bluetooth') }}</div>
+        <div class="tv-network__head">
+          <span class="tv-network__state">
+            {{
+              !btAvailable
+                ? t('pages.setting.tv.network.btUnavailable')
+                : btPowered
+                  ? t('pages.setting.tv.network.btPowered')
+                  : t('pages.setting.tv.network.btOff')
+            }}
+          </span>
+        </div>
+        <template v-if="btAvailable && btPowered">
+          <div class="tv-network__list">
+            <div
+              v-for="(dev, idx) in btDevices"
+              :key="dev.mac"
+              v-focusable="{ id: `net-bt-${idx}` }"
+              class="tv-network__item"
+              :class="{ 'is-active': dev.connected }"
+              @click="pickBt(dev)"
+            >
+              <t-icon name="bluetooth" class="tv-network__icon" />
+              <span class="tv-network__name">{{ dev.name }}</span>
+              <span class="tv-network__meta">
+                {{ dev.connected ? t('pages.setting.tv.network.btConnected') : t('pages.setting.tv.network.btPaired') }}
+              </span>
+              <t-icon v-if="dev.connected" name="check" class="tv-network__check" />
+            </div>
+            <div
+              v-for="(dev, idx) in btNewDevices"
+              :key="dev.mac"
+              v-focusable="{ id: `net-btn-${idx}` }"
+              class="tv-network__item"
+              @click="pickBt(dev)"
+            >
+              <t-icon name="bluetooth" class="tv-network__icon" />
+              <span class="tv-network__name">{{ dev.name }}</span>
+              <span class="tv-network__meta">{{ t('pages.setting.tv.network.connect') }}</span>
+            </div>
+          </div>
+          <div v-if="!btDevices.length && !btNewDevices.length" class="tv-network__empty">
+            {{ btScanning ? t('pages.setting.tv.network.wifiScanning') : t('pages.setting.tv.network.btNone') }}
+          </div>
+          <div v-focusable="{ id: 'net-bt-scan' }" class="tv-chip tv-chip--ghost" @click="btScan">
+            <t-icon name="refresh" />
+            <span>{{ t('pages.setting.tv.network.btScan') }}</span>
+          </div>
+          <div v-if="networkMsg" class="tv-network__msg">{{ networkMsg }}</div>
+        </template>
       </div>
     </div>
   </div>
@@ -120,12 +227,27 @@ interface SettingItem {
   key: string;
   label: string;
   value?: any;
-  /** 交互类型：toggle=布尔开关 / cycle=循环档位 / player=播放器 / import=源地址导入 / source=默认源选择 / text=文本输入 */
-  kind?: 'toggle' | 'cycle' | 'player' | 'import' | 'source' | 'text';
+  /** 交互类型：toggle=布尔开关 / cycle=循环档位 / player=播放器 / import=源地址导入 / source=默认源选择 / text=文本输入 / network=网络设置浮层 */
+  kind?: 'toggle' | 'cycle' | 'player' | 'import' | 'source' | 'text' | 'network';
   /** source 类型对应的源接口：site / iptv / analyze */
   sourceType?: 'site' | 'iptv' | 'analyze';
   /** cycle 档位（原始值数组，如导入类型 tvbox/catvod/drpy、导入方式 覆盖/追加） */
   options?: any[];
+}
+
+/** 主进程网络扫描结果（与 NetworkService 接口对齐） */
+interface IWifiNetwork {
+  ssid: string;
+  signal: number;
+  secured: boolean;
+  connected: boolean;
+}
+
+interface IBtDevice {
+  mac: string;
+  name: string;
+  paired: boolean;
+  connected: boolean;
 }
 
 interface SettingGroup {
@@ -163,6 +285,16 @@ const groups = reactive<SettingGroup[]>([
       { key: 'cec', label: 'pages.setting.tv.base.cecRemote', kind: 'toggle' },
       { key: 'dlnaReceiver', label: 'pages.setting.tv.base.dlnaReceiver', kind: 'toggle' },
       { key: 'live.epg', label: 'pages.setting.tv.base.epgSource', kind: 'text' },
+    ],
+  },
+  {
+    id: 'grp-network',
+    label: 'pages.setting.tv.network.title',
+    icon: 'wifi',
+    expanded: false,
+    items: [
+      { key: 'network.wifi', label: 'pages.setting.tv.network.wifi', kind: 'network' },
+      { key: 'network.bt', label: 'pages.setting.tv.network.bluetooth', kind: 'network' },
     ],
   },
   {
@@ -287,6 +419,164 @@ const sourcePanelCurrent = ref('');
 let sourcePanelReturnId = 'grp-0';
 let sourcePanelOnPick: ((id: string) => Promise<void>) | null = null;
 
+// ---------- 网络设置（WiFi / 蓝牙独立浮层） ----------
+
+/** WiFi 设置浮层状态 */
+const showWifiPanel = ref(false);
+const networkMsg = ref('');
+const wifiScanning = ref(false);
+const wifiList = ref<IWifiNetwork[]>([]);
+const wifiSsid = ref('');
+const wifiIp = ref('');
+/** 等待密码输入的 WiFi（null=无待连接网络；开放网络直接连不走此态） */
+const wifiPending = ref<IWifiNetwork | null>(null);
+const showPasswordKeyboard = ref(false);
+const wifiPassword = ref('');
+
+/** 蓝牙设置浮层状态 */
+const showBtPanel = ref(false);
+const btAvailable = ref(false);
+const btPowered = ref(false);
+const btScanning = ref(false);
+const btDevices = ref<IBtDevice[]>([]);
+const btNewDevices = ref<IBtDevice[]>([]);
+
+const invokeNetwork = (channel: string, ...args: any[]): Promise<any> => {
+  if (!window.electron) return Promise.resolve(null);
+  return window.electron.ipcRenderer.invoke(channel, ...args);
+};
+
+/** WiFi / 蓝牙浮层关闭后的回焦行 id（打开时按触发行记录） */
+let wifiPanelReturnId = 'grp-0';
+let btPanelReturnId = 'grp-0';
+
+/** 打开 WiFi 浮层：拉状态/列表，渲染后聚焦首项 */
+const openWifiPanel = async (item: SettingItem): Promise<void> => {
+  wifiPanelReturnId = rowIdOf(item);
+  showWifiPanel.value = true;
+  networkMsg.value = '';
+  void refreshWifi().then(() => {
+    // setActive 对未注册元素是 no-op，必须等列表渲染出元素后再聚焦
+    requestAnimationFrame(() => focusTo('net-wifi-0'));
+  });
+};
+
+/** 打开蓝牙浮层：拉状态/设备，渲染后聚焦首项或扫描钮 */
+const openBtPanel = async (item: SettingItem): Promise<void> => {
+  btPanelReturnId = rowIdOf(item);
+  showBtPanel.value = true;
+  networkMsg.value = '';
+  const status = await invokeNetwork(IPC_CHANNEL.NETWORK_BT_STATUS).catch(() => null);
+  btAvailable.value = !!status?.available;
+  btPowered.value = !!status?.powered;
+  if (btAvailable.value && btPowered.value) {
+    await refreshBt();
+    requestAnimationFrame(() => focusTo(btDevices.value.length ? 'net-bt-0' : 'net-bt-scan'));
+  }
+};
+
+/** 刷新 WiFi：状态 + 扫描列表 */
+const refreshWifi = async (): Promise<void> => {
+  wifiScanning.value = true;
+  try {
+    const [status, list] = await Promise.all([
+      invokeNetwork(IPC_CHANNEL.NETWORK_WIFI_STATUS),
+      invokeNetwork(IPC_CHANNEL.NETWORK_WIFI_LIST),
+    ]);
+    wifiSsid.value = status?.ssid ?? '';
+    wifiIp.value = status?.ip ?? '';
+    wifiList.value = Array.isArray(list) ? list : [];
+  } finally {
+    wifiScanning.value = false;
+  }
+};
+
+/** 选中 WiFi：已连接则断开；开放网络直连；加密网络弹密码软键盘 */
+const pickWifi = async (net: IWifiNetwork): Promise<void> => {
+  networkMsg.value = '';
+  if (net.connected) {
+    await invokeNetwork(IPC_CHANNEL.NETWORK_WIFI_DISCONNECT, net.ssid);
+    void refreshWifi();
+    return;
+  }
+  if (!net.secured) {
+    await doWifiConnect(net.ssid, '');
+    return;
+  }
+  wifiPending.value = net;
+  wifiPassword.value = '';
+  showPasswordKeyboard.value = true;
+};
+
+/** 执行 WiFi 连接并按结果提示（密码错误时保留键盘重试） */
+const doWifiConnect = async (ssid: string, password: string): Promise<void> => {
+  networkMsg.value = t('pages.setting.tv.network.wifiScanning');
+  const res = await invokeNetwork(IPC_CHANNEL.NETWORK_WIFI_CONNECT, ssid, password || undefined);
+  if (res?.ok) {
+    networkMsg.value = '';
+    wifiPending.value = null;
+    void refreshWifi();
+    return;
+  }
+  if (res?.message === 'wrong-password') {
+    networkMsg.value = t('pages.setting.tv.network.wifiWrongPassword');
+    // 保留软键盘让用户重输（焦点回落键盘由其 visible watch 处理）
+    wifiPassword.value = '';
+    return;
+  }
+  networkMsg.value = `${t('pages.setting.tv.network.wifiFail')}${res?.message ? `: ${res.message}` : ''}`;
+};
+
+/** WiFi 密码软键盘确认（长度/合法性由主进程校验，兼容 WEP 5/13 位与 WPA 8-63 位） */
+const onWifiPasswordConfirm = async (value: string): Promise<void> => {
+  const net = wifiPending.value;
+  if (!net) return;
+  const pwd = value.trim();
+  if (!pwd) return;
+  await doWifiConnect(net.ssid, pwd);
+};
+
+/** 蓝牙扫描：开 discovery 拉新设备 + 已配对列表 */
+const btScan = async (): Promise<void> => {
+  btScanning.value = true;
+  try {
+    await invokeNetwork(IPC_CHANNEL.NETWORK_BT_SCAN_START);
+    await new Promise((r) => setTimeout(r, 4000));
+    const [paired, fresh] = await Promise.all([
+      invokeNetwork(IPC_CHANNEL.NETWORK_BT_LIST),
+      invokeNetwork(IPC_CHANNEL.NETWORK_BT_NEW),
+    ]);
+    btDevices.value = Array.isArray(paired) ? paired : [];
+    btNewDevices.value = Array.isArray(fresh) ? fresh : [];
+  } finally {
+    btScanning.value = false;
+  }
+};
+
+/** 刷新蓝牙：已配对设备列表 */
+const refreshBt = async (): Promise<void> => {
+  const paired = await invokeNetwork(IPC_CHANNEL.NETWORK_BT_LIST);
+  btDevices.value = Array.isArray(paired) ? paired : [];
+};
+
+/** 选中蓝牙设备：已连接断开，否则配对+连接 */
+const pickBt = async (dev: IBtDevice): Promise<void> => {
+  networkMsg.value = '';
+  if (dev.connected) {
+    await invokeNetwork(IPC_CHANNEL.NETWORK_BT_DISCONNECT, dev.mac);
+    void refreshBt();
+    return;
+  }
+  networkMsg.value = t('pages.setting.tv.network.wifiScanning');
+  const res = await invokeNetwork(IPC_CHANNEL.NETWORK_BT_CONNECT, dev.mac);
+  if (res?.ok) {
+    networkMsg.value = '';
+    void refreshBt();
+  } else {
+    networkMsg.value = `${t('pages.setting.tv.network.btFail')}${res?.message ? `: ${res.message}` : ''}`;
+  }
+};
+
 const formatValue = (item: SettingItem): string => {
   const v = item.value;
   if (item.kind === 'player') {
@@ -324,6 +614,13 @@ const importPutTypeLabel = (putType: string): string => {
 };
 
 const onItem = async (item: SettingItem): Promise<void> => {
+  // 网络设置：WiFi / 蓝牙独立浮层
+  if (item.kind === 'network') {
+    if (item.key === 'network.wifi') void openWifiPanel(item);
+    else if (item.key === 'network.bt') void openBtPanel(item);
+    return;
+  }
+
   // 文本设置项（含点分键 live.epg / live.m3u）：打开软键盘编辑
   if (item.kind === 'text') {
     textTarget = item;
@@ -562,6 +859,25 @@ useTvOverlay({
   closedId: () => sourcePanelReturnId,
   onClose: closeSourcePanel,
 });
+
+// WiFi 浮层：back 关闭（密码键盘打开时由键盘自身接管 back，此处守卫防止冒泡误关面板）
+useTvOverlay({
+  visible: showWifiPanel,
+  closedId: () => wifiPanelReturnId,
+  onClose: () => {
+    if (showPasswordKeyboard.value) return;
+    showWifiPanel.value = false;
+  },
+});
+
+// 蓝牙浮层：back 关闭
+useTvOverlay({
+  visible: showBtPanel,
+  closedId: () => btPanelReturnId,
+  onClose: () => {
+    showBtPanel.value = false;
+  },
+});
 </script>
 <style lang="less" scoped>
 .tv-setting {
@@ -608,5 +924,99 @@ useTvOverlay({
 .tv-setting-row__icon {
   margin-right: var(--tv-spacing-sm);
   vertical-align: -2px;
+}
+
+/* 网络设置浮层：WiFi 列表 + 蓝牙设备（复用 .tv-overlay__panel 居中布局） */
+.tv-network {
+  gap: 18px;
+  max-width: 640px;
+  padding: 22px 28px 26px;
+}
+
+.tv-network__ip {
+  margin-left: 12px;
+  font-size: 13px;
+  color: var(--td-text-color-secondary);
+}
+
+.tv-network__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.tv-network__head .tv-network__state {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--td-text-color-secondary);
+}
+
+.tv-network__empty {
+  padding: 18px 0 6px;
+  color: var(--td-text-color-secondary);
+  font-size: 14px;
+}
+
+.tv-network__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tv-network__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  transition: border-color 0.18s ease;
+}
+
+.tv-network__item.is-active {
+  border-color: var(--td-brand-color);
+  background: rgba(22, 119, 255, 0.08);
+}
+
+.tv-network__icon {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: var(--td-text-color-secondary);
+}
+
+.tv-network__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.tv-network__meta {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--td-text-color-secondary);
+}
+
+.tv-network__check {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--td-brand-color);
+}
+
+.tv-network__msg {
+  color: var(--td-warning-color);
+  font-size: 14px;
+}
+
+@media (max-width: 1200px) {
+  .tv-network {
+    padding: 18px 22px 20px;
+  }
 }
 </style>
