@@ -2,7 +2,7 @@ import type { Buffer } from 'node:buffer';
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, unlinkSync } from 'node:fs';
+import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { Socket } from 'node:net';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -154,6 +154,8 @@ class MpvPlayerService {
   private proc: ChildProcess | null = null;
   private socket: Socket | null = null;
   private socketPath = '';
+  /** 附加键位绑定文件（ESC→quit，与遥控"返回"对齐） */
+  private inputConfPath = '';
   private pollTimer: NodeJS.Timeout | null = null;
   private buf = '';
   private requestSeq = 0;
@@ -211,7 +213,19 @@ class MpvPlayerService {
 
     const mpvPath = this.locateMpv();
     this.socketPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`);
+    // 附加键位绑定：ESC→quit。mpv 默认键位只有 q 退出（ESC 未绑定），独立窗口
+    // 模式下键盘/蓝牙遥控的 ESC 直接落在 mpv 窗口上，不绑定则"返回键"无反应；
+    // 与 q 完全等价（end-file reason=quit → userClosed）。--input-conf 是附加
+    // （非 --input-default-bindings=no 的替换），mpv 自带快捷键全部保留。
+    this.inputConfPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}-input.conf`);
+    try {
+      writeFileSync(this.inputConfPath, 'ESC quit\n', 'utf8');
+    } catch (error) {
+      logger.warn(`[MpvPlayer] write input-conf failed: ${(error as Error).message}`);
+      this.inputConfPath = '';
+    }
     const args = buildMpvArgs(url, headers, opts, this.socketPath);
+    if (this.inputConfPath) args.push(`--input-conf=${this.inputConfPath}`);
     // 内嵌态透出给渲染层：TV 模式下 OSD 走 mpv show-text，避免独立窗口焦点问题
     this.lastStatus.embedded = opts.wid !== undefined && Number.isFinite(opts.wid);
 
@@ -546,6 +560,10 @@ class MpvPlayerService {
       if (existsSync(this.socketPath)) unlinkSync(this.socketPath);
     } catch {}
     this.socketPath = '';
+    try {
+      if (this.inputConfPath && existsSync(this.inputConfPath)) unlinkSync(this.inputConfPath);
+    } catch {}
+    this.inputConfPath = '';
     this.lastStatus = { ...EMPTY_STATUS };
     if (emit) this.emitStatus();
   }
@@ -599,6 +617,10 @@ class MpvPlayerService {
       if (existsSync(this.socketPath)) unlinkSync(this.socketPath);
     } catch {}
     this.socketPath = '';
+    try {
+      if (this.inputConfPath && existsSync(this.inputConfPath)) unlinkSync(this.inputConfPath);
+    } catch {}
+    this.inputConfPath = '';
     this.lastStatus = { ...EMPTY_STATUS, userClosed: this.userClosed };
     this.emitStatus();
   }
