@@ -318,7 +318,7 @@ import type { PlaySession, PlaySessionChannel, PlaySessionEpisode } from '@/tv/p
 import { parsePlayQuery, resolvePlayUrl } from '@/tv/play';
 import { useTvSeekPreview } from '@/tv/useTvSeekPreview';
 import { useTvSkipMarks } from '@/tv/useTvSkipMarks';
-import { adjustTvVolume, setTvVolume, tvVolume } from '@/tv/volume';
+import { adjustTvVolume, setTvVolume, showTvVolumeOsd, tvVolume } from '@/tv/volume';
 import { bridge } from '@/utils/bridge';
 import { normalRequest } from '@/utils/request';
 
@@ -389,6 +389,9 @@ let mpvFallbackDone = false;
  * 新旧 play() 互相 reset 踩踏（表现为 spawn 后 15ms 即 exited + 换源雪崩）。
  */
 let loadSeq = 0;
+/** 直播数字选台：连按数字累积（如 5→52），2 秒无输入即按累积值换台 */
+let digitBuffer = '';
+let digitTimer: number | undefined;
 
 /** DLNA 投屏（仅桌面壳内可用；Web/服务器模式无主进程） */
 const isElectron = bridge.isElectron;
@@ -484,7 +487,35 @@ const switchChannel = (index: number): void => {
   episodeIndex.value = 0;
   switchingLine.value = false;
   showOsd(ch.name, 1500);
+  // mpv 会话：渲染层 OSD 被独立窗口盖住，频道名同步走 mpv show-text
+  if (mpvActive.value) void bridge.mpvControl('osd', ch.name);
   loadEpisode(0);
+};
+
+/** 数字选台 OSD：渲染层 + mpv show-text 双路（独立窗口下渲染层 OSD 被 mpv 窗口盖住） */
+const digitOsd = (msg: string): void => {
+  showOsd(msg, 2000);
+  if (mpvActive.value) void bridge.mpvControl('osd', msg);
+};
+
+/** 数字选台：按频道序号（1 起）直接切换；无效序号提示并清空缓冲 */
+const digitTune = (numStr: string): void => {
+  if (!isLive.value || !channelList.value.length) return;
+  digitBuffer += numStr;
+  if (digitTimer) window.clearTimeout(digitTimer);
+  // 2 秒无后续输入即按当前缓冲选台（tvbox 式：先按 1 再按 2 = 12 频道）
+  digitTimer = window.setTimeout(() => {
+    const num = Number(digitBuffer);
+    digitBuffer = '';
+    if (!num) return;
+    const idx = num - 1;
+    if (idx >= 0 && idx < channelList.value.length) {
+      switchChannel(idx);
+    } else {
+      digitOsd(`${num}`);
+    }
+  }, 2000);
+  digitOsd(digitBuffer);
 };
 
 /** 打开 EPG 浮层（当前频道，默认今天） */
@@ -1006,8 +1037,15 @@ const loadEpisode = async (index: number, startFrom?: number): Promise<void> => 
   // mpv 外置播放器：跳过 MultiPlayer 内核，走 IPC 控制
   if (playerType.value === PLAYER_TYPE.MPV) {
     mpvActive.value = true;
-    // isLive 透传：直播断流即退出（keep-open=no），状态回传后可自动换源
-    const ok = await bridge.mpvControl('play', { url: resolved.url, headers: resolved.headers, isLive: isLive.value });
+    // isLive 透传：直播断流即退出（keep-open=no），状态回传后可自动换源；
+    // hot 透传：直播换台/换线路时进程存活则 loadfile 原地换 URL（不重启不闪屏），
+    // 与内置播放器"不关闭播放器直接切台"体验一致
+    const ok = await bridge.mpvControl('play', {
+      url: resolved.url,
+      headers: resolved.headers,
+      isLive: isLive.value,
+      hot: mpvActive.value && isLive.value,
+    });
     // await 期间可能已被更新的换源调用取代：作废本次结果，避免旧失败再触发一轮换源
     if (seq !== loadSeq) return;
     if (!ok) {
@@ -1103,11 +1141,13 @@ const toggleMute = (): void => {
   showOsd(isMuted.value ? t('common.muted') : `${t('common.volume')} ${Math.round(volume.value * 100)}%`);
 };
 
-/** mpv 会话音量增减：直控 mpv（0-130）；OSD 提示统一走 mpv show-text
- * （内嵌时渲染层 OSD 被视频盖住；独立窗口时被 mpv 窗口盖住，两条路都不可见） */
+/** mpv 会话音量增减：直控 mpv（0-130）；同时弹出全局音量 OSD 动画
+ * （与内置播放器/菜单按钮一致的 TvVolumeOsd），并经 mpv show-text 双路提示
+ * （独立窗口时渲染层 OSD 可能被 mpv 窗口盖住，内嵌时两者都可见） */
 const mpvAdjustVolume = (delta: number): void => {
   mpvVolume.value = Math.max(0, Math.min(130, mpvVolume.value + delta));
   void bridge.mpvControl('setVolume', mpvVolume.value);
+  showTvVolumeOsd(mpvVolume.value / 130);
   void bridge.mpvControl('osd', `${t('common.volume')} ${Math.round(mpvVolume.value / 130)}%`);
 };
 
@@ -1659,6 +1699,29 @@ onMounted(async () => {
   // mpv 状态订阅：进度/音量同步，退出时保存续播
   bridge.onMpvStatus((status) => {
     if (!mpvActive.value) return;
+    // 独立窗口按键回传（mpv input.conf script-message）：走与遥控一致的语义处理
+    if (status.key) {
+      if (status.key === 'up') {
+        if (isLive.value && channelList.value.length > 1) switchChannel(channelIndex.value - 1);
+        else if (isFilm.value) prevEpisode();
+      } else if (status.key === 'down') {
+        if (isLive.value && channelList.value.length > 1) switchChannel(channelIndex.value + 1);
+        else if (isFilm.value) nextEpisode();
+      } else if (status.key === 'volume-up' || status.key === 'volume-down') {
+        mpvAdjustVolume(status.key === 'volume-up' ? 5 : -5);
+      } else if (status.key === 'mute') {
+        mpvVolume.value = mpvVolume.value > 0 ? 0 : 100;
+        void bridge.mpvControl('setVolume', mpvVolume.value);
+        void bridge.mpvControl(
+          'osd',
+          mpvVolume.value > 0
+            ? `${t('common.volume')} ${Math.round((mpvVolume.value / 130) * 100)}%`
+            : t('common.muted'),
+        );
+      }
+    }
+    // 数字键回传：直播数字选台（tvbox 式连按累积）
+    if (status.digit) digitTune(status.digit);
     mpvPosition.value = status.position ?? mpvPosition.value;
     mpvVolume.value = status.volume ?? mpvVolume.value;
     mpvPaused.value = !!status.paused;
@@ -1717,6 +1780,7 @@ onBeforeUnmount(() => {
   stopCastPoll(); // 清理投屏状态轮询（电视端继续播，仅停止本地跟踪）
   if (hideTimer) window.clearTimeout(hideTimer);
   if (osdTimer) window.clearTimeout(osdTimer);
+  if (digitTimer) window.clearTimeout(digitTimer);
   // 退出前把最终进度落库（跳过节流）
   if (canPersistHistory()) savePlayHistory();
   player()?.destroy();

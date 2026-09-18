@@ -32,6 +32,8 @@ export default {
   playbackRate: '倍速',
   featureFilm: '正片',
   tvRemoteHint: '遥控器 · OK 确认 / 返回退出',
+  shutdown: '关机',
+  shutdownConfirm: '确定要关闭系统吗？',
   cast: '投屏',
   castSearching: '正在搜索局域网设备…',
   castNoDevice: '未发现可投屏设备',

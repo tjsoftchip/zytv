@@ -157,10 +157,23 @@ const setupApp = async () => {
    * Linux 硬解（VAAPI）：仅在硬件加速开启且 /dev/dri render 节点存在时注入。
    * /dev/dri 缺失（容器/虚拟显卡/无 GPU 主机）自动降级软解——避免
    * VaapiIgnoreDriverChecks 在无驱动环境下引发花屏/崩溃（M2a-1，软解兜底）。
+   *
+   * 已验证（RK3399 板上实验 2026-09-18）：这些 VAAPI feature 开关只对编译期
+   * 启用了 use_vaapi/libva 的 Chromium 构建有效；Electron 官方二进制（zyfun 用的
+   * Chrome/146 构建）不链接 libva、也不含 vaapi_wrapper/v4l2 解码代码，开关无效
+   * 并回退软解。Linux 端视频硬解走下方 MpvPlayerService 的 vaapi-copy 路径。
    */
   if (isLinux && !disableHardwareAcceleration && detectDriAvailable()) {
+    // ARM SBC (RK3399/Mali panfrost 等): Chromium 默认 EGL 路径在 panfrost 上
+    // 报 "GLES3 is unsupported and ES version fallback is disabled" 导致 GPU 进程
+    // 退出、退回纯软件渲染。改走 ANGLE gl-egl 路径可正常初始化 GPU 进程；
+    // x86 桌面 (Intel/AMD) 本身不受影响，ANGLE gl-egl 在其上同样可用。
+    app.commandLine.appendSwitch('use-gl', 'angle');
+    app.commandLine.appendSwitch('use-angle', 'gl-egl');
+    app.commandLine.appendSwitch('ignore-gpu-blocklist'); // panfrost 等在 Chromium GPU 黑名单中, 需绕过
     enableFeatures.push(
-      'VaapiVideoDecoder', // VA-API video decoder (Intel/AMD)
+      'VaapiVideoDecoder', // VA-API video decoder (Intel/AMD/v4l2request)
+      'VaapiVideoDecodeLinuxGL', // Linux 桌面 VAAPI 解码路径 (Chromium 146)
       'UseMultiPlaneFormatForHardwareVideo', // Fix frame pool issue
       'VaapiIgnoreDriverChecks', // Ignore driver compatibility check
     );
@@ -179,6 +192,10 @@ const setupApp = async () => {
     'CookiesWithoutSameSiteMustBeSecure', // Allow cookies without SameSite to be secure
     'BlockInsecurePrivateNetworkRequests', // Block insecure requests initiated by private networks
   ];
+  // Linux 硬解时禁用 ChromeOS 直连解码路径，让视频走标准 VAAPI
+  if (isLinux && !disableHardwareAcceleration && detectDriAvailable()) {
+    disableFeatures.push('UseChromeOSDirectVideoDecoder');
+  }
   app.commandLine.appendSwitch('disable-features', disableFeatures.join(','));
 };
 

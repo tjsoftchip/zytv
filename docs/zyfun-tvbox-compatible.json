@@ -1,0 +1,312 @@
+{
+  "lives": [
+    {
+      "epg": "https://epg.112114.xyz/",
+      "logo": "",
+      "name": "APTV[需设置UA:AptvPlayer/1.0]",
+      "type": 0,
+      "ua": "",
+      "url": "https://raw.githubusercontent.com/Kimentanm/aptv/master/m3u/iptv.m3u"
+    },
+    {
+      "epg": "",
+      "logo": "",
+      "name": "vbskycn_iptv4",
+      "type": 0,
+      "ua": "",
+      "url": "https://gh-proxy.com/raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv4.txt"
+    },
+    {
+      "epg": "",
+      "logo": "",
+      "name": "vbskycn_iptv6",
+      "type": 0,
+      "ua": "",
+      "url": "https://gh-proxy.com/raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv6.txt"
+    }
+  ],
+  "parses": [
+    {
+      "name": "咸鱼",
+      "type": 0,
+      "url": "https://jx.xyflv.cc/?url="
+    },
+    {
+      "name": "虾米",
+      "type": 0,
+      "url": "https://jx.xmflv.com/?url="
+    },
+    {
+      "name": "夜幕",
+      "type": 0,
+      "url": "https://www.yemu.xyz/?url="
+    },
+    {
+      "name": "冰豆",
+      "type": 0,
+      "url": "https://bd.jx.cn/?url="
+    },
+    {
+      "name": "CK",
+      "type": 0,
+      "url": "https://www.ckplayer.vip/jiexi/?url="
+    },
+    {
+      "name": "PlayerJy[需点击]",
+      "type": 0,
+      "url": "https://jx.playerjy.com/?url="
+    },
+    {
+      "name": "1907[需点击]",
+      "type": 0,
+      "url": "https://im1907.top/?jx="
+    },
+    {
+      "name": "爱豆",
+      "type": 1,
+      "url": "https://jx.aidouer.net/?url="
+    },
+    {
+      "name": "M3U8.TV",
+      "type": 1,
+      "url": "https://jx.m3u8.tv/jiexi/?url="
+    },
+    {
+      "name": "冰豆",
+      "type": 1,
+      "url": "https://api.qianqi.net/vip/?url="
+    },
+    {
+      "name": "8090",
+      "type": 1,
+      "url": "https://www.8090g.cn/?url="
+    },
+    {
+      "name": "yangtu",
+      "type": 1,
+      "url": "https://jx.yangtu.top/?url="
+    }
+  ],
+  "sites": [
+    {
+      "api": "http://cj.lziapi.com/api.php/provide/vod/",
+      "categories": "",
+      "ext": "",
+      "key": "68009347-bcde-4664-9999-9e7c8fe337f4",
+      "name": "量子资源",
+      "quickSearch": 0,
+      "searchable": 0,
+      "type": 1
+    },
+    {
+      "api": "http://www.ffzy.tv/api.php/provide/vod/",
+      "categories": "",
+      "ext": "",
+      "key": "9a0a01ff-8576-4efd-a690-74422889984e",
+      "name": "非凡资源",
+      "quickSearch": 0,
+      "searchable": 0,
+      "type": 1
+    },
+    {
+      "api": "https://caiji.kuaichezy.org/api.php/provide/vod/?ac=list",
+      "categories": "",
+      "ext": "",
+      "key": "cd98ed4d-6a56-4b02-a79b-967a7a957020",
+      "name": "快车资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://api.wujinapi.me/api.php/provide/vod/",
+      "categories": "",
+      "ext": "",
+      "key": "5cde2c05-9792-458b-9824-8c3f86188b90",
+      "name": "无尽资源",
+      "quickSearch": 0,
+      "searchable": 0,
+      "type": 1
+    },
+    {
+      "api": "https://subocj.com/api.php/provide/vod/at/json",
+      "categories": "",
+      "ext": "",
+      "key": "3347ce18-6d4e-48bb-8644-546e09d6459b",
+      "name": "速播资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://jszyapi.com/api.php/provide/vod",
+      "categories": "",
+      "ext": "",
+      "key": "2133974d-3a8c-455d-9bb8-1f1388fa7bcc",
+      "name": "极速资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://m3u8.apiyhzy.com/api.php/provide/vod/",
+      "categories": "",
+      "ext": "",
+      "key": "8439d646-986d-41ae-a3bd-56749325d3b7",
+      "name": "樱花资源",
+      "quickSearch": 0,
+      "searchable": 0,
+      "type": 1
+    },
+    {
+      "api": "http://sdzyapi.com/api.php/provide/vod/",
+      "categories": "",
+      "ext": "",
+      "key": "808c8585-edac-4c77-a3bc-44e1cc174cb4",
+      "name": "闪电资源",
+      "quickSearch": 0,
+      "searchable": 0,
+      "type": 1
+    },
+    {
+      "api": "https://www.hongniuzy2.com/api.php/provide/vod/",
+      "categories": "",
+      "ext": "",
+      "key": "a23d295e-d054-4904-9877-522b84683481",
+      "name": "红牛资源",
+      "quickSearch": 0,
+      "searchable": 0,
+      "type": 1
+    },
+    {
+      "api": "https://api.maoyanapi.top/api.php/provide/vod/at/xml",
+      "categories": "",
+      "ext": "",
+      "key": "1f0200aa-392b-4aad-9840-58506812d307",
+      "name": "猫眼资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    },
+    {
+      "api": "https://api.apibdzy.com/api.php/provide/vod/?ac=list",
+      "categories": "",
+      "ext": "",
+      "key": "c0686d5e-5b02-406c-95f5-90612e3d0ff4",
+      "name": "百度资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://bfzyapi.com/api.php/provide/vod/at/xml",
+      "categories": "",
+      "ext": "",
+      "key": "3a575a3e-ee0d-4c8e-ae50-e727ba798fa5",
+      "name": "暴风资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    },
+    {
+      "api": "https://api.guangsuapi.com/api.php/provide/vod/at/xml/",
+      "categories": "",
+      "ext": "",
+      "key": "662d65d1-1dd6-461b-97d1-22c0502ec9b3",
+      "name": "光速资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    },
+    {
+      "api": "https://api.niuniuzy.me/api.php/provide/vod/from/nnm3u8/at/xml",
+      "categories": "",
+      "ext": "",
+      "key": "cd46e167-9d4e-4853-a83d-c084a7d80afd",
+      "name": "牛牛资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    },
+    {
+      "api": "http://caiji.dyttzyapi.com/api.php/provide/vod/at/xml/",
+      "categories": "",
+      "ext": "",
+      "key": "cacb5f14-ae4a-4ca8-b054-5d607d540e45",
+      "name": "电影天堂",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    },
+    {
+      "api": "https://www.huyaapi.com/api.php/provide/vod/at/json",
+      "categories": "",
+      "ext": "",
+      "key": "ad8ad85e-d848-4b67-a2fd-b62cdc4e6280",
+      "name": "虎牙资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://jyzyapi.com/provide/vod/from/jinyingyun/at/json",
+      "categories": "",
+      "ext": "",
+      "key": "c4cbd582-6ae8-4f89-8984-1e53e97b6620",
+      "name": "金鹰云资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://caiji.dbzy5.com/api.php/provide/vod/at/josn/",
+      "categories": "",
+      "ext": "",
+      "key": "fcdd22d7-6101-49b1-81b4-3a96517939e2",
+      "name": "豆瓣资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://caiji.maotaizy.cc/api.php/provide/vod/at/josn/",
+      "categories": "",
+      "ext": "",
+      "key": "19ef8b2e-ed17-4134-844b-63c1cb3503b9",
+      "name": "茅台资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://api.maoyanapi.top/api.php/provide/vod",
+      "categories": "",
+      "ext": "",
+      "key": "90b895cd-a420-4a2e-8b27-0c5df369a102",
+      "name": "猫眼资源2",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 1
+    },
+    {
+      "api": "https://ckzy.me/api.php/provide/vod/at/xml/?ac=list",
+      "categories": "",
+      "ext": "",
+      "key": "ac853561-f335-499d-a97f-ee9b875fe028",
+      "name": "CK伦理资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    },
+    {
+      "api": "https://jyzyapi.com/provide/vod/at/xml/",
+      "categories": "",
+      "ext": "",
+      "key": "a7d0d3f7-939c-4e67-a9ee-138ce55a9f41",
+      "name": "金鹰资源",
+      "quickSearch": 1,
+      "searchable": 1,
+      "type": 0
+    }
+  ]
+}

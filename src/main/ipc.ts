@@ -100,6 +100,23 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
     app.quit();
   });
 
+  // TV 模式：系统关机（按平台调用系统命令，失败时记录日志）
+  ipcMain.handle(IPC_CHANNEL.SYSTEM_SHUTDOWN, async () => {
+    try {
+      if (isWindows) {
+        await execAsync('shutdown /s /t 0');
+      } else if (isMacOS) {
+        await execAsync('osascript -e \'tell app "System Events" to shut down\'');
+      } else {
+        await execAsync('systemctl poweroff');
+      }
+      return true;
+    } catch (error) {
+      logger.error(`System shutdown failed: ${(error as Error).message}`);
+      return false;
+    }
+  });
+
   ipcMain.handle(IPC_CHANNEL.APP_REBOOT, (_, options?: Electron.RelaunchOptions) => {
     // Fix for .AppImage
     if (isLinux && process.env.APPIMAGE) {
@@ -264,6 +281,8 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
           // end-file quit(userClosed) 回渲染层结束会话，语义与返回键一致
           const ok = await mpvPlayerService.play(payload?.url ?? '', payload?.headers, {
             isLive: !!payload?.isLive,
+            // 直播换台热切换：进程存活时 loadfile replace 原地换源，不杀进程不闪屏
+            hot: !!payload?.hot,
           });
           if (ok) {
             // 不拉回焦点：独立窗口下 mpv 必须持有键盘焦点，自带快捷键

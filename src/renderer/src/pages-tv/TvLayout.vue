@@ -19,6 +19,16 @@
         <t-icon name="desktop" />
         <span>{{ t('nav.desktop') }}</span>
       </div>
+      <!-- 系统关机：两步确认防误触（与 History 清空一致的交互模式） -->
+      <div
+        v-focusable="{ id: 'nav-shutdown' }"
+        class="tv-nav-item is-danger"
+        :class="[{ 'is-confirming': shutdownConfirming }]"
+        @click="onShutdownClick"
+      >
+        <t-icon name="poweroff" />
+        <span>{{ shutdownConfirming ? t('common.confirm') : t('common.shutdown') }}</span>
+      </div>
     </aside>
 
     <main class="tv-content">
@@ -27,7 +37,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -91,4 +101,28 @@ const goDesktop = (): void => {
   void bridge.notifyTvMode(false);
   window.location.href = `${pathname}${search ? `?${search}` : ''}#/film`;
 };
+
+/** 关机两步确认态：第一次点击进入待确认（3s 超时还原），再点执行（与 History 清空一致的交互模式） */
+const shutdownConfirming = ref(false);
+let shutdownTimer: number | undefined;
+
+const resetShutdownConfirm = (): void => {
+  shutdownConfirming.value = false;
+  if (shutdownTimer !== undefined) {
+    window.clearTimeout(shutdownTimer);
+    shutdownTimer = undefined;
+  }
+};
+
+const onShutdownClick = (): void => {
+  if (!shutdownConfirming.value) {
+    shutdownConfirming.value = true;
+    shutdownTimer = window.setTimeout(resetShutdownConfirm, 3000);
+    return;
+  }
+  resetShutdownConfirm();
+  void bridge.systemShutdown();
+};
+
+onBeforeUnmount(resetShutdownConfirm);
 </script>

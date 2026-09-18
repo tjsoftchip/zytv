@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { loggerService } from '@logger';
+import { isLinux } from '@main/utils/systemInfo';
 import { LOG_MODULE } from '@shared/config/logger';
 
 const logger = loggerService.withContext(LOG_MODULE.APP_SERVICE);
@@ -30,6 +31,11 @@ export interface IMpvPlayOptions {
   wid?: number;
   /** 直播流：关闭 keep-open，流中断即退出并上报 running:false */
   isLive?: boolean;
+  /**
+   * 热切换：进程存活时 loadfile replace 原地换 URL（不杀进程不重建窗口）。
+   * 直播换台用——与内置播放器"不关播放器直接切台"体验一致。
+   */
+  hot?: boolean;
 }
 
 /** 引用安全：与 CALL_PLAYER 同款规则（headers 值可能含空格/引号） */
@@ -63,9 +69,17 @@ export function buildMpvArgs(
     '--network-timeout=15',
     '--cache=yes',
     // 优先硬件解码：auto-safe 只在驱动确信可用时启用（VAAPI/VDPAU/NVDEC…），
-    // 失败自动回退软解，不需要按平台探测
-    '--hwdec=auto-safe',
+    // 失败自动回退软解，不需要按平台探测。
+    // Linux 上 v4l2_request（RK3399 hantro-vpu）等驱动不支持零拷贝导出
+    // （mpv 报 "DR failed - disabling" 回退软解），需用 copy 模式：
+    // 硬解后拷回内存，VPU 真实参与解码（VPU 中断实测增长）。x86 VAAPI 同样可用。
+    `--hwdec=${isLinux ? 'vaapi-copy,auto-safe' : 'auto-safe'}`,
   ];
+
+  // 独立窗口模式（非 --wid 内嵌）：默认最大化启动
+  if (opts.wid === undefined) {
+    args.push('--window-maximized=yes');
+  }
 
   // 内嵌播放：渲染进指定 X11 窗口，不再弹独立窗口；同时不抢焦点，
   // 保证遥控/键盘事件仍落在 Electron 主窗口（TV 遥控键路由的前提）
@@ -110,6 +124,14 @@ export interface IMpvStatus {
   embedded: boolean;
   /** 会话结束时置位：mpv end-file reason=quit/stop（用户主动 q/关窗），渲染层据此不自动换源重开 */
   userClosed?: boolean;
+  /**
+   * 独立窗口按键回传（input.conf script-message zyfun-key）：
+   * up/down/volume-up/volume-down/mute——mpv 窗口持焦点时 Electron 收不到按键，
+   * 经此回传渲染层走与内置播放器一致的语义处理（换台/换集/音量）。
+   */
+  key?: string;
+  /** 独立窗口数字键回传（zyfun-digit）：'0'-'9'，直播数字选台用 */
+  digit?: string;
 }
 
 /** mpv track-list 中的一条轨道（KTV 视频源：伴音/原声切换 + 内嵌字幕开关） */
@@ -143,6 +165,8 @@ interface IMpvCommandResponse {
   event?: string;
   /** end-file 原因：quit/stop=用户主动退出；eof/error/redirect=流结束或异常 */
   reason?: string;
+  /** client-message 事件参数（input.conf script-message zyfun-key/zyfun-digit） */
+  args?: unknown[];
 }
 
 /**
@@ -170,6 +194,9 @@ class MpvPlayerService {
   private userClosed = false;
   /** SIGTERM 宽限期兜底定时器：mpv 卡死（如 video 切换中 EGL 抖动）不响应 TERM 时强杀 */
   private killTimer: NodeJS.Timeout | null = null;
+  /** 独立窗口按键回传缓存（client-message → 下一次 pollStatus 随状态广播） */
+  private pendingKey = '';
+  private pendingDigit = '';
   /** video 属性最新目标态（null=未知）：去重快速 videoOff/videoOn 风暴 */
   private videoState: boolean | null = null;
   /** video 命令串行队列：进行中时后续请求合并为"按最新目标态执行一次" */
@@ -205,6 +232,30 @@ class MpvPlayerService {
    */
   public async play(url: string, headers?: Record<string, any>, opts: IMpvPlayOptions = {}): Promise<boolean> {
     if (!url) return false;
+    // 热切换（直播换台）：进程存活且不在内嵌/独立窗口差异态时，loadfile replace
+    // 原地换 URL——不杀进程、不重建窗口、不闪屏，与内置播放器切台体验一致。
+    // 失败（进程已死/命令超时）回退完整重启路径。
+    if (opts.hot && this.proc && this.socket && this.lastStatus.embedded === (opts.wid !== undefined)) {
+      try {
+        const headerArgs = Object.entries(headers ?? {})
+          .filter(([k, v]) => !!k && typeof v === 'string' && v !== '')
+          .map(([k, v]) => `--http-header-fields=${quoteHeader(`${k}: ${v}`)}`);
+        const loadCommand: Array<string | number | boolean | null | Record<string, unknown>> = [
+          'loadfile',
+          url,
+          'replace',
+        ];
+        // 每源独立的 Referer/UA 等请求头经 options.http_header_fields 随 loadfile 注入
+        if (headerArgs.length) loadCommand.push(null, { http_header_fields: headerArgs });
+        await this.sendCommand(loadCommand);
+        // 清掉上一会话的用户关闭标记（换台视为新会话）
+        this.userClosed = false;
+        logger.info(`[MpvPlayer] hot-switch loaded: ${url.slice(0, 120)}`);
+        return true;
+      } catch (error) {
+        logger.warn(`[MpvPlayer] hot-switch failed, full restart: ${(error as Error).message}`);
+      }
+    }
     // 内部重启：静默清理，不广播 running:false——避免渲染层把"换集重启"误判为"会话结束"
     // （旧实现 play() 内先调 stop() 会推 running:false，TV 端 mpvActive 被立刻清掉导致遥控键路由失效）
     this.reset(false);
@@ -213,13 +264,28 @@ class MpvPlayerService {
 
     const mpvPath = this.locateMpv();
     this.socketPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`);
-    // 附加键位绑定：ESC→quit。mpv 默认键位只有 q 退出（ESC 未绑定），独立窗口
-    // 模式下键盘/蓝牙遥控的 ESC 直接落在 mpv 窗口上，不绑定则"返回键"无反应；
-    // 与 q 完全等价（end-file reason=quit → userClosed）。--input-conf 是附加
-    // （非 --input-default-bindings=no 的替换），mpv 自带快捷键全部保留。
+    // 附加键位绑定：退出 + 遥控键回传。mpv 默认键位只有 q 退出（ESC 未绑定），
+    // 独立窗口模式下键盘/蓝牙遥控的按键直接落在 mpv 窗口上，Electron 收不到——
+    // 需要与内置播放器对齐的键位经 script-message 回传渲染层（zyfun-key/zyfun-digit）：
+    //   退出：ESC / BS（Backspace，TV 返回键）/ XF86Back（部分遥控返回键）
+    //   回传：UP/DOWN（直播换台、影视上下集）、XF86Audio*（音量/静音）、数字键（选台）
+    // LEFT/RIGHT/SPACE 等保留 mpv 原生键位（快进快退/暂停），无需回传。
+    // 均与 q 等价（end-file reason=quit → userClosed）。--input-conf 是附加
+    // （非 --input-default-bindings=no 的替换），mpv 其余自带快捷键全部保留。
     this.inputConfPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}-input.conf`);
     try {
-      writeFileSync(this.inputConfPath, 'ESC quit\n', 'utf8');
+      const inputConf = [
+        'ESC quit',
+        'BS quit',
+        'XF86Back quit',
+        'UP script-message zyfun-key up',
+        'DOWN script-message zyfun-key down',
+        'XF86AudioRaiseVolume script-message zyfun-key volume-up',
+        'XF86AudioLowerVolume script-message zyfun-key volume-down',
+        'XF86AudioMute script-message zyfun-key mute',
+        ...Array.from({ length: 10 }, (_, i) => `${i} script-message zyfun-digit ${i}`),
+      ].join('\n');
+      writeFileSync(this.inputConfPath, `${inputConf}\n`, 'utf8');
     } catch (error) {
       logger.warn(`[MpvPlayer] write input-conf failed: ${(error as Error).message}`);
       this.inputConfPath = '';
@@ -362,6 +428,16 @@ class MpvPlayerService {
         if (msg.event === 'end-file' && (msg.reason === 'quit' || msg.reason === 'stop')) {
           this.userClosed = true;
         }
+        // 独立窗口按键回传（input.conf script-message）：随下一次状态轮询广播给渲染层
+        if (msg.event === 'client-message') {
+          const args = (msg.args as unknown[] | undefined) ?? [];
+          const names = args.map((a) => String(a));
+          if (names[0] === 'zyfun-key' && names[1]) {
+            this.pendingKey = names[1];
+          } else if (names[0] === 'zyfun-digit' && names[1]) {
+            this.pendingDigit = names[1];
+          }
+        }
         if (msg.request_id !== undefined) {
           const waiter = this.pending.get(msg.request_id);
           if (waiter) {
@@ -379,8 +455,10 @@ class MpvPlayerService {
 
   // mpv JSON IPC 的 command 元素是 mpv_node（任意 JSON 值）：
   // 数值/布尔属性（volume/mute/video/aid/sid…）必须传原生类型，传字符串报
-  // unsupported format for accessing property
-  private sendCommand(command: Array<string | number | boolean | null>): Promise<IMpvCommandResponse> {
+  // unsupported format for accessing property；loadfile 的 options 则是嵌套对象
+  private sendCommand(
+    command: Array<string | number | boolean | null | Record<string, unknown>>,
+  ): Promise<IMpvCommandResponse> {
     return new Promise((resolve, reject) => {
       if (!this.socket) return reject(new Error('mpv not connected'));
       const id = ++this.requestSeq;
@@ -507,7 +585,19 @@ class MpvPlayerService {
         // 轮询只刷新播放进度，内嵌态保持 play() 时设定的值
         embedded: this.lastStatus.embedded,
       };
+      // 独立窗口按键/数字键回传：随本次状态广播透出（消费后即清，避免重复触发）
+      if (this.pendingKey) {
+        this.lastStatus.key = this.pendingKey;
+        this.pendingKey = '';
+      }
+      if (this.pendingDigit) {
+        this.lastStatus.digit = this.pendingDigit;
+        this.pendingDigit = '';
+      }
       this.emitStatus();
+      // 广播后立即摘除一次性字段（key/digit 只对当次广播有效）
+      delete this.lastStatus.key;
+      delete this.lastStatus.digit;
     } catch {
       /* 轮询失败忽略 */
     }
@@ -540,6 +630,8 @@ class MpvPlayerService {
    */
   private reset(emit: boolean): void {
     this.stopPolling();
+    this.pendingKey = '';
+    this.pendingDigit = '';
     if (this.socket) {
       try {
         this.socket.destroy();

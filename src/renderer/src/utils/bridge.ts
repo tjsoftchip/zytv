@@ -113,6 +113,12 @@ export const bridge = {
     return Promise.resolve();
   },
 
+  /** 系统关机（TV 模式电源按钮；Web 模式 no-op） */
+  systemShutdown(): Promise<boolean> {
+    if (isElectron) return ipcInvoke(IPC_CHANNEL.SYSTEM_SHUTDOWN);
+    return Promise.resolve(false);
+  },
+
   /** 打开播放器窗口 */
   openPlayerWindow(): Promise<void> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.WINDOW_PLAYER);

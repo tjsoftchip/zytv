@@ -239,6 +239,18 @@ body.tv-mode .tv-subtitle {
   font-size: 28px;
 }
 
+/* 侧边栏关机项：危险色，待确认态高亮提示 */
+.tv-nav-item.is-danger {
+  color: var(--tv-text-secondary);
+  border-left-color: transparent;
+}
+
+.tv-nav-item.is-danger.is-confirming {
+  color: var(--td-error-color, #d54941);
+  background: color-mix(in srgb, var(--td-error-color, #d54941) 16%, transparent);
+  border-left-color: var(--td-error-color, #d54941);
+}
+
 .tv-sidebar__foot {
   margin-top: auto;
   padding: var(--tv-spacing-sm) var(--tv-spacing-md);

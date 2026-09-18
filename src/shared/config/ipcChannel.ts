@@ -111,6 +111,8 @@ export enum IPC_CHANNEL {
   // system
   SYSTEM_ARCH = 'system:arch',
   SYSTEM_PLATFORM = 'system:platform',
+  /** 系统关机（TV 模式电源按钮） */
+  SYSTEM_SHUTDOWN = 'system:shutdown',
 
   // update
   UPDATE_AVAILABLE = 'update:available',

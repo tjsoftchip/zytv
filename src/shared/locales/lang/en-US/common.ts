@@ -32,6 +32,8 @@ export default {
   playbackRate: 'Speed',
   featureFilm: 'Feature',
   tvRemoteHint: 'Remote · OK to confirm / Back to exit',
+  shutdown: 'Power Off',
+  shutdownConfirm: 'Shut down the system now?',
   cast: 'Cast',
   castSearching: 'Searching LAN devices…',
   castNoDevice: 'No DLNA device found',
