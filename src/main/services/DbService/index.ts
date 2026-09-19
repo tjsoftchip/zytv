@@ -5,13 +5,14 @@ import { loggerService } from '@logger';
 import type { IStoreKey } from '@main/services/ConfigManager';
 import { configManager, STORE_KEYS } from '@main/services/ConfigManager';
 import { ICloudStorage, WebdavStorage } from '@main/services/StorageService';
-import { fileDelete } from '@main/utils/file';
+import { fileDelete, pathExist, readFile, saveFile } from '@main/utils/file';
 import { APP_DATABASE_PATH } from '@main/utils/path';
 import { LOG_MODULE } from '@shared/config/logger';
 import type { ISetting, ISettingKey } from '@shared/config/tblSetting';
 import { settingList } from '@shared/config/tblSetting';
 import { isArrayEmpty, isObjectEmpty } from '@shared/modules/validate';
 import type { IClient, IConfig, IMigrations, IModels, IOrm, ITableName } from '@shared/types/db';
+import { randomUUID } from '@zy/crypto';
 import type { FSWatcher } from 'chokidar';
 import chokidar from 'chokidar';
 import { eq } from 'drizzle-orm';
@@ -20,6 +21,7 @@ import JSON5 from 'json5';
 import semver from 'semver';
 
 import operater from './crud';
+import { mergeHistoryLists } from './historySync';
 import { initMigrate, latestVersion, updateMigrate } from './migrations';
 import { schemas, tableNames } from './schemas';
 
@@ -28,6 +30,8 @@ const logger = loggerService.withContext(LOG_MODULE.DATABASE);
 export class DbService {
   private static instance: DbService | null = null;
   private dbURI: string = '';
+  /** 设备 id 持久化文件路径（userData/database/sync-device-id，不参与云同步） */
+  private deviceIdPath: string = '';
   private client: IClient | null = null;
   private orm: IOrm | null = null;
   private watcher: FSWatcher | null = null;
@@ -35,6 +39,7 @@ export class DbService {
 
   private constructor() {
     this.dbURI = `file:${join(APP_DATABASE_PATH, 'data.db')}`;
+    this.deviceIdPath = join(APP_DATABASE_PATH, 'sync-device-id');
   }
 
   public static getInstance(): DbService {
@@ -109,6 +114,88 @@ export class DbService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * 本机设备 id（多设备进度同步身份标识）。
+   * 存 userData/sync-device-id 文件——不落 tbl_setting：tbl_setting 会经全量
+   * cloudBackup/Resume 在设备间覆盖，放那里会互相污染设备身份。
+   * 文件损坏时重新生成（旧 id 失效仅影响 deviceId 冲突判定精度，不影响数据）。
+   */
+  public async getDeviceId(): Promise<string> {
+    try {
+      if (await pathExist(this.deviceIdPath)) {
+        const existing = (await readFile(this.deviceIdPath)).trim();
+        if (existing) return existing;
+      }
+      const id = randomUUID();
+      await saveFile(this.deviceIdPath, id);
+      return id;
+    } catch (error) {
+      logger.warn(`Failed to get device id: ${(error as Error).message}`);
+      return randomUUID();
+    }
+  }
+
+  /** 依据 cloud 设置构造存储客户端（webdav/icloud），未配置类型返回 null */
+  private async createSyncStorage(): Promise<WebdavStorage | ICloudStorage | null> {
+    const cloudConf = await this.setting.getValue('cloud');
+    if (!cloudConf) return null;
+    const { type, ...options } = cloudConf;
+    if (type === 'webdav') {
+      const webdav = new WebdavStorage();
+      await webdav.initClient(options);
+      return webdav;
+    }
+    if (type === 'icloud') {
+      return new ICloudStorage();
+    }
+    return null;
+  }
+
+  /**
+   * 拉取合并（pull）：下载云端 history.json，按业务身份键与本地双向合并，
+   * 胜出方写回本地库，合并结果整体回传云端。云端无文件时等价于首次 push。
+   */
+  public async cloudSyncPull(): Promise<boolean> {
+    try {
+      const storage = await this.createSyncStorage();
+      if (!storage) return false;
+
+      const local = await this.history.all();
+      let remote: IModels['history'][] = [];
+      try {
+        const text = await storage.getFileContents('history.json');
+        remote = JSON5.parse(text as string);
+        if (!Array.isArray(remote)) remote = [];
+      } catch {
+        // 云端尚无 history.json：首次同步，全量上传
+      }
+
+      const { merged, localUpdates, localRemoveIds } = mergeHistoryLists(local, remote);
+
+      if (localRemoveIds.length) await this.history.remove(localRemoveIds);
+      if (localUpdates.length) await this.history.upsertSynced(localUpdates);
+
+      const deviceId = await this.getDeviceId();
+      const stamped = merged.map((doc) => ({ ...doc, deviceId: doc.deviceId || deviceId }));
+      await storage.putFileContents('history.json', JSON.stringify(stamped));
+      logger.info(
+        `History sync pull done: merged=${merged.length} updated=${localUpdates.length} removed=${localRemoveIds.length}`,
+      );
+      return true;
+    } catch (error) {
+      logger.error(`History sync pull failed: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  /**
+   * 推送合并（push）：先拉取合并一次（保证不覆盖他端新进度），再把合并结果上传。
+   * 与 pull 的区别仅在调用语义（播放落库后的 debounce 触发点）；实现同为双向合并。
+   */
+  public async cloudSyncPush(): Promise<boolean> {
+    return this.cloudSyncPull();
   }
 
   private startWatcher(): void {
