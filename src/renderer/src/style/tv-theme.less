@@ -339,6 +339,100 @@ body.tv-mode .tv-subtitle {
 }
 
 /**
+ * TV 小窗播放器（TvLayout 右下角）：Player 页最小化的会话续播
+ */
+.tv-mini-player {
+  position: fixed;
+  right: var(--tv-spacing-md);
+  bottom: var(--tv-spacing-md);
+  width: 320px;
+  z-index: 90;
+  border-radius: var(--tv-poster-radius);
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--tv-border, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+
+  &__video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: #000;
+  }
+
+  &__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--tv-spacing-xs);
+    padding: var(--tv-spacing-xs) var(--tv-spacing-sm);
+    font-size: 14px;
+    color: var(--tv-text-primary);
+    background: color-mix(in srgb, var(--tv-bg-secondary, #1a1a1a) 92%, transparent);
+
+    .t-icon {
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+  }
+
+  &__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__ep {
+    flex-shrink: 0;
+    color: var(--tv-text-secondary);
+  }
+
+  &__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 2px;
+    border-radius: 4px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+  }
+
+  &:focus-visible,
+  &.is-focused {
+    outline: 2px solid var(--td-brand-color, #6c5ce7);
+  }
+}
+
+/**
+ * 儿童模式锁屏遮罩：每日观看上限用尽时全屏锁定
+ */
+.tv-parental-lock {
+  z-index: 200;
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--tv-spacing-md);
+    padding: var(--tv-spacing-xl);
+    border-radius: var(--tv-poster-radius);
+    background: color-mix(in srgb, var(--tv-bg-secondary, #1a1a1a) 94%, transparent);
+  }
+
+  &__icon {
+    font-size: 56px;
+    color: var(--td-brand-color, #6c5ce7);
+  }
+
+  &__desc {
+    color: var(--tv-text-secondary);
+    font-size: 18px;
+  }
+}
+
+/**
  * 海报卡片网格（视频列表）
  */
 .tv-poster-grid {

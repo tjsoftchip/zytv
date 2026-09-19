@@ -19,6 +19,16 @@
         <t-icon name="desktop" />
         <span>{{ t('nav.desktop') }}</span>
       </div>
+      <!-- 儿童模式快捷开关：开启直达（家长先设好 PIN），退出需 PIN 校验 -->
+      <div
+        v-focusable="{ id: 'nav-kids' }"
+        class="tv-nav-item"
+        :class="[{ 'is-active': kidsMode }]"
+        @click="toggleKidsMode"
+      >
+        <t-icon :name="kidsMode ? 'shield' : 'shield-transparent'" />
+        <span>{{ t('pages.setting.tv.parental.enabled') }}</span>
+      </div>
       <!-- 系统关机：两步确认防误触（与 History 清空一致的交互模式） -->
       <div
         v-focusable="{ id: 'nav-shutdown' }"
@@ -34,14 +44,36 @@
     <main class="tv-content">
       <router-view />
     </main>
+
+    <!-- 小窗播放器：Player 页最小化的会话（播放页自身不显示） -->
+    <tv-mini-player v-if="route.path !== '/tv/player'" />
+
+    <!-- 儿童模式锁屏遮罩：每日观看上限用尽时全屏锁定（PIN 解锁） -->
+    <tv-parental-lock />
+
+    <!-- 儿童模式退出 PIN 软键盘 -->
+    <tv-soft-keyboard
+      v-model:visible="kidsPinVisible"
+      mode="number"
+      :initial="kidsPin"
+      :suggest="false"
+      @input="kidsPin = $event"
+      @confirm="onKidsPinConfirm"
+    />
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { MessagePlugin } from 'tdesign-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+import { fetchParentalStatus, setParentalEnabled, verifyParentalPin } from '@/api/moment';
 import { bridge } from '@/utils/bridge';
+
+import TvMiniPlayer from './components/TvMiniPlayer.vue';
+import TvParentalLock from './components/TvParentalLock.vue';
+import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -124,5 +156,62 @@ const onShutdownClick = (): void => {
   void bridge.systemShutdown();
 };
 
-onBeforeUnmount(resetShutdownConfirm);
+/** 儿童模式快捷开关状态（60s 轮询同步，设置页改动后侧边栏随之刷新） */
+const kidsMode = ref(false);
+let kidsPollTimer: number | undefined;
+const refreshKidsMode = async (): Promise<void> => {
+  try {
+    const resp = await fetchParentalStatus();
+    kidsMode.value = !!resp?.data?.enabled;
+  } catch {
+    kidsMode.value = false;
+  }
+};
+
+const toggleKidsMode = async (): Promise<void> => {
+  if (!kidsMode.value) {
+    // 开启直达（未设 PIN 时接口返回失败并提示）
+    const resp = await setParentalEnabled(true);
+    if (!resp?.success) {
+      MessagePlugin.warning(t('pages.setting.tv.parental.pinRequired'));
+      return;
+    }
+    kidsMode.value = true;
+    MessagePlugin.success(t('common.success'));
+    return;
+  }
+  // 退出需 PIN 校验：弹软键盘输 PIN
+  kidsPinVisible.value = true;
+};
+
+const kidsPinVisible = ref(false);
+const kidsPin = ref('');
+const onKidsPinConfirm = async (value: string): Promise<void> => {
+  kidsPinVisible.value = false;
+  const input = String(value).trim();
+  if (!/^\d{4,8}$/.test(input)) return;
+  try {
+    const resp = await verifyParentalPin(input);
+    if (!resp?.success) {
+      MessagePlugin.warning(t('pages.setting.tv.parental.pinWrong'));
+      return;
+    }
+    await setParentalEnabled(false);
+    kidsMode.value = false;
+    MessagePlugin.success(t('common.success'));
+  } catch (error) {
+    MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+  }
+};
+
+onMounted(() => {
+  void refreshKidsMode();
+  // 60s 轮询：设置页改动后侧边栏开关随之同步
+  kidsPollTimer = window.setInterval(() => void refreshKidsMode(), 60_000);
+});
+
+onBeforeUnmount(() => {
+  resetShutdownConfirm();
+  if (kidsPollTimer !== undefined) window.clearInterval(kidsPollTimer);
+});
 </script>

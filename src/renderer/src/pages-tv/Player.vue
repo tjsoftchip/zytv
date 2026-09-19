@@ -11,6 +11,10 @@
       <div v-focusable="{ id: 'btn-exit' }" class="tv-page-btn" @click="goBack">
         <t-icon name="chevron-left" />
       </div>
+      <!-- 最小化到小窗（仅内置播放器；mpv 会话隐藏） -->
+      <div v-if="!mpvActive" v-focusable="{ id: 'btn-mini' }" class="tv-page-btn" @click="minimizeToMini">
+        <t-icon name="picture-in-picture" />
+      </div>
     </div>
 
     <div class="tv-player__controlbar" :class="[{ 'is-show': controlsVisible }]">
@@ -310,6 +314,7 @@ import type { IMultiPlayerOptions, MultiPlayerInstance } from '@/components/mult
 import { MultiPlayer } from '@/components/multi-player';
 import { useHistory } from '@/hooks/useHistory';
 import { getTvStore } from '@/store';
+import { getMiniPlayerStore } from '@/store/modules/miniPlayer';
 import { buildCatchupUrl } from '@/tv/catchup';
 import type { TvKeyEvent } from '@/tv/keymap';
 import { defaultTvKeyHandler, focusTo, setTvKeyHandler } from '@/tv/keymap';
@@ -326,6 +331,7 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const tvStore = getTvStore();
+const miniPlayerStore = getMiniPlayerStore();
 
 const playerRef = useTemplateRef<MultiPlayerInstance | null>('playerRef');
 
@@ -389,6 +395,8 @@ let mpvFallbackDone = false;
  * 新旧 play() 互相 reset 踩踏（表现为 spawn 后 15ms 即 exited + 换源雪崩）。
  */
 let loadSeq = 0;
+/** 小窗回全屏的续播起点（onMounted 消费 mini 会话时写入，loadEpisode 一次性读取后清零） */
+let miniResumeAt = 0;
 /** 直播数字选台：连按数字累积（如 5→52），2 秒无输入即按累积值换台 */
 let digitBuffer = '';
 let digitTimer: number | undefined;
@@ -1377,6 +1385,23 @@ const goBack = (): void => {
   router.back();
 };
 
+/** 最小化到小窗：仅内置播放器（mpv 独立窗口/X11 --wid 限制不支持）。
+ * 把会话 + 已解析直链 + 当前进度快照进 miniPlayer store，
+ * 销毁本地播放器后返回——TvLayout 右下角 mini 组件从 store 续播。 */
+const minimizeToMini = (): void => {
+  if (mpvActive.value || !lastResolved?.url || !session.value) return;
+  miniPlayerStore.set({
+    session: { ...session.value },
+    url: lastResolved.url,
+    headers: lastResolved.headers,
+    startAt: currentTime.value || 0,
+    episodeText: episodes.value[episodeIndex.value]?.text || '',
+  });
+  savePlayHistory();
+  player()?.destroy();
+  router.back();
+};
+
 /**
  * 长按快进/快退的连续触发调度（点按跳 10s / 长按滑动预览、松手落点）。
  */
@@ -1667,6 +1692,12 @@ onMounted(async () => {
   // 直播同源频道列表：供播放界面 tvbox 式切换频道
   channels.value = Array.isArray(s.channels) ? s.channels : [];
 
+  // 小窗回全屏：消费 mini 会话的进度（同名会话且进度有效则从该点续播）
+  const mini = miniPlayerStore.consume();
+  if (mini && mini.session.name === s.name && mini.startAt > 1) {
+    miniResumeAt = mini.startAt;
+  }
+
   // M3U 直播源：若频道列表为空且配置了本地 M3U 文件，解析加载
   if (isLive.value && channels.value.length === 0) {
     try {
@@ -1759,7 +1790,10 @@ onMounted(async () => {
     if (siteKeyOf(s.uuid) || s?.local) await getPlayHistory();
   }
 
-  await loadEpisode(episodeIndex.value);
+  // 小窗回全屏：mini 进度优先于历史续播点（一次性消费，避免下次进入再触发）
+  const resumeFrom = miniResumeAt > 1 ? miniResumeAt : undefined;
+  miniResumeAt = 0;
+  await loadEpisode(episodeIndex.value, resumeFrom);
   showControls();
   requestAnimationFrame(() => {
     focusTo('ctrl-play');
