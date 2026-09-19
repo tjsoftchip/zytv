@@ -39,6 +39,9 @@ import {
   pageSchema,
   readinessSchema,
   scanSchema,
+  scoreAddSchema,
+  scoreBySongSchema,
+  scoreRankSchema,
   shiftSchema,
   songSchema,
   statusSchema,
@@ -578,6 +581,61 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
             transcript: resultTranscript,
           },
         });
+      } catch (error) {
+        fastify.log.error(error);
+        return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
+      }
+    },
+  );
+
+  // POST /api/v1/ktv/score —— 演唱结束提交最终分（排行/VS 数据源）
+  fastify.post<{
+    Body: { songHash: string; songTitle?: string; singer?: string; score: number; mode?: 'solo' | 'duet' };
+  }>(`/${API_PREFIX}/score`, { schema: scoreAddSchema }, async (req, reply) => {
+    try {
+      const { songHash, songTitle = '', singer = '', score, mode = 'solo' } = req.body;
+      const dbRes = await dbService.ktvScores.add({ songHash, songTitle, singer, score, mode } as never);
+      return reply.code(200).send({ code: 0, msg: 'ok', data: dbRes[0] ?? null });
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
+    }
+  });
+
+  // GET /api/v1/ktv/score/rank —— 排行榜（today/week/all + 关键词）
+  fastify.get<{ Querystring: { range?: 'today' | 'week' | 'all'; kw?: string; limit?: number } }>(
+    `/${API_PREFIX}/score/rank`,
+    { schema: scoreRankSchema },
+    async (req, reply) => {
+      try {
+        const { range = 'all', kw, limit = 50 } = req.query;
+        let since = 0;
+        if (range === 'today') {
+          const d = new Date();
+          d.setHours(0, 0, 0, 0);
+          since = d.getTime();
+        } else if (range === 'week') {
+          since = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        }
+        const list = await dbService.ktvScores.rank(since, kw, limit);
+        return reply.code(200).send({ code: 0, msg: 'ok', data: list });
+      } catch (error) {
+        fastify.log.error(error);
+        return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
+      }
+    },
+  );
+
+  // GET /api/v1/ktv/score/song/:hash —— 同曲历史成绩（VS 对比，按分数降序）
+  fastify.get<{ Params: { hash: string }; Querystring: { singer?: string } }>(
+    `/${API_PREFIX}/score/song/:hash`,
+    { schema: scoreBySongSchema },
+    async (req, reply) => {
+      try {
+        const { hash } = req.params;
+        const { singer } = req.query;
+        const list = await dbService.ktvScores.bySong(hash, singer);
+        return reply.code(200).send({ code: 0, msg: 'ok', data: list });
       } catch (error) {
         fastify.log.error(error);
         return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });

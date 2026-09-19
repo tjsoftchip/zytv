@@ -5,6 +5,8 @@
     <disclaimer-view type="init" />
     <!-- TV 模式：全局音量 OSD（覆盖含 /tv/player 在内的所有独立路由页面） -->
     <tv-volume-osd v-if="isTvMode()" />
+    <!-- TV 模式：KTV 评分 OSD（演唱中实时分 / 结束总分定格） -->
+    <tv-score-osd v-if="isTvMode()" />
   </t-config-provider>
 </template>
 <script setup lang="ts">
@@ -16,6 +18,7 @@ import { onMounted, ref, watch } from 'vue';
 import { fetchSetup } from '@/api/setting';
 import { useLocale } from '@/locales/useLocale';
 import DisclaimerView from '@/pages/Disclaimer.vue';
+import TvScoreOsd from '@/pages-tv/components/TvScoreOsd.vue';
 import TvVolumeOsd from '@/pages-tv/components/TvVolumeOsd.vue';
 import { isTvMode } from '@/router';
 import { usePlayerStore, useSettingStore } from '@/store';

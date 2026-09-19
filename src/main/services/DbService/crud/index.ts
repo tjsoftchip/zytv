@@ -3,6 +3,7 @@ import channel from './channel';
 import history from './history';
 import iptv from './iptv';
 import ktv from './ktv';
+import ktvScore from './ktvScore';
 import media from './media';
 import plugin from './plugin';
 import setting from './setting';
@@ -16,6 +17,7 @@ interface ICrudService {
   history: typeof history;
   iptv: typeof iptv;
   ktv: typeof ktv;
+  ktvScore: typeof ktvScore;
   media: typeof media;
   plugin: typeof plugin;
   setting: typeof setting;
@@ -30,6 +32,7 @@ const crudService: ICrudService = {
   history,
   iptv,
   ktv,
+  ktvScore,
   media,
   plugin,
   setting,

@@ -64,6 +64,11 @@ export const tvRoutes: RouteRecordRaw[] = [
         component: () => import('@/pages-tv/Subscribe.vue'),
       },
       {
+        path: 'score-rank',
+        name: 'TvScoreRank',
+        component: () => import('@/pages-tv/ScoreRank.vue'),
+      },
+      {
         path: 'parse',
         name: 'TvParse',
         component: () => import('@/pages-tv/Parse.vue'),

@@ -36,6 +36,12 @@
         <span>{{ t('pages.ktv.importPlaylist') }}</span>
       </div>
 
+      <!-- 排行榜入口：今日/本周/总榜 + 同曲 VS -->
+      <div v-focusable="{ id: 'btn-score-rank' }" class="tv-chip" @click="router.push('/tv/score-rank')">
+        <t-icon name="chart-bar" />
+        <span>{{ t('pages.ktv.rank') }}</span>
+      </div>
+
       <div
         v-focusable="{ id: 'btn-cancel' }"
         class="tv-chip"

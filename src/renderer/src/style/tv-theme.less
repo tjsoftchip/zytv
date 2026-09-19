@@ -315,6 +315,77 @@ body.tv-mode .tv-subtitle {
   opacity: 0.9;
 }
 
+/**
+ * KTV 评分 OSD（App 根部，与音量 OSD 同位级）：live=实时分 / final=总分定格
+ */
+.tv-score-osd {
+  position: fixed;
+  top: var(--tv-spacing-lg);
+  right: var(--tv-spacing-lg);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  border-radius: var(--tv-poster-radius);
+  background: color-mix(in srgb, var(--tv-bg-secondary, #1a1a1a) 90%, transparent);
+  border: 1px solid var(--tv-border, rgba(255, 255, 255, 0.12));
+
+  &__icon {
+    font-size: 28px;
+    color: var(--td-brand-color, #6c5ce7);
+  }
+
+  &__bar {
+    width: 220px;
+    height: 10px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+
+  &__fill {
+    height: 100%;
+    border-radius: 5px;
+    background: linear-gradient(90deg, var(--td-brand-color, #6c5ce7), var(--td-success-color, #2ba471));
+    transition: width 0.3s ease;
+  }
+
+  &__meta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--tv-spacing-sm);
+    margin-top: 4px;
+  }
+
+  &__num {
+    font-size: 30px;
+    font-weight: 600;
+    color: var(--tv-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__tag {
+    font-size: 15px;
+    color: var(--tv-text-secondary);
+  }
+
+  /* 结束态：总分放大定格 */
+  &.is-final &__num {
+    font-size: 40px;
+  }
+
+  /* 破纪录：金色描边 + 标签高亮 */
+  &.is-record {
+    border-color: var(--td-warning-color, #e37318);
+
+    .tv-score-osd__tag {
+      color: var(--td-warning-color, #e37318);
+      font-weight: 600;
+    }
+  }
+}
+
 .tv-chip--source .t-icon {
   font-size: 24px;
 }

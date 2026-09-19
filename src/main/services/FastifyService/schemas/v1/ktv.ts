@@ -459,3 +459,85 @@ export type GetKtvPageQuery = Static<typeof pageSchema.querystring>;
 export type AnalyzeKtvBody = Static<typeof analyzeSchema.body>;
 export type CancelKtvBody = Static<typeof cancelSchema.body>;
 export type ShiftKtvBody = Static<typeof shiftSchema.body>;
+
+/* ---------- 演唱评分（排行/VS） ---------- */
+
+const ScoreRecordSchema = Type.Object({
+  id: Type.String({ description: 'record id' }),
+  songHash: Type.String({ description: 'song hash' }),
+  songTitle: Type.String({ description: 'song title' }),
+  singer: Type.String({ description: 'performer name (empty = anonymous)' }),
+  score: Type.Number({ description: 'final score (0-100)' }),
+  mode: Type.Union([Type.Literal('solo'), Type.Literal('duet')], { description: 'solo | duet' }),
+  createdAt: Type.Integer({ format: 'int64', description: 'created timestamp' }),
+});
+
+const ScoreAddResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: ScoreRecordSchema,
+  },
+  { description: 'Response schema for score add' },
+);
+
+const ScoreListResponseSchema = Type.Object(
+  {
+    ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+    data: Type.Array(ScoreRecordSchema),
+  },
+  { description: 'Response schema for score list' },
+);
+
+/** 演唱结束提交最终分 */
+export const scoreAddSchema = {
+  tags: [API_PREFIX],
+  summary: 'Add KTV performance score',
+  description: 'Submit final score after a performance (rank/VS data source)',
+  body: Type.Object({
+    songHash: Type.String({ description: 'song hash' }),
+    songTitle: Type.Optional(Type.String({ description: 'song title' })),
+    singer: Type.Optional(Type.String({ description: 'performer name' })),
+    score: Type.Number({ minimum: 0, maximum: 100, description: 'final score' }),
+    mode: Type.Optional(Type.Union([Type.Literal('solo'), Type.Literal('duet')])),
+  }),
+  response: {
+    200: ScoreAddResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+/** 排行榜：range=today|week|all + 可选关键词 */
+export const scoreRankSchema = {
+  tags: [API_PREFIX],
+  summary: 'KTV score rank',
+  description: 'Top scores by time range (today/week/all), optional keyword on song title',
+  querystring: Type.Object({
+    range: Type.Optional(Type.Union([Type.Literal('today'), Type.Literal('week'), Type.Literal('all')])),
+    kw: Type.Optional(Type.String()),
+    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+  }),
+  response: {
+    200: ScoreListResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+/** 同曲 VS：某首歌全部历史成绩（按分数降序） */
+export const scoreBySongSchema = {
+  tags: [API_PREFIX],
+  summary: 'KTV score history of one song',
+  description: 'All scores of a song (VS compare), optional singer filter',
+  querystring: Type.Object({
+    singer: Type.Optional(Type.String()),
+  }),
+  params: Type.Object({
+    hash: Type.String({ description: 'song hash' }),
+  }),
+  response: {
+    200: ScoreListResponseSchema,
+    500: ResponseErrorSchema,
+  },
+};
+
+export type ScoreAddKtvBody = Static<typeof scoreAddSchema.body>;
+export type ScoreRankKtvQuery = Static<typeof scoreRankSchema.querystring>;

@@ -201,3 +201,36 @@ export function fetchParentalStatus() {
     method: 'get',
   });
 }
+
+/** KTV 演唱评分：提交最终分（演唱结束落库） */
+export function addKtvScore(doc: {
+  songHash: string;
+  songTitle?: string;
+  singer?: string;
+  score: number;
+  mode?: 'solo' | 'duet';
+}) {
+  return request.request({
+    url: '/v1/ktv/score',
+    method: 'post',
+    data: doc,
+  });
+}
+
+/** KTV 演唱评分：排行榜（range=today|week|all + 关键词） */
+export function fetchKtvScoreRank(doc?: { range?: 'today' | 'week' | 'all'; kw?: string; limit?: number }) {
+  return request.request({
+    url: '/v1/ktv/score/rank',
+    method: 'get',
+    params: doc,
+  });
+}
+
+/** KTV 演唱评分：同曲历史成绩（VS 对比） */
+export function fetchKtvScoreBySong(hash: string, singer?: string) {
+  return request.request({
+    url: `/v1/ktv/score/song/${hash}`,
+    method: 'get',
+    params: singer ? { singer } : undefined,
+  });
+}

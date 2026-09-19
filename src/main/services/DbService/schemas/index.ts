@@ -12,6 +12,8 @@ import type { IptvModel } from './iptv';
 import { iptv } from './iptv';
 import type { KtvSongModel } from './ktv';
 import { ktvSongs } from './ktv';
+import type { KtvScoreModel } from './ktvScore';
+import { ktvScores } from './ktvScore';
 import type { MediaModel } from './media';
 import { media } from './media';
 import type { PluginModel } from './plugin';
@@ -31,6 +33,7 @@ export const schemas = {
   history,
   iptv,
   ktvSongs,
+  ktvScores,
   media,
   plugin,
   setting,
@@ -51,6 +54,7 @@ export interface Models {
   history: HistoryModel;
   iptv: IptvModel;
   ktvSongs: KtvSongModel;
+  ktvScores: KtvScoreModel;
   media: MediaModel;
   plugin: PluginModel;
   setting: SettingModel;

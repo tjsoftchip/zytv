@@ -560,6 +560,17 @@ export class DbService {
     };
   }
 
+  public get ktvScores() {
+    return {
+      all: () => operater.ktvScore.all(this.orm!, schemas),
+      add: (doc: IModels['ktvScores']) => operater.ktvScore.add(this.orm!, schemas, doc),
+      bySong: (songHash: string, singer?: string) => operater.ktvScore.bySong(this.orm!, schemas, songHash, singer),
+      rank: (since: number = 0, kw?: string, limit: number = 50) =>
+        operater.ktvScore.rank(this.orm!, schemas, since, kw, limit),
+      bestOfSong: (songHash: string) => operater.ktvScore.bestOfSong(this.orm!, schemas, songHash),
+    };
+  }
+
   public get iptv() {
     return {
       all: () => operater.iptv.all(this.orm!, schemas),
