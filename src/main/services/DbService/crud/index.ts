@@ -8,6 +8,7 @@ import plugin from './plugin';
 import setting from './setting';
 import site from './site';
 import star from './star';
+import subscribe from './subscribe';
 
 interface ICrudService {
   analyze: typeof analyze;
@@ -20,6 +21,7 @@ interface ICrudService {
   setting: typeof setting;
   site: typeof site;
   star: typeof star;
+  subscribe: typeof subscribe;
 }
 
 const crudService: ICrudService = {
@@ -33,6 +35,7 @@ const crudService: ICrudService = {
   setting,
   site,
   star,
+  subscribe,
 };
 
 export default crudService;

@@ -22,6 +22,8 @@ import type { SiteModel } from './site';
 import { site } from './site';
 import type { StarModel } from './star';
 import { star } from './star';
+import type { SubscribeModel } from './subscribe';
+import { subscribe } from './subscribe';
 
 export const schemas = {
   analyze,
@@ -34,6 +36,7 @@ export const schemas = {
   setting,
   site,
   star,
+  subscribe,
 } as const;
 
 export const tableNames = Object.keys(schemas) as (keyof Schemas)[];
@@ -53,6 +56,7 @@ export interface Models {
   setting: SettingModel;
   site: SiteModel;
   star: StarModel;
+  subscribe: SubscribeModel;
 }
 
 export type AppTransaction<TMode extends 'async' | 'sync' = 'async'> = SQLiteTransaction<

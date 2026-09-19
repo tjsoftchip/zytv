@@ -20,6 +20,10 @@ export const history = sqliteTable('tbl_history', {
   duration: real('duration').default(0),
   skipTimeInEnd: real('skipTimeInEnd').default(0),
   skipTimeInStart: real('skipTimeInStart').default(0),
+  /** 产生该记录的设备名（多设备进度同步冲突判定用；'' = 旧记录/未知来源） */
+  deviceId: text('deviceId').default('').notNull(),
+  /** 同步版本（Lamport 时间戳）：增量同步排序与冲突判定 */
+  syncVersion: integer('syncVersion').default(0).notNull(),
   createdAt: integer('createdAt', { mode: 'number' })
     .default(sql`(strftime('%s', 'now') * 1000)`)
     .notNull(),

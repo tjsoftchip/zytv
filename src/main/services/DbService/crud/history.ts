@@ -1,7 +1,7 @@
 import { isArray, isArrayEmpty } from '@shared/modules/validate';
 import type { IModels, IOrm, ISchemas } from '@shared/types/db';
 import type { SQLWrapper } from 'drizzle-orm';
-import { and, count, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, like, max, sql } from 'drizzle-orm';
 
 export default {
   // Retrieves all records
@@ -108,5 +108,45 @@ export default {
     const total = countQuery[0]?.count || 0;
 
     return { list, total };
+  },
+
+  // 多设备同步：取出 syncVersion 大于指定版本的全部记录（增量 pull）
+  async sinceVersion(orm: IOrm, schemas: ISchemas, version: number) {
+    return orm.select().from(schemas.history).where(gt(schemas.history.syncVersion, version));
+  },
+
+  // 多设备同步：当前最大 syncVersion（下次增量 pull 的游标）
+  async maxSyncVersion(orm: IOrm, schemas: ISchemas) {
+    const [res] = await orm.select({ max: max(schemas.history.syncVersion) }).from(schemas.history);
+    return res?.max ?? 0;
+  },
+
+  // 多设备同步：按 id 幂等写入远端记录（存在则整体覆盖，含 deviceId/syncVersion）
+  async upsertSynced(orm: IOrm, schemas: ISchemas, docs: Array<IModels['history']>) {
+    if (isArrayEmpty(docs)) return [];
+    return orm
+      .insert(schemas.history)
+      .values(docs)
+      .onConflictDoUpdate({
+        target: schemas.history.id,
+        set: {
+          type: sql`excluded.type`,
+          relateId: sql`excluded.relateId`,
+          siteSource: sql`excluded.siteSource`,
+          playEnd: sql`excluded.playEnd`,
+          videoId: sql`excluded.videoId`,
+          videoImage: sql`excluded.videoImage`,
+          videoName: sql`excluded.videoName`,
+          videoIndex: sql`excluded.videoIndex`,
+          watchTime: sql`excluded.watchTime`,
+          duration: sql`excluded.duration`,
+          skipTimeInEnd: sql`excluded.skipTimeInEnd`,
+          skipTimeInStart: sql`excluded.skipTimeInStart`,
+          deviceId: sql`excluded.deviceId`,
+          syncVersion: sql`excluded.syncVersion`,
+          updatedAt: sql`excluded.updatedAt`,
+        },
+      })
+      .returning();
   },
 };
