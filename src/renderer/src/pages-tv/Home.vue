@@ -17,6 +17,12 @@
         <t-icon name="close" />
         <span>{{ t('common.clear') }}</span>
       </div>
+
+      <!-- 儿童模式状态徽标：开启时展示（不可聚焦，纯状态提示；开关在侧边栏/设置页） -->
+      <div v-if="kidsMode" class="tv-chip tv-chip--kids" aria-label="kids-mode-on">
+        <t-icon name="shield" />
+        <span>{{ t('pages.setting.tv.parental.enabled') }}</span>
+      </div>
     </div>
 
     <!-- 追剧更新横幅：有更新的订阅数 > 0 时展示，点击进订阅管理 -->
@@ -112,7 +118,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import { fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
-import { fetchSubscribeUpdatesCount } from '@/api/moment';
+import { fetchParentalStatus, fetchSubscribeUpdatesCount } from '@/api/moment';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import { searchCandidates, seedPinyinNames } from '@/tv/pinyin';
@@ -256,7 +262,19 @@ onMounted(async () => {
   await tvStore.ensureSites();
   await load();
   loadSubscribeUpdates();
+  loadKidsMode();
 });
+
+/** 儿童模式状态徽标（静默失败不显示；开关在侧边栏/设置页，此处纯展示） */
+const kidsMode = ref(false);
+const loadKidsMode = async (): Promise<void> => {
+  try {
+    const resp = await fetchParentalStatus();
+    kidsMode.value = !!resp?.data?.enabled;
+  } catch {
+    kidsMode.value = false;
+  }
+};
 
 /** 追剧更新横幅：有更新的订阅条数（静默失败不干扰首页） */
 const subscribeUpdates = ref(0);
