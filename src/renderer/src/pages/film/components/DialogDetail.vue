@@ -49,6 +49,14 @@
                 <heart-icon v-else class="icon" />
               </div>
             </div>
+            <t-tooltip :content="subscribed ? $t('common.subscribed') : $t('common.subscribe')">
+              <div class="add-box" @click="toggleSubscribe">
+                <div class="add" :class="[{ 'is-subscribed': subscribed }]">
+                  <bell-filled-icon v-if="subscribed" class="icon" />
+                  <bell-icon v-else class="icon" />
+                </div>
+              </div>
+            </t-tooltip>
           </div>
         </div>
         <div class="plist-listbox">
@@ -118,6 +126,8 @@ import { isArrayEmpty, isHttp, isNil, isObject, isObjectEmpty, isPositiveFiniteN
 import type { ICmsInfo, ICmsInfoEpisode } from '@shared/types/cms';
 import type { IModels } from '@shared/types/db';
 import {
+  BellFilledIcon,
+  BellIcon,
   ChevronDownIcon,
   HeartFilledIcon,
   HeartIcon,
@@ -129,6 +139,7 @@ import type { PropType } from 'vue';
 import { computed, ref, watch } from 'vue';
 
 import { fetchCmsPlay, fetchCmsProxy } from '@/api/film';
+import { addSubscribe, findSubscribe, removeSubscribe } from '@/api/moment';
 import { fetchAnalyzeActive, fetchParse } from '@/api/parse';
 import { setProxy } from '@/api/proxy';
 import { cdpSnifferMedia } from '@/api/system';
@@ -200,6 +211,45 @@ const { starData, getStarData, handleSwitchStar, resetStarData } = useStar({
     videoRemarks: info.vod_remarks,
   }),
 });
+
+/** 追剧订阅态：与收藏同构（siteSource 用站点 key，详情弹窗打开时查询） */
+const subscribed = ref(false);
+
+const getSubscribeData = async () => {
+  const info = infoConf.value;
+  if (!info.vod_id || !extraConf.value.active.key) return;
+  try {
+    const resp = await findSubscribe({ siteSource: extraConf.value.active.key, videoId: info.vod_id });
+    subscribed.value = !!(resp?.data?.id ?? resp?.id);
+  } catch {
+    subscribed.value = false;
+  }
+};
+
+const toggleSubscribe = async () => {
+  const info = infoConf.value;
+  if (!info.vod_id || !extraConf.value.active.key) return;
+  try {
+    if (subscribed.value) {
+      await removeSubscribe({ siteSource: extraConf.value.active.key, videoId: info.vod_id });
+      subscribed.value = false;
+    } else {
+      await addSubscribe({
+        videoId: info.vod_id,
+        siteSource: extraConf.value.active.key,
+        videoName: info.vod_name || null,
+        videoImage: info.vod_pic || null,
+        totalIndex: Object.values(info.vod_episode ?? {}).reduce(
+          (max, list) => Math.max(max, (list as unknown[]).length),
+          0,
+        ),
+      });
+      subscribed.value = true;
+    }
+  } catch (error) {
+    MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+  }
+};
 
 const { historyData, getHistoryData, saveHistoryData, resetHistoryData } = useHistory({
   source: infoConf,
@@ -467,6 +517,7 @@ const setup = async () => {
   await getAnalyzeConfig();
 
   getStarData();
+  void getSubscribeData();
 };
 
 const defaultConfig = () => {
@@ -477,6 +528,7 @@ const defaultConfig = () => {
 
   resetStarData();
   resetHistoryData();
+  subscribed.value = false;
 
   analyzeConfig.value = { default: {} as IModels['analyze'], list: [] };
 };
@@ -539,6 +591,11 @@ const defaultConfig = () => {
 
           &:hover {
             color: var(--td-text-color-primary);
+          }
+
+          /* 追剧已订阅高亮（与收藏实心红心同区域） */
+          &.is-subscribed {
+            color: var(--td-brand-color);
           }
 
           .icon {

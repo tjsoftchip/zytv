@@ -8,6 +8,11 @@ export default {
     checkUpdate: 'Update',
     isUpdate: 'Updated',
   },
+  subscribe: {
+    title: 'Subscriptions',
+    newEpisodes: '+{n} episodes',
+    progress: 'Watched {0} / {1}',
+  },
   date: {
     today: 'Today',
     week: 'Weekly',

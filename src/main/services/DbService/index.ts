@@ -127,7 +127,7 @@ export class DbService {
   public async getDeviceId(): Promise<string> {
     try {
       if (await pathExist(this.deviceIdPath)) {
-        const existing = (await readFile(this.deviceIdPath)).trim();
+        const existing = ((await readFile(this.deviceIdPath)) as string).trim();
         if (existing) return existing;
       }
       const id = randomUUID();
@@ -256,7 +256,7 @@ export class DbService {
     let lastSyncAt = 0;
     try {
       if (await pathExist(this.syncStatePath)) {
-        const state = JSON5.parse(await readFile(this.syncStatePath));
+        const state = JSON5.parse((await readFile(this.syncStatePath)) as string);
         lastSyncAt = typeof state?.lastSyncAt === 'number' ? state.lastSyncAt : 0;
       }
     } catch {
@@ -429,14 +429,15 @@ export class DbService {
     }
   }
 
-  public subscribe<T>(key: string, callback: (newValue: T) => void) {
+  /** 事件订阅（原 subscribe，为 tbl_subscribe 的 CRUD getter 让位而更名） */
+  public watch<T>(key: string, callback: (newValue: T) => void) {
     if (!this.subscribers.has(key)) {
       this.subscribers.set(key, []);
     }
     this.subscribers.get(key)!.push(callback);
   }
 
-  public unsubscribe<T>(key: string, callback: (newValue: T) => void) {
+  public unwatch<T>(key: string, callback: (newValue: T) => void) {
     const subscribers = this.subscribers.get(key);
     if (subscribers) {
       this.subscribers.set(
@@ -553,6 +554,9 @@ export class DbService {
       clear: () => operater.history.clear(this.orm!, schemas),
       page: (page: number = 1, pageSize: number = 20, kw?: string, type?: IModels['history']['type'][]) =>
         operater.history.page(this.orm!, schemas, page, pageSize, kw, type),
+      sinceVersion: (version: number) => operater.history.sinceVersion(this.orm!, schemas, version),
+      maxSyncVersion: () => operater.history.maxSyncVersion(this.orm!, schemas),
+      upsertSynced: (docs: Array<IModels['history']>) => operater.history.upsertSynced(this.orm!, schemas, docs),
     };
   }
 
@@ -705,6 +709,25 @@ export class DbService {
       clear: () => operater.star.clear(this.orm!, schemas),
       page: (page: number = 1, pageSize: number = 20, kw?: string, type?: IModels['star']['type'][]) =>
         operater.star.page(this.orm!, schemas, page, pageSize, kw, type),
+    };
+  }
+
+  public get subscribe() {
+    return {
+      all: () => operater.subscribe.all(this.orm!, schemas),
+      get: (id: string) => operater.subscribe.get(this.orm!, schemas, id),
+      getByField: (doc: Partial<{ [K in keyof IModels['subscribe']]: any } & { page: number; pageSize: number }>) =>
+        operater.subscribe.getByField(this.orm!, schemas, doc),
+      add: (doc: IModels['subscribe']) => operater.subscribe.add(this.orm!, schemas, doc),
+      addUnique: (doc: Partial<IModels['subscribe']>) => operater.subscribe.addUnique(this.orm!, schemas, doc),
+      update: (ids: string[], doc: Partial<IModels['subscribe']>) =>
+        operater.subscribe.update(this.orm!, schemas, ids, doc),
+      remove: (ids: string[]) => operater.subscribe.remove(this.orm!, schemas, ids),
+      removeByVideo: (siteSource: string, videoId: string) =>
+        operater.subscribe.removeByVideo(this.orm!, schemas, siteSource, videoId),
+      clear: () => operater.subscribe.clear(this.orm!, schemas),
+      page: (page: number = 1, pageSize: number = 20, kw?: string) =>
+        operater.subscribe.page(this.orm!, schemas, page, pageSize, kw),
     };
   }
 }

@@ -8,6 +8,11 @@ export default {
     checkUpdate: '更新',
     isUpdate: '有更新',
   },
+  subscribe: {
+    title: '追剧',
+    newEpisodes: '更新 {n} 集',
+    progress: '已看 {0} / {1} 集',
+  },
   date: {
     today: '今天',
     week: '七天内',

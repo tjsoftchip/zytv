@@ -19,6 +19,18 @@
       </div>
     </div>
 
+    <!-- 追剧更新横幅：有更新的订阅数 > 0 时展示，点击进订阅管理 -->
+    <div
+      v-if="subscribeUpdates > 0"
+      v-focusable="{ id: 'btn-subscribe-updates' }"
+      class="tv-home__subscribe-banner"
+      @click="goSubscribe"
+    >
+      <t-icon name="bell" />
+      <span>{{ t('common.subscribeUpdates', { n: subscribeUpdates }) }}</span>
+      <t-icon name="chevron-right" />
+    </div>
+
     <div v-if="loading" class="tv-empty">{{ t('common.loading') }}</div>
 
     <div v-else-if="!items.length" class="tv-empty">{{ t('common.empty') }}</div>
@@ -100,6 +112,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import { fetchCmsHomeVod, fetchCmsSearch } from '@/api/film';
+import { fetchSubscribeUpdatesCount } from '@/api/moment';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import { searchCandidates, seedPinyinNames } from '@/tv/pinyin';
@@ -242,5 +255,21 @@ watch(
 onMounted(async () => {
   await tvStore.ensureSites();
   await load();
+  loadSubscribeUpdates();
 });
+
+/** 追剧更新横幅：有更新的订阅条数（静默失败不干扰首页） */
+const subscribeUpdates = ref(0);
+const loadSubscribeUpdates = async (): Promise<void> => {
+  try {
+    const resp = await fetchSubscribeUpdatesCount();
+    subscribeUpdates.value = resp?.data?.count ?? 0;
+  } catch {
+    subscribeUpdates.value = 0;
+  }
+};
+
+const goSubscribe = (): void => {
+  router.push('/tv/subscribe');
+};
 </script>

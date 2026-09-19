@@ -96,3 +96,56 @@ export function findStar(doc) {
     params: doc,
   });
 }
+
+/** 追剧订阅：添加（幂等 siteSource+videoId） */
+export function addSubscribe(doc) {
+  return request.request({
+    url: '/v1/moment/subscribe',
+    method: 'post',
+    data: doc,
+  });
+}
+
+/** 追剧订阅：取消（id 数组或 siteSource+videoId） */
+export function removeSubscribe(doc) {
+  return request.request({
+    url: '/v1/moment/subscribe',
+    method: 'delete',
+    data: doc,
+  });
+}
+
+/** 追剧订阅：更新（lastIndex / notifyEnabled） */
+export function putSubscribe(doc) {
+  return request.request({
+    url: '/v1/moment/subscribe',
+    method: 'put',
+    data: doc,
+  });
+}
+
+/** 追剧订阅：分页列表 */
+export function fetchSubscribePage(doc) {
+  return request.request({
+    url: '/v1/moment/subscribe/page',
+    method: 'get',
+    params: doc,
+  });
+}
+
+/** 追剧订阅：是否已订阅（详情页按钮态） */
+export function findSubscribe(doc) {
+  return request.request({
+    url: '/v1/moment/subscribe/find',
+    method: 'get',
+    params: doc,
+  });
+}
+
+/** 追剧订阅：有更新的订阅数（TV 首页横幅） */
+export function fetchSubscribeUpdatesCount() {
+  return request.request({
+    url: '/v1/moment/subscribe/updates/count',
+    method: 'get',
+  });
+}

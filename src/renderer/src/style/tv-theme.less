@@ -312,6 +312,33 @@ body.tv-mode .tv-subtitle {
 }
 
 /**
+ * 追剧更新横幅（TV 首页）：有更新订阅数 > 0 时展示在工具栏下
+ */
+.tv-home__subscribe-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+  padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+  margin-bottom: var(--tv-spacing-md);
+  border-radius: var(--tv-poster-radius);
+  background: color-mix(in srgb, var(--td-brand-color, #6c5ce7) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--td-brand-color, #6c5ce7) 45%, transparent);
+  color: var(--tv-text-primary);
+  cursor: pointer;
+  user-select: none;
+
+  .t-icon {
+    font-size: 24px;
+    color: var(--td-brand-color, #6c5ce7);
+  }
+
+  &:focus-visible,
+  &.is-focused {
+    outline: 2px solid var(--td-brand-color, #6c5ce7);
+  }
+}
+
+/**
  * 海报卡片网格（视频列表）
  */
 .tv-poster-grid {

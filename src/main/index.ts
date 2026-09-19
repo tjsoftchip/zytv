@@ -23,6 +23,7 @@ import { pluginService } from '@main/services/PluginService';
 import { handleProtocolUrl, setupAppImageDeepLink } from '@main/services/ProtocolClient';
 import { proxyManager } from '@main/services/ProxyManager';
 import { remoteControlService } from '@main/services/RemoteControlService';
+import { subscribeService } from '@main/services/SubscribeService';
 import { trayService } from '@main/services/TrayService';
 import { windowService } from '@main/services/WindowService';
 import { isDev, isHeadless, isLinux, isMacOS, isWindows } from '@main/utils/systemInfo';
@@ -389,6 +390,8 @@ const main = async () => {
     await dbService.init();
     // 启动时拉取合并一次云端正进度（cloud.sync 开关控制；不阻塞启动流程）
     void dbService.syncPullIfEnabled();
+    // 追剧订阅定时检测（2h 一轮，延迟 30s 首检）
+    subscribeService.start();
     await proxyManager.configureProxy(configManager.proxy);
     await fastifyService.start();
 

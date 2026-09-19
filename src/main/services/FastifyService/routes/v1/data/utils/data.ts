@@ -486,6 +486,8 @@ const contentToStandard = (config: IDbStore): Partial<IDbStore> => {
               skipTimeInStart: item.skipTimeInStart ?? 0,
               createdAt: isTimestamp(item.createdAt) ? item.createdAt : Date.now(),
               updatedAt: isTimestamp(item.updatedAt) ? item.updatedAt : Date.now(),
+              deviceId: typeof item.deviceId === 'string' ? item.deviceId : '',
+              syncVersion: typeof item.syncVersion === 'number' ? item.syncVersion : 0,
             };
           });
         if (isArray(history) && !isArrayEmpty(history)) data.history = history;

@@ -53,10 +53,10 @@ export default {
   },
 
   // 按 siteSource + videoId 幂等添加订阅（已存在则原样返回，唯一索引兜底）
-  async addUnique(orm: IOrm, schemas: ISchemas, doc: IModels['subscribe']) {
+  async addUnique(orm: IOrm, schemas: ISchemas, doc: Partial<IModels['subscribe']>) {
     return orm
       .insert(schemas.subscribe)
-      .values(doc)
+      .values(doc as IModels['subscribe'])
       .onConflictDoNothing({ target: [schemas.subscribe.siteSource, schemas.subscribe.videoId] })
       .returning();
   },

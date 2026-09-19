@@ -39,6 +39,17 @@
           <t-icon name="sort" />
           <span>{{ reverseOrder ? t('common.reverseOn') : t('common.reverseOff') }}</span>
         </div>
+        <!-- 追剧订阅：CMS 剧集才可订阅（媒体库本地条目无 siteSource 不订阅） -->
+        <div
+          v-if="!libraryEntry && info.vod_id"
+          v-focusable="{ id: 'btn-subscribe' }"
+          class="tv-chip"
+          :class="[{ 'is-active': subscribed }]"
+          @click="toggleSubscribe"
+        >
+          <t-icon :name="subscribed ? 'check-circle' : 'plus'" />
+          <span>{{ subscribed ? t('common.subscribed') : t('common.subscribe') }}</span>
+        </div>
         <div v-focusable="{ id: 'btn-back' }" class="tv-chip" @click="goBack">
           <t-icon name="chevron-left" />
           <span>{{ t('common.back') }}</span>
@@ -93,6 +104,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { fetchCmsDetail, fetchMediaDetail } from '@/api/film';
+import { addSubscribe, findSubscribe, removeSubscribe } from '@/api/moment';
 import { getTvStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
 import type { PlaySessionEpisode } from '@/tv/play';
@@ -122,6 +134,40 @@ const activeGroup = ref(0);
 const resumeKey = ref('');
 
 const vodId = ref('');
+
+/** 追剧订阅态（仅 CMS 剧集；媒体库本地条目不订阅） */
+const subscribed = ref(false);
+
+const refreshSubscribed = async (): Promise<void> => {
+  if (libraryEntry.value || !vodId.value || !detailUuid.value) return;
+  try {
+    const resp = await findSubscribe({ siteSource: detailUuid.value, videoId: vodId.value });
+    subscribed.value = !!(resp?.data?.id ?? resp?.id);
+  } catch {
+    subscribed.value = false;
+  }
+};
+
+const toggleSubscribe = async (): Promise<void> => {
+  if (!vodId.value || !detailUuid.value) return;
+  try {
+    if (subscribed.value) {
+      await removeSubscribe({ siteSource: detailUuid.value, videoId: vodId.value });
+      subscribed.value = false;
+    } else {
+      await addSubscribe({
+        videoId: vodId.value,
+        siteSource: detailUuid.value,
+        videoName: info.value.vod_name || null,
+        videoImage: info.value.vod_pic || null,
+        totalIndex: currentEpisodes.value.length || 0,
+      });
+      subscribed.value = true;
+    }
+  } catch {
+    // 订阅操作失败静默
+  }
+};
 /** 加载详情所用的站点 uuid（与播放会话保持一致；历史进入时站点可能不是当前活跃站点） */
 const detailUuid = ref('');
 /** 媒体库（from=library）本地直链条目：播放会话必须 uuid=''（本地文件不经 CMS play 解析） */
@@ -366,6 +412,7 @@ onMounted(async () => {
     info.value = {};
   }
 
+  void refreshSubscribed();
   requestAnimationFrame(() => {
     focusTo('btn-play');
   });
