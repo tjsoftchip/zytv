@@ -67,6 +67,13 @@ export default {
   colError: 'Error',
   pageTotal: '{total} songs in total',
   openArtifactsDir: 'Open Artifacts Folder',
+  importPlaylist: 'Import Playlist',
+  importPaste: 'Paste Text',
+  importFile: 'Choose File',
+  importEmpty: 'No songs parsed, check the format (one per line: title - artist)',
+  importSummary: 'Matched {0} · Multi {1} · Missed {2}',
+  importMiss: 'Not in library',
+  importEnqueue: 'Enqueue {0}',
   reanalyze: 'Re-analyze',
   reanalyzeConfirm:
     'Clear analysis artifacts of "{title}" (source audio and downloaded lyrics are kept) and re-analyze it. Continue?',

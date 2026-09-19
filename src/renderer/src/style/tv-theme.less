@@ -648,6 +648,40 @@ body.tv-mode .tv-subtitle {
   overflow-y: auto;
 }
 
+/* 歌单导入浮层：匹配结果确认列表 */
+.tv-import-panel {
+  width: min(720px, 86vw);
+}
+
+.tv-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-spacing-sm);
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.tv-import-singer {
+  font-style: normal;
+  color: var(--tv-text-secondary);
+}
+
+.tv-import-group {
+  padding: var(--tv-spacing-xs) var(--tv-spacing-sm);
+  color: var(--tv-text-secondary);
+  font-size: 18px;
+
+  &.is-miss {
+    opacity: 0.75;
+  }
+}
+
+.tv-import-miss {
+  margin-left: var(--tv-spacing-sm);
+  color: var(--td-warning-color, #e37318);
+  font-size: 16px;
+}
+
 .tv-dir-actions {
   display: flex;
   justify-content: flex-end;

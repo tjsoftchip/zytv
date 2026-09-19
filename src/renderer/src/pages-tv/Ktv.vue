@@ -31,6 +31,11 @@
         <span>{{ t('pages.ktv.analyzeAll') }}</span>
       </div>
 
+      <div v-focusable="{ id: 'btn-import-playlist' }" class="tv-chip" @click="openImportPanel">
+        <t-icon name="playlist-add" />
+        <span>{{ t('pages.ktv.importPlaylist') }}</span>
+      </div>
+
       <div
         v-focusable="{ id: 'btn-cancel' }"
         class="tv-chip"
@@ -188,6 +193,98 @@
       </div>
     </div>
 
+    <!-- 歌单导入浮层：粘贴文本/选文件 → 匹配 → 确认入列 -->
+    <div v-if="showImportPanel" class="tv-overlay">
+      <div class="tv-overlay__panel tv-import-panel">
+        <!-- 第一步：输入 -->
+        <template v-if="importStep === 'input'">
+          <div class="tv-subtitle">{{ t('pages.ktv.importPlaylist') }}</div>
+          <div class="tv-dir-actions">
+            <div v-focusable="{ id: 'imp-paste' }" class="tv-chip is-primary" @click="openImportKeyboard">
+              <t-icon name="edit" />
+              <span>{{ t('pages.ktv.importPaste') }}</span>
+            </div>
+            <div v-focusable="{ id: 'imp-file' }" class="tv-chip" @click="pickImportFile">
+              <t-icon name="file" />
+              <span>{{ t('pages.ktv.importFile') }}</span>
+            </div>
+            <div v-focusable="{ id: 'imp-close' }" class="tv-chip" @click="closeImportPanel">
+              <t-icon name="close" />
+              <span>{{ t('common.cancel') }}</span>
+            </div>
+          </div>
+          <div v-if="importError" class="tv-ktv-alert__error">{{ importError }}</div>
+        </template>
+
+        <!-- 第二步：匹配结果确认 -->
+        <template v-else>
+          <div class="tv-subtitle">
+            {{ t('pages.ktv.importSummary', [importSummary.exact, importSummary.multi, importSummary.miss]) }}
+          </div>
+          <div class="tv-import-list">
+            <template v-for="(r, rIdx) in importResults" :key="rIdx">
+              <!-- exact：直接可入列 -->
+              <div
+                v-if="r.state === 'exact'"
+                v-focusable="{ id: `imp-r-${rIdx}` }"
+                class="tv-source-item"
+                :class="[{ 'is-active': importPicked.has(rIdx) }]"
+                @click="toggleImportPick(rIdx, r.candidates[0])"
+              >
+                <t-icon :name="importPicked.has(rIdx) ? 'check-circle' : 'plus'" />
+                <span
+                  >{{ r.entry.name
+                  }}<em v-if="r.entry.singer" class="tv-import-singer"> - {{ r.entry.singer }}</em></span
+                >
+              </div>
+              <!-- multi：展开候选手选 -->
+              <template v-else-if="r.state === 'multi'">
+                <div class="tv-import-group">
+                  {{ r.entry.name }}<em v-if="r.entry.singer" class="tv-import-singer"> - {{ r.entry.singer }}</em>
+                </div>
+                <div
+                  v-for="(c, cIdx) in r.candidates"
+                  :key="`${rIdx}-${c.id}`"
+                  v-focusable="{ id: `imp-r-${rIdx}-${cIdx}` }"
+                  class="tv-source-item"
+                  :class="[{ 'is-active': importPicked.has(rIdx) && importChoice.get(rIdx)?.id === c.id }]"
+                  @click="toggleImportPick(rIdx, c)"
+                >
+                  <t-icon :name="importChoice.get(rIdx)?.id === c.id ? 'check-circle' : 'plus'" />
+                  <span>{{ c.title }} - {{ c.artist }}</span>
+                </div>
+              </template>
+              <!-- miss：提示未匹配 -->
+              <div v-else class="tv-import-group is-miss">
+                {{ r.entry.name }}<em v-if="r.entry.singer" class="tv-import-singer"> - {{ r.entry.singer }}</em>
+                <span class="tv-import-miss">{{ t('pages.ktv.importMiss') }}</span>
+              </div>
+            </template>
+          </div>
+          <div class="tv-dir-actions">
+            <div v-focusable="{ id: 'imp-enqueue' }" class="tv-chip is-primary" @click="enqueueImported">
+              <t-icon name="playlist-add" />
+              <span>{{ t('pages.ktv.importEnqueue', [importPicked.size]) }}</span>
+            </div>
+            <div v-focusable="{ id: 'imp-back' }" class="tv-chip" @click="importStep = 'input'">
+              <t-icon name="chevron-left" />
+              <span>{{ t('common.back') }}</span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 歌单粘贴软键盘 -->
+    <tv-soft-keyboard
+      v-model:visible="showImportKeyboard"
+      mode="text"
+      :initial="importText"
+      :suggest="false"
+      @input="importText = $event"
+      @confirm="onImportTextConfirm"
+    />
+
     <!-- 歌词浮层：列表页直接查看已存歌词（synced LRC > lines），不进播放页 -->
     <div v-if="showLyricsPanel" class="tv-overlay">
       <div class="tv-overlay__panel tv-lyrics-panel">
@@ -232,6 +329,10 @@ import { getKtvQueueStore } from '@/store/modules/ktvQueue';
 import { focusTo } from '@/tv/keymap';
 import { useTvOverlay } from '@/tv/useTvOverlay';
 import { bridge } from '@/utils/bridge';
+import type { IPlaylistEntry } from '@/utils/playlistImport';
+import { parsePlaylistFile, parsePlaylistText } from '@/utils/playlistImport';
+import type { IKtvSongLike, IMatchResult } from '@/utils/playlistMatch';
+import { matchPlaylist, matchSummary } from '@/utils/playlistMatch';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -595,6 +696,111 @@ const queueStore = getKtvQueueStore();
 /** 点歌：加入点歌机队列（不打断当前播放）。TV 列表页纯点歌机语义：入队后留在列表继续点 */
 const enqueueSong = (song: Record<string, any>): void => {
   queueStore.enqueue({ hash: song.id, title: song.title || song.name, artist: song.artist || '' });
+};
+
+/* ---------- 歌单导入 ---------- */
+const showImportPanel = ref(false);
+const importStep = ref<'input' | 'confirm'>('input');
+const showImportKeyboard = ref(false);
+const importText = ref('');
+const importError = ref('');
+const importResults = ref<IMatchResult[]>([]);
+const importSummary = computed(() => matchSummary(importResults.value));
+/** 已勾选条目：索引 → 选中的曲库项（exact 默认勾选） */
+const importPicked = ref<Set<number>>(new Set());
+const importChoice = ref<Map<number, IKtvSongLike>>(new Map());
+
+const openImportPanel = (): void => {
+  importStep.value = 'input';
+  importError.value = '';
+  showImportPanel.value = true;
+  requestAnimationFrame(() => focusTo('imp-paste'));
+};
+
+const closeImportPanel = (): void => {
+  showImportPanel.value = false;
+  importText.value = '';
+  importResults.value = [];
+  importPicked.value = new Set();
+  importChoice.value = new Map();
+};
+
+const openImportKeyboard = (): void => {
+  showImportKeyboard.value = true;
+};
+
+/** 解析 + 匹配：exact 默认全选，multi 留待手选 */
+const runImportMatch = (entries: IPlaylistEntry[]): void => {
+  if (!entries.length) {
+    importError.value = t('pages.ktv.importEmpty');
+    return;
+  }
+  const library: IKtvSongLike[] = items.value.map((s: any) => ({
+    id: s.id,
+    title: s.title || s.name || '',
+    artist: s.artist || '',
+    album: s.album || '',
+  }));
+  importResults.value = matchPlaylist(entries, library);
+  const picked = new Set<number>();
+  const choice = new Map<number, IKtvSongLike>();
+  importResults.value.forEach((r, idx) => {
+    if (r.state === 'exact' && r.candidates[0]) {
+      picked.add(idx);
+      choice.set(idx, r.candidates[0]);
+    }
+  });
+  importPicked.value = picked;
+  importChoice.value = choice;
+  importStep.value = 'confirm';
+  requestAnimationFrame(() => focusTo('imp-r-0'));
+};
+
+const onImportTextConfirm = (value: string): void => {
+  showImportKeyboard.value = false;
+  importText.value = String(value ?? '');
+  runImportMatch(parsePlaylistText(importText.value));
+};
+
+/** 选本地 txt/m3u 文件导入 */
+const pickImportFile = async (): Promise<void> => {
+  try {
+    const resp = await bridge.selectFileDialog({
+      filters: [{ name: 'Playlist', extensions: ['txt', 'm3u', 'm3u8'] }],
+    });
+    if (!Array.isArray(resp) || !resp.length) return;
+    const entries = await parsePlaylistFile(resp[0]);
+    runImportMatch(entries);
+  } catch (error) {
+    importError.value = `${t('common.error')}: ${(error as Error).message}`;
+  }
+};
+
+/** 勾选/取消一条（exact 切换勾选；multi 选定候选） */
+const toggleImportPick = (idx: number, song: IKtvSongLike | undefined): void => {
+  if (!song) return;
+  const next = new Set(importPicked.value);
+  const choice = new Map(importChoice.value);
+  if (importResults.value[idx]?.state === 'exact' && next.has(idx)) {
+    next.delete(idx);
+    choice.delete(idx);
+  } else {
+    next.add(idx);
+    choice.set(idx, song);
+  }
+  importPicked.value = next;
+  importChoice.value = choice;
+};
+
+/** 确认入列：勾选项按曲库顺序入队，清空选择回列表 */
+const enqueueImported = (): void => {
+  const chosen = [...importChoice.value.entries()]
+    .filter(([idx]) => importPicked.value.has(idx))
+    .sort((a, b) => a[0] - b[0]);
+  for (const [, song] of chosen) {
+    queueStore.enqueue({ hash: song.id, title: song.title, artist: song.artist });
+  }
+  closeImportPanel();
 };
 
 /** 播放：置为队首并立即跳播放页（未分析则回落到 handleRow 的分析/排队逻辑） */
