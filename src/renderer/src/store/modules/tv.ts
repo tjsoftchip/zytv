@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 
 import { fetchSiteActive } from '@/api/film';
+import { fetchParentalStatus } from '@/api/moment';
 import { store } from '@/store';
 
 export interface TvSite {
@@ -29,13 +30,29 @@ export const useTvStore = defineStore('tv', {
       if (!force && this.sources.length) return this.sources;
       try {
         const resp = await fetchSiteActive();
-        this.sources = fromResp(resp);
+        let sites = fromResp(resp);
+        // 儿童模式站点白名单：启用且配置了 allowedSites 时仅保留白名单站点（空 = 不过滤）
+        try {
+          const parental = await fetchParentalStatus();
+          const allowed = parental?.data?.allowedSites;
+          if (parental?.data?.enabled && Array.isArray(allowed) && allowed.length > 0) {
+            sites = sites.filter((s) => (s.key ? allowed.includes(s.key) : false));
+          }
+        } catch {
+          // 家长控制状态获取失败不过滤（降级为全量）
+        }
+        this.sources = sites;
         if (!this.uuid) {
           const def = resp?.default?.id ? resp.default : this.sources[0];
           if (def) {
             this.uuid = def.id;
             this.sourceName = def.name ?? '';
           }
+        }
+        // 当前源被白名单过滤掉时回落到第一个可用源
+        if (this.sources.length && !this.sources.some((s) => s.id === this.uuid)) {
+          this.uuid = this.sources[0].id;
+          this.sourceName = this.sources[0].name ?? '';
         }
       } catch {
         this.sources = [];

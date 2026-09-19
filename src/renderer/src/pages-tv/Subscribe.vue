@@ -19,7 +19,12 @@
         @click="goDetail(item)"
       >
         <div class="tv-poster__thumb">
-          <img v-if="item.videoImage" :src="proxyPoster(item.videoImage)" :alt="item.videoName" loading="lazy" />
+          <img
+            v-if="item.videoImage"
+            :src="proxyPoster(item.videoImage ?? '')"
+            :alt="item.videoName ?? ''"
+            loading="lazy"
+          />
           <t-icon v-else name="image" style="font-size: 56px; color: var(--tv-text-secondary)" />
           <!-- 有更新角标：已知总集数 > 已看集数 -->
           <span v-if="item.totalIndex > item.lastIndex" class="tv-poster__badge tv-poster__badge--progress">

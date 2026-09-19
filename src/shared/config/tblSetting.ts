@@ -78,6 +78,17 @@ export const settingList = [
   { key: 'ktvLibraryPath', value: '' },
   { key: 'zoom', value: 1 },
   { key: 'debug', value: false },
+  {
+    key: 'parental',
+    value: {
+      enabled: false,
+      pinHash: '',
+      failCount: 0,
+      failUntil: 0,
+      dailyLimitMinutes: 0,
+      allowedSites: [] as string[],
+    },
+  },
 ] as const;
 
 export const settingObj: ISetting = settingList.reduce(
@@ -165,6 +176,15 @@ export interface ISetting {
   ktvLibraryPath: string;
   zoom: number;
   debug: boolean;
+  /** 家长控制/儿童模式（PIN 哈希存 tbl_setting；规则随云备份同步，见 ParentalService） */
+  parental: {
+    enabled: boolean;
+    pinHash: string;
+    failCount: number;
+    failUntil: number;
+    dailyLimitMinutes: number;
+    allowedSites: string[];
+  };
 }
 
 export type ISetupKey = 'disclaimer' | 'theme' | 'lang' | 'bossKey' | 'player' | 'barrage' | 'timeout' | 'debug';

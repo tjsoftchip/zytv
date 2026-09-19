@@ -52,8 +52,8 @@
             <t-tooltip :content="subscribed ? $t('common.subscribed') : $t('common.subscribe')">
               <div class="add-box" @click="toggleSubscribe">
                 <div class="add" :class="[{ 'is-subscribed': subscribed }]">
-                  <bell-filled-icon v-if="subscribed" class="icon" />
-                  <bell-icon v-else class="icon" />
+                  <bill-filled-icon v-if="subscribed" class="icon" />
+                  <bill-icon v-else class="icon" />
                 </div>
               </div>
             </t-tooltip>
@@ -126,8 +126,8 @@ import { isArrayEmpty, isHttp, isNil, isObject, isObjectEmpty, isPositiveFiniteN
 import type { ICmsInfo, ICmsInfoEpisode } from '@shared/types/cms';
 import type { IModels } from '@shared/types/db';
 import {
-  BellFilledIcon,
-  BellIcon,
+  BillFilledIcon,
+  BillIcon,
   ChevronDownIcon,
   HeartFilledIcon,
   HeartIcon,

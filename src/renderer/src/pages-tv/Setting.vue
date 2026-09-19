@@ -215,6 +215,13 @@ import { useRouter } from 'vue-router';
 import { dataCloudProgressPull, dataCloudProgressPush, dataDbSimpleImport } from '@/api/data';
 import { fetchSiteActive, putSiteDefault } from '@/api/film';
 import { fetchIptvActive, putIptvDefault } from '@/api/live';
+import {
+  fetchParentalConfig,
+  putParentalRules,
+  setParentalEnabled,
+  setParentalPin,
+  verifyParentalPin,
+} from '@/api/moment';
 import { fetchAnalyzeActive, putAnalyzeDefault } from '@/api/parse';
 import { getSettingDetail, putSetting } from '@/api/setting';
 import { getLanAddresses } from '@/api/system';
@@ -227,8 +234,18 @@ interface SettingItem {
   key: string;
   label: string;
   value?: any;
-  /** 交互类型：toggle=布尔开关 / cycle=循环档位 / player=播放器 / import=源地址导入 / source=默认源选择 / text=文本输入 / network=网络设置浮层 */
-  kind?: 'toggle' | 'cycle' | 'player' | 'import' | 'source' | 'text' | 'network';
+  /** 交互类型：toggle=布尔开关 / cycle=循环档位 / player=播放器 / import=源地址导入 / source=默认源选择 / text=文本输入 / network=网络设置浮层 / syncPull|syncPush=进度同步 / parentalPin=PIN 设置 */
+  kind?:
+    | 'toggle'
+    | 'cycle'
+    | 'player'
+    | 'import'
+    | 'source'
+    | 'text'
+    | 'network'
+    | 'syncPull'
+    | 'syncPush'
+    | 'parentalPin';
   /** source 类型对应的源接口：site / iptv / analyze */
   sourceType?: 'site' | 'iptv' | 'analyze';
   /** cycle 档位（原始值数组，如导入类型 tvbox/catvod/drpy、导入方式 覆盖/追加） */
@@ -335,6 +352,22 @@ const groups = reactive<SettingGroup[]>([
       { key: 'sync.push', label: 'pages.setting.data.sync.progress.push', kind: 'syncPush' },
     ],
   },
+  {
+    id: 'grp-parental',
+    label: 'pages.setting.tv.group.parental',
+    icon: 'shield',
+    expanded: false,
+    items: [
+      { key: 'parental.pin', label: 'pages.setting.tv.parental.setPin', kind: 'parentalPin' },
+      { key: 'parental.enabled', label: 'pages.setting.tv.parental.enabled', kind: 'toggle' },
+      {
+        key: 'parental.dailyLimit',
+        label: 'pages.setting.tv.parental.dailyLimit',
+        kind: 'cycle',
+        options: [0, 30, 60, 90, 120],
+      },
+    ],
+  },
 ]);
 
 const goBack = (): void => {
@@ -367,6 +400,10 @@ const sourceUrl = ref('');
 
 /** 当前软键盘编辑的文本设置项（live.epg / live.m3u）；null = 播放源导入 */
 let textTarget: SettingItem | null = null;
+/** 家长控制 PIN 设置项（软键盘确认时区分流程） */
+let parentalPinItem: SettingItem | null = null;
+/** 改 PIN 两段式：旧 PIN 验证通过后，下一次确认输入的是新 PIN */
+let pendingNewPin = false;
 
 /** 观影网址（本机 IP + 服务端口） */
 const webUrl = ref('');
@@ -647,6 +684,15 @@ const onItem = async (item: SettingItem): Promise<void> => {
     return;
   }
 
+  // 家长控制：PIN 设置（软键盘输入 4-8 位数字；已设 PIN 时先输旧 PIN）
+  if (item.kind === 'parentalPin') {
+    parentalPinItem = item;
+    sourceMsg.value = '';
+    sourceUrl.value = '';
+    showKeyboard.value = true;
+    return;
+  }
+
   // 网络设置：WiFi / 蓝牙独立浮层
   if (item.kind === 'network') {
     if (item.key === 'network.wifi') void openWifiPanel(item);
@@ -694,11 +740,16 @@ const onItem = async (item: SettingItem): Promise<void> => {
     return;
   }
 
-  // 循环档位：导入类型 / 导入方式
+  // 循环档位：导入类型 / 导入方式 / 家长控制每日时长
   if (item.kind === 'cycle' && Array.isArray(item.options)) {
     const idx = item.options.findIndex((opt) => opt === item.value);
     const next = item.options[(idx + 1) % item.options.length] ?? item.options[0];
     item.value = next;
+    // 家长控制每日上限：立即落库（rules 接口，分钟数；0 = 不限）
+    if (item.key === 'parental.dailyLimit') {
+      void putParentalRules({ dailyLimitMinutes: Number(next) || 0 });
+      if (Number(next) > 0) MessagePlugin.info(t('pages.setting.tv.parental.limitSaved', [next]));
+    }
     return;
   }
 
@@ -706,6 +757,16 @@ const onItem = async (item: SettingItem): Promise<void> => {
   if (typeof item.value !== 'boolean') return;
   try {
     const newValue = !item.value;
+    // 家长控制总开关：走专用接口（启用需已设 PIN）
+    if (item.key === 'parental.enabled') {
+      const resp = await setParentalEnabled(newValue);
+      if (resp?.success) {
+        item.value = newValue;
+      } else {
+        MessagePlugin.warning(t('pages.setting.tv.parental.pinRequired'));
+      }
+      return;
+    }
     await putSetting({ key: item.key, value: newValue });
     item.value = newValue;
     // 开机自启需要主进程注册/注销
@@ -788,6 +849,47 @@ const pickSource = async (opt: { id: string; name: string }): Promise<void> => {
 /** 播放源地址确认：文本设置项保存到对应 key（含点分键），否则走播放源导入 */
 const onSourceConfirm = async (value: string): Promise<void> => {
   showKeyboard.value = false;
+
+  // 家长控制 PIN 设置：4-8 位数字；已设 PIN 时先输旧 PIN 验证
+  if (parentalPinItem) {
+    const item = parentalPinItem;
+    parentalPinItem = null;
+    const pin = value.trim();
+    if (!/^\d{4,8}$/.test(pin)) {
+      sourceMsg.value = t('pages.setting.tv.parental.pinInvalid');
+      MessagePlugin.warning(sourceMsg.value);
+      return;
+    }
+    try {
+      const config = await fetchParentalConfig();
+      const hasPin = !!(config?.data?.hasPin ?? config?.hasPin);
+      if (hasPin && !pendingNewPin) {
+        // 已设 PIN：输入框里是旧 PIN，验证通过后弹第二次输入新 PIN
+        const verify = await verifyParentalPin(pin);
+        if (!verify?.success) {
+          sourceMsg.value = t('pages.setting.tv.parental.pinWrong');
+          MessagePlugin.warning(sourceMsg.value);
+          return;
+        }
+        pendingNewPin = true;
+        parentalPinItem = item;
+        sourceMsg.value = '';
+        sourceUrl.value = '';
+        showKeyboard.value = true;
+        return;
+      }
+      pendingNewPin = false;
+      const resp = await setParentalPin(pin);
+      sourceMsg.value = resp?.success ? t('common.success') : t('common.fail');
+    } catch (error) {
+      sourceMsg.value = t('common.fail');
+      MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+    }
+    window.setTimeout(() => {
+      if (sourceMsg.value !== t('common.loading')) sourceMsg.value = '';
+    }, 3000);
+    return;
+  }
 
   // 文本设置项（live.epg / live.m3u 等）：写回点分键对应的对象字段或直接 key
   if (textTarget) {

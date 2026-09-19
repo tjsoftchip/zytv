@@ -149,3 +149,55 @@ export function fetchSubscribeUpdatesCount() {
     method: 'get',
   });
 }
+
+/** 家长控制：配置查询（不含 pinHash） */
+export function fetchParentalConfig() {
+  return request.request({
+    url: '/v1/system/parental/config',
+    method: 'get',
+  });
+}
+
+/** 家长控制：设置/修改 PIN（软键盘输入 4-8 位数字） */
+export function setParentalPin(pin: string) {
+  return request.request({
+    url: '/v1/system/parental/pin',
+    method: 'post',
+    data: { pin },
+  });
+}
+
+/** 家长控制：PIN 校验（退出儿童模式/改设置前） */
+export function verifyParentalPin(pin: string) {
+  return request.request({
+    url: '/v1/system/parental/verify',
+    method: 'post',
+    data: { pin },
+  });
+}
+
+/** 家长控制：总开关（启用需已设 PIN） */
+export function setParentalEnabled(enabled: boolean) {
+  return request.request({
+    url: '/v1/system/parental/enabled',
+    method: 'post',
+    data: { enabled },
+  });
+}
+
+/** 家长控制：每日时长上限（分钟）与白名单站点 */
+export function putParentalRules(doc: { dailyLimitMinutes?: number; allowedSites?: string[] }) {
+  return request.request({
+    url: '/v1/system/parental/rules',
+    method: 'post',
+    data: doc,
+  });
+}
+
+/** 家长控制：状态查询（儿童模式生效 + 今日已看/剩余分钟） */
+export function fetchParentalStatus() {
+  return request.request({
+    url: '/v1/system/parental/status',
+    method: 'get',
+  });
+}
