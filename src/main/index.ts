@@ -387,6 +387,8 @@ const main = async () => {
   } else {
     await fileStorage.initRequireDir();
     await dbService.init();
+    // 启动时拉取合并一次云端正进度（cloud.sync 开关控制；不阻塞启动流程）
+    void dbService.syncPullIfEnabled();
     await proxyManager.configureProxy(configManager.proxy);
     await fastifyService.start();
 

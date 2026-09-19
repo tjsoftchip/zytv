@@ -29,6 +29,8 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
     async (req, reply) => {
       try {
         const dbRes = await dbService.history.add(req.body as IModels['history']);
+        // 播放落库后延迟推送云同步（cloud.sync 开关控制，30s debounce）
+        dbService.scheduleHistorySyncPush();
         return reply.code(200).send({ code: 0, msg: 'ok', data: dbRes });
       } catch (error) {
         fastify.log.error(error);
@@ -69,6 +71,8 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
       try {
         const { id, doc } = req.body;
         const dbRes = await dbService.history.update(id, doc as IModels['history']);
+        // 播放落库后延迟推送云同步（与 add 一致）
+        dbService.scheduleHistorySyncPush();
         return reply.code(200).send({ code: 0, msg: 'ok', data: dbRes });
       } catch (error) {
         fastify.log.error(error);

@@ -35,6 +35,8 @@ export class DbService {
   private client: IClient | null = null;
   private orm: IOrm | null = null;
   private watcher: FSWatcher | null = null;
+  /** 播放落库 debounce 推送定时器（scheduleHistorySyncPush 使用） */
+  private pushTimer: NodeJS.Timeout | null = null;
   private subscribers: Map<string, Array<(newValue: any) => void>> = new Map();
 
   private constructor() {
@@ -198,6 +200,39 @@ export class DbService {
     return this.cloudSyncPull();
   }
 
+  /** 播放落库后的延迟推送调度：30s debounce，期间反复落库只触发一次上传 */
+  public scheduleHistorySyncPush(): void {
+    if (this.pushTimer) clearTimeout(this.pushTimer);
+    this.pushTimer = setTimeout(() => {
+      this.pushTimer = null;
+      void this.syncPushIfEnabled();
+    }, 30_000);
+  }
+
+  /** cloud.sync 开关开启时执行一次 push（落库 debounce 与启动 pull 共用的开关判断） */
+  private async syncPushIfEnabled(): Promise<boolean> {
+    try {
+      const cloudConf = await this.setting.getValue('cloud');
+      if (!cloudConf?.sync) return false;
+      return await this.cloudSyncPush();
+    } catch (error) {
+      logger.warn(`History sync push failed: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  /** cloud.sync 开关开启时执行一次 pull（应用启动后调用） */
+  public async syncPullIfEnabled(): Promise<boolean> {
+    try {
+      const cloudConf = await this.setting.getValue('cloud');
+      if (!cloudConf?.sync) return false;
+      return await this.cloudSyncPull();
+    } catch (error) {
+      logger.warn(`History sync pull failed: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
   private startWatcher(): void {
     const path = this.dbURI.replace('file:', '');
 
@@ -238,6 +273,10 @@ export class DbService {
    * Close database connection
    */
   public async close() {
+    if (this.pushTimer) {
+      clearTimeout(this.pushTimer);
+      this.pushTimer = null;
+    }
     if (this.client) {
       this.client.close();
       this.client = null;
