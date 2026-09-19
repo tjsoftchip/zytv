@@ -638,9 +638,16 @@ const formatValue = (item: SettingItem): string => {
   if (item.kind === 'import') {
     return sourceMsg.value || t('common.import');
   }
+  // 家长控制 PIN 行：显示设置状态而非值本身
+  if (item.kind === 'parentalPin') {
+    return item.value ? t('pages.setting.tv.parental.pinSet') : t('pages.setting.tv.parental.pinNotSet');
+  }
   if (item.kind === 'cycle') {
     if (item.key === 'importType') return importTypeLabel(v);
     if (item.key === 'importPutType') return importPutTypeLabel(v);
+    if (item.key === 'parental.dailyLimit') {
+      return Number(v) > 0 ? t('pages.setting.tv.parental.minutes', [v]) : t('pages.setting.tv.parental.noLimit');
+    }
     return String(v);
   }
   if (typeof v === 'boolean') return v ? t('common.on') : t('common.off');
@@ -881,6 +888,8 @@ const onSourceConfirm = async (value: string): Promise<void> => {
       pendingNewPin = false;
       const resp = await setParentalPin(pin);
       sourceMsg.value = resp?.success ? t('common.success') : t('common.fail');
+      // 刷新 PIN 行设置状态显示（未设置 → 已设置）
+      if (resp?.success) item.value = true;
     } catch (error) {
       sourceMsg.value = t('common.fail');
       MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
@@ -941,6 +950,20 @@ const loadValues = async (): Promise<void> => {
       }
       if (item.key === 'importPutType') {
         item.value = IMPORT_PUT_TYPE_OPTIONS[0];
+        continue;
+      }
+      // 家长控制组：从专用接口取状态（pin 行显示"已设置/未设置"，
+      // enabled 开关取真实布尔，dailyLimit 取分钟数档位）
+      if (item.key.startsWith('parental.')) {
+        try {
+          const resp = await fetchParentalConfig();
+          const data = resp?.data ?? {};
+          if (item.key === 'parental.pin') item.value = !!data.hasPin;
+          else if (item.key === 'parental.enabled') item.value = !!data.enabled;
+          else if (item.key === 'parental.dailyLimit') item.value = Number(data.dailyLimitMinutes) || 0;
+        } catch {
+          // 取值失败留默认
+        }
         continue;
       }
       try {

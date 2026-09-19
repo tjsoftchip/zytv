@@ -20,6 +20,11 @@ export default {
       lockedTitle: 'Daily watch time is used up',
       lockedDesc: 'Take a break, see you tomorrow',
       unlock: 'Parental Unlock',
+      pinSet: 'Set',
+      pinNotSet: 'Not set',
+      minutes: '{0} min',
+      noLimit: 'No limit',
+      enabledOn: 'Kids Mode on',
     },
     base: {
       hardwareAcceleration: 'Hardware Acceleration',

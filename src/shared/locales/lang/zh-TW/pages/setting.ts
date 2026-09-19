@@ -20,6 +20,11 @@ export default {
       lockedTitle: '今日觀看時間已用完',
       lockedDesc: '休息一下，明天再來看吧',
       unlock: '家長解鎖',
+      pinSet: '已設定',
+      pinNotSet: '未設定',
+      minutes: '{0} 分鐘',
+      noLimit: '不限',
+      enabledOn: '兒童模式已開啟',
     },
     base: {
       hardwareAcceleration: '硬件加速',

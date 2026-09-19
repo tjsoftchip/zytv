@@ -171,13 +171,19 @@ const refreshKidsMode = async (): Promise<void> => {
 const toggleKidsMode = async (): Promise<void> => {
   if (!kidsMode.value) {
     // 开启直达（未设 PIN 时接口返回失败并提示）
-    const resp = await setParentalEnabled(true);
-    if (!resp?.success) {
-      MessagePlugin.warning(t('pages.setting.tv.parental.pinRequired'));
-      return;
+    try {
+      const resp = await setParentalEnabled(true);
+      if (!resp?.success) {
+        MessagePlugin.warning(
+          resp?.message?.includes('pin') ? t('pages.setting.tv.parental.pinRequired') : t('common.fail'),
+        );
+        return;
+      }
+      kidsMode.value = true;
+      MessagePlugin.success(t('pages.setting.tv.parental.enabledOn'));
+    } catch (error) {
+      MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
     }
-    kidsMode.value = true;
-    MessagePlugin.success(t('common.success'));
     return;
   }
   // 退出需 PIN 校验：弹软键盘输 PIN
