@@ -209,12 +209,14 @@ export class DbService {
     }, 30_000);
   }
 
-  /** cloud.sync 开关开启时执行一次 push（落库 debounce 与启动 pull 共用的开关判断） */
+  /** cloud.sync 开关开启时执行一次 push（落库 debounce 触发；手动路由走 cloudSyncPush 不受开关限制） */
   private async syncPushIfEnabled(): Promise<boolean> {
     try {
       const cloudConf = await this.setting.getValue('cloud');
       if (!cloudConf?.sync) return false;
-      return await this.cloudSyncPush();
+      const ok = await this.cloudSyncPush();
+      if (ok) await this.touchSyncState();
+      return ok;
     } catch (error) {
       logger.warn(`History sync push failed: ${(error as Error).message}`);
       return false;
@@ -226,11 +228,49 @@ export class DbService {
     try {
       const cloudConf = await this.setting.getValue('cloud');
       if (!cloudConf?.sync) return false;
-      return await this.cloudSyncPull();
+      const ok = await this.cloudSyncPull();
+      if (ok) await this.touchSyncState();
+      return ok;
     } catch (error) {
       logger.warn(`History sync pull failed: ${(error as Error).message}`);
       return false;
     }
+  }
+
+  /** 同步状态文件路径（userData/database/sync-state.json，本地记录不参与同步） */
+  private get syncStatePath(): string {
+    return join(APP_DATABASE_PATH, 'sync-state.json');
+  }
+
+  /** 成功同步后落盘记录时间（供设置页展示"上次同步时间"） */
+  private async touchSyncState(): Promise<void> {
+    try {
+      await saveFile(this.syncStatePath, JSON.stringify({ lastSyncAt: Date.now() }));
+    } catch (error) {
+      logger.warn(`Failed to write sync state: ${(error as Error).message}`);
+    }
+  }
+
+  /** 同步状态查询（设置页展示用） */
+  public async getSyncStatus(): Promise<{ lastSyncAt: number; deviceCount: number }> {
+    let lastSyncAt = 0;
+    try {
+      if (await pathExist(this.syncStatePath)) {
+        const state = JSON5.parse(await readFile(this.syncStatePath));
+        lastSyncAt = typeof state?.lastSyncAt === 'number' ? state.lastSyncAt : 0;
+      }
+    } catch {
+      lastSyncAt = 0;
+    }
+
+    let deviceCount = 0;
+    try {
+      const rows = await this.history.all();
+      deviceCount = new Set(rows.map((r) => r.deviceId).filter(Boolean)).size;
+    } catch {
+      deviceCount = 0;
+    }
+    return { lastSyncAt, deviceCount };
   }
 
   private startWatcher(): void {

@@ -6,6 +6,7 @@ export default {
       host: 'Media Host',
       play: 'Play',
       live: 'Live',
+      sync: 'Progress Sync',
     },
     base: {
       hardwareAcceleration: 'Hardware Acceleration',
@@ -331,6 +332,15 @@ export default {
       popup: {
         backup: 'Cloud data will be overwritten, Confirm operation?',
         resume: 'Local data will be overwritten, Confirm operation?',
+      },
+      progress: {
+        lastSyncAt: 'Last sync',
+        never: 'Never synced',
+        devices: '{n} devices synced',
+        pull: 'Pull progress',
+        push: 'Push progress',
+        pullPopup: 'Merge cloud watch progress into local, Confirm operation?',
+        pushPopup: 'Merge local watch progress and upload to cloud, Confirm operation?',
       },
     },
   },

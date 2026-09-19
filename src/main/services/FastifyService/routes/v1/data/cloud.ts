@@ -1,5 +1,11 @@
 import { dbService } from '@main/services/DbService';
-import { backupSchema, progressPullSchema, progressPushSchema, resumeSchema } from '@server/schemas/v1/data/cloud';
+import {
+  backupSchema,
+  progressPullSchema,
+  progressPushSchema,
+  progressStatusSchema,
+  resumeSchema,
+} from '@server/schemas/v1/data/cloud';
 import type { FastifyPluginAsync } from 'fastify';
 
 const API_PREFIX = 'data/cloud';
@@ -70,6 +76,23 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
       try {
         const success = await dbService.cloudSyncPush();
         return reply.code(200).send({ code: 0, msg: 'ok', data: { success } });
+      } catch (error) {
+        fastify.log.error(error);
+        return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
+      }
+    },
+  );
+
+  // 同步状态查询：上次成功同步时间 + 本地历史中出现的设备数（设置页展示）
+  fastify.get(
+    `/${API_PREFIX}/progress/status`,
+    {
+      schema: progressStatusSchema,
+    },
+    async (_req, reply) => {
+      try {
+        const data = await dbService.getSyncStatus();
+        return reply.code(200).send({ code: 0, msg: 'ok', data });
       } catch (error) {
         fastify.log.error(error);
         return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });

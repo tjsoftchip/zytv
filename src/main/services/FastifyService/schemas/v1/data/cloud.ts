@@ -64,3 +64,22 @@ export const progressPushSchema = {
   description: 'Merge local watch history with cloud and upload the merged result',
   response: progressPullSchema.response,
 };
+
+export const progressStatusSchema = {
+  tags: [API_PREFIX],
+  summary: 'History progress sync status',
+  description: 'Local sync status: last successful sync time and known device count',
+  response: {
+    200: Type.Object(
+      {
+        ...Type.Omit(ResponseSuccessSchema, ['data']).properties,
+        data: Type.Object({
+          lastSyncAt: Type.Number({ description: 'Last successful sync timestamp (ms), 0 = never' }),
+          deviceCount: Type.Number({ description: 'Distinct device count in local history' }),
+        }),
+      },
+      { description: 'Response schema for progress sync status' },
+    ),
+    500: ResponseErrorSchema,
+  },
+};

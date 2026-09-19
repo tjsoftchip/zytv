@@ -6,6 +6,7 @@ export default {
       host: '影音主機',
       play: '播放',
       live: '直播',
+      sync: '進度同步',
     },
     base: {
       hardwareAcceleration: '硬件加速',
@@ -325,6 +326,15 @@ export default {
       popup: {
         backup: '雲端數據將被覆蓋, 確認操作嗎?',
         resume: '本地數據將被覆蓋, 確認操作嗎?',
+      },
+      progress: {
+        lastSyncAt: '上次同步',
+        never: '從未同步',
+        devices: '已同步 {n} 台設備',
+        pull: '拉取進度',
+        push: '上傳進度',
+        pullPopup: '將合併雲端觀看進度到本地, 確認操作嗎?',
+        pushPopup: '將本地觀看進度合併上傳雲端, 確認操作嗎?',
       },
     },
   },

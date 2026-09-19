@@ -212,7 +212,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
-import { dataDbSimpleImport } from '@/api/data';
+import { dataCloudProgressPull, dataCloudProgressPush, dataDbSimpleImport } from '@/api/data';
 import { fetchSiteActive, putSiteDefault } from '@/api/film';
 import { fetchIptvActive, putIptvDefault } from '@/api/live';
 import { fetchAnalyzeActive, putAnalyzeDefault } from '@/api/parse';
@@ -325,6 +325,16 @@ const groups = reactive<SettingGroup[]>([
       { key: 'import', label: 'pages.setting.tv.source.import', kind: 'import' },
     ],
   },
+  {
+    id: 'grp-sync',
+    label: 'pages.setting.tv.group.sync',
+    icon: 'cloud',
+    expanded: false,
+    items: [
+      { key: 'sync.pull', label: 'pages.setting.data.sync.progress.pull', kind: 'syncPull' },
+      { key: 'sync.push', label: 'pages.setting.data.sync.progress.push', kind: 'syncPush' },
+    ],
+  },
 ]);
 
 const goBack = (): void => {
@@ -350,6 +360,8 @@ const playerLabel = (type: string): string => {
 
 /** 播放源导入状态（成功/失败提示，展示在对应行右侧） */
 const sourceMsg = ref('');
+/** 进度同步手动操作进行中（防重复触发） */
+const syncBusy = ref(false);
 const showKeyboard = ref(false);
 const sourceUrl = ref('');
 
@@ -614,6 +626,27 @@ const importPutTypeLabel = (putType: string): string => {
 };
 
 const onItem = async (item: SettingItem): Promise<void> => {
+  // 进度同步：手动拉取/推送（结果提示展示在行右侧，与导入一致）
+  if (item.kind === 'syncPull' || item.kind === 'syncPush') {
+    if (syncBusy.value) return;
+    syncBusy.value = true;
+    sourceMsg.value = t('common.loading');
+    try {
+      const resp = item.kind === 'syncPull' ? await dataCloudProgressPull() : await dataCloudProgressPush();
+      sourceMsg.value = resp?.success ? t('common.success') : t('common.fail');
+      MessagePlugin[resp?.success ? 'success' : 'warning'](sourceMsg.value);
+    } catch (error) {
+      sourceMsg.value = t('common.fail');
+      MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+    } finally {
+      syncBusy.value = false;
+      window.setTimeout(() => {
+        if (sourceMsg.value !== t('common.loading')) sourceMsg.value = '';
+      }, 3000);
+    }
+    return;
+  }
+
   // 网络设置：WiFi / 蓝牙独立浮层
   if (item.kind === 'network') {
     if (item.key === 'network.wifi') void openWifiPanel(item);

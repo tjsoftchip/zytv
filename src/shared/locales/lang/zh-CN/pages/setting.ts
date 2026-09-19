@@ -6,6 +6,7 @@ export default {
       host: '影音主机',
       play: '播放',
       live: '直播',
+      sync: '进度同步',
     },
     base: {
       hardwareAcceleration: '硬件加速',
@@ -325,6 +326,15 @@ export default {
       popup: {
         backup: '云端数据将被覆盖, 确认操作吗?',
         resume: '本地数据将被覆盖, 确认操作吗?',
+      },
+      progress: {
+        lastSyncAt: '上次同步',
+        never: '从未同步',
+        devices: '已同步 {n} 台设备',
+        pull: '拉取进度',
+        push: '上传进度',
+        pullPopup: '将合并云端观看进度到本地, 确认操作吗?',
+        pushPopup: '将本地观看进度合并上传云端, 确认操作吗?',
       },
     },
   },

@@ -227,6 +227,41 @@
                 </t-button>
               </t-popconfirm>
             </div>
+            <div class="progress-sync">
+              <div class="progress-sync__meta">
+                <span>
+                  {{ $t('pages.setting.data.sync.progress.lastSyncAt') }}:
+                  {{
+                    syncStatus.lastSyncAt
+                      ? formatTime(syncStatus.lastSyncAt)
+                      : $t('pages.setting.data.sync.progress.never')
+                  }}
+                </span>
+                <span v-if="syncStatus.deviceCount > 0">
+                  {{ $t('pages.setting.data.sync.progress.devices', { n: syncStatus.deviceCount }) }}
+                </span>
+              </div>
+              <div class="action">
+                <t-popconfirm
+                  :content="$t('pages.setting.data.sync.progress.pullPopup')"
+                  placement="bottom"
+                  @confirm="progressPull"
+                >
+                  <t-button theme="default" variant="base" block :disabled="progressLoading">
+                    {{ $t('pages.setting.data.sync.progress.pull') }}
+                  </t-button>
+                </t-popconfirm>
+                <t-popconfirm
+                  :content="$t('pages.setting.data.sync.progress.pushPopup')"
+                  placement="bottom"
+                  @confirm="progressPush"
+                >
+                  <t-button theme="default" variant="base" block :disabled="progressLoading">
+                    {{ $t('pages.setting.data.sync.progress.push') }}
+                  </t-button>
+                </t-popconfirm>
+              </div>
+            </div>
           </div>
         </t-collapse-panel>
       </t-collapse>
@@ -243,6 +278,9 @@ import { computed, onMounted, ref } from 'vue';
 
 import {
   dataCloudBackup,
+  dataCloudProgressPull,
+  dataCloudProgressPush,
+  dataCloudProgressStatus,
   dataCloudResume,
   dataDbClear,
   dataDbCompleteImport,
@@ -310,11 +348,68 @@ const cloudFormData = ref({
   password: '',
 });
 
+/** 观看进度同步状态（上次同步时间 + 设备数）与手动操作加载态 */
+const syncStatus = ref({ lastSyncAt: 0, deviceCount: 0 });
+const progressLoading = ref(false);
+
+const formatTime = (ts: number): string => {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const refreshSyncStatus = async () => {
+  try {
+    const resp = await dataCloudProgressStatus();
+    if (resp?.data) syncStatus.value = resp.data;
+  } catch (error) {
+    console.error('Failed to fetch sync status:', error);
+  }
+};
+
+const progressPull = async () => {
+  progressLoading.value = true;
+  try {
+    const resp = await dataCloudProgressPull();
+    if (resp.success) {
+      await refreshSyncStatus();
+      refreshEmitter(['history', 'moment']);
+      MessagePlugin.success(t('common.success'));
+    } else {
+      MessagePlugin.warning(t('common.fail'));
+    }
+  } catch (error) {
+    console.error('Failed to pull progress:', error);
+    MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+  } finally {
+    progressLoading.value = false;
+  }
+};
+
+const progressPush = async () => {
+  progressLoading.value = true;
+  try {
+    const resp = await dataCloudProgressPush();
+    if (resp.success) {
+      await refreshSyncStatus();
+      MessagePlugin.success(t('common.success'));
+    } else {
+      MessagePlugin.warning(t('common.fail'));
+    }
+  } catch (error) {
+    console.error('Failed to push progress:', error);
+    MessagePlugin.error(`${t('common.error')}: ${(error as Error).message}`);
+  } finally {
+    progressLoading.value = false;
+  }
+};
+
 onMounted(() => setup());
 
 const setup = () => {
   dataImportTypes.forEach((type) => getHistoryConf(type));
   getCloudConf();
+  refreshSyncStatus();
 };
 
 const refreshEmitter = (types: string[] = []) => {
@@ -620,6 +715,21 @@ const cloudResume = async () => {
       .tips {
         color: var(--td-text-color-secondary);
         font: var(--td-font-link-small);
+      }
+
+      .progress-sync {
+        display: flex;
+        flex-direction: column;
+        gap: var(--td-size-4);
+        padding-top: var(--td-size-4);
+        border-top: 1px solid var(--td-component-stroke);
+
+        &__meta {
+          display: flex;
+          gap: var(--td-size-4);
+          color: var(--td-text-color-secondary);
+          font: var(--td-font-link-small);
+        }
       }
     }
   }
