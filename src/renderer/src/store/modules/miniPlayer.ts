@@ -20,6 +20,8 @@ export const useMiniPlayerStore = defineStore('tvMiniPlayer', {
     /** 当前选集文案（OSD 展示） */
     episodeText: '',
   }),
+  // 会话含临时解析直链，重启即失效——禁用全局 auto 持久化
+  persist: false,
   actions: {
     set(payload: {
       session: PlaySession;

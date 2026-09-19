@@ -54,7 +54,12 @@ class ParentalService {
   private async save(patch: Partial<IParentalConfig>): Promise<void> {
     const next = { ...(await this.getConfig()), ...patch };
     this.cache = next;
-    await dbService.setting.add({ key: 'parental', value: next });
+    // 键已存在（启动时 ensureSettingDefaults 会补齐默认行）走 update；
+    // update 影响行数为 0（行缺失）时回退 insert，避免主键冲突 500
+    const updated = await dbService.setting.update({ key: 'parental', value: next });
+    if (!Array.isArray(updated) || updated.length === 0) {
+      await dbService.setting.add({ key: 'parental', value: next });
+    }
   }
 
   /** 是否已设置 PIN */
