@@ -1,10 +1,6 @@
 <template>
-  <div
-    v-focusable="{ id: 'btn-voice' }"
-    class="tv-chip tv-chip--voice"
-    :class="[{ 'is-listening': listening }]"
-    @click="toggle"
-  >
+  <!-- 侧边栏导航项形态：麦克风按钮（录音中呼吸高亮） -->
+  <div v-focusable="{ id: 'nav-voice' }" class="tv-nav-item" :class="[{ 'is-listening': listening }]" @click="toggle">
     <t-icon :name="listening ? 'pause-circle' : 'mic'" />
     <span>{{ listening ? t('pages.ktv.voice.listening') : t('pages.ktv.voice.title') }}</span>
   </div>

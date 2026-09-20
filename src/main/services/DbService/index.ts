@@ -651,7 +651,15 @@ export class DbService {
       get: (key: ISettingKey) => operater.setting.get(this.orm!, schemas, key),
       getValue: async (key: ISettingKey) => {
         const result = await operater.setting.get(this.orm!, schemas, key);
-        return result?.value?.data ?? '';
+        const raw = result?.value?.data;
+        if (typeof raw === 'string') {
+          try {
+            return JSON.parse(raw);
+          } catch {
+            return raw;
+          }
+        }
+        return raw ?? '';
       },
       add: async (doc: { key: ISettingKey; value: any }) => {
         const result = await operater.setting.add(this.orm!, schemas, doc);
