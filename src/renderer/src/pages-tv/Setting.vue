@@ -914,9 +914,11 @@ const onSourceConfirm = async (value: string): Promise<void> => {
         const resp = await bridge.parentalClearPin(pin);
         if (resp?.success) {
           item.value = false;
-          // 同步关闭开关行显示
-          const enabledItem = groups.flatMap((g) => g.items).find((it) => it.key === 'parental.enabled');
-          if (enabledItem) enabledItem.value = false;
+          // 同步刷新 PIN 设置行与开关行显示（未设置 / 关闭）
+          for (const key of ['parental.pin', 'parental.enabled']) {
+            const row = groups.flatMap((g) => g.items).find((it) => it.key === key);
+            if (row) row.value = false;
+          }
           sourceMsg.value = t('common.success');
         } else {
           sourceMsg.value = t('pages.setting.tv.parental.pinWrong');
