@@ -407,6 +407,8 @@ let textTarget: SettingItem | null = null;
 let parentalPinItem: SettingItem | null = null;
 /** 改 PIN 两段式：旧 PIN 验证通过后，下一次确认输入的是新 PIN */
 let pendingNewPin = false;
+/** 关闭儿童模式：需先输 PIN 验证，通过后再调 enabled 接口 */
+let pendingDisableItem: SettingItem | null = null;
 
 /** 观影网址（本机 IP + 服务端口） */
 const webUrl = ref('');
@@ -696,6 +698,11 @@ const onItem = async (item: SettingItem): Promise<void> => {
 
   // 家长控制：PIN 设置（软键盘输入 4-8 位数字；已设 PIN 时先输旧 PIN）与 PIN 清除（先验证旧 PIN）
   if (item.kind === 'parentalPin' || item.kind === 'parentalPinClear') {
+    // 未设 PIN 时清除无意义：提示先设置 PIN
+    if (item.kind === 'parentalPinClear' && !item.value) {
+      MessagePlugin.warning(t('pages.setting.tv.parental.pinRequired'));
+      return;
+    }
     parentalPinItem = item;
     sourceMsg.value = '';
     sourceUrl.value = '';
@@ -767,8 +774,15 @@ const onItem = async (item: SettingItem): Promise<void> => {
   if (typeof item.value !== 'boolean') return;
   try {
     const newValue = !item.value;
-    // 家长控制总开关：走专用接口（启用需已设 PIN）
+    // 家长控制总开关：走专用接口（启用需已设 PIN；关闭需先验 PIN，与主页退出逻辑一致）
     if (item.key === 'parental.enabled') {
+      if (!newValue) {
+        pendingDisableItem = item;
+        sourceMsg.value = '';
+        sourceUrl.value = '';
+        showKeyboard.value = true;
+        return;
+      }
       const resp = await setParentalEnabled(newValue);
       if (resp?.success) {
         item.value = newValue;
@@ -859,6 +873,30 @@ const pickSource = async (opt: { id: string; name: string }): Promise<void> => {
 /** 播放源地址确认：文本设置项保存到对应 key（含点分键），否则走播放源导入 */
 const onSourceConfirm = async (value: string): Promise<void> => {
   showKeyboard.value = false;
+
+  // 关闭儿童模式：验证 PIN 通过后才调 enabled 接口关闭
+  if (pendingDisableItem) {
+    const item = pendingDisableItem;
+    pendingDisableItem = null;
+    const pin = value.trim();
+    try {
+      const verify = await verifyParentalPin(pin);
+      if (!verify?.success) {
+        sourceMsg.value = t('pages.setting.tv.parental.pinWrong');
+        MessagePlugin.warning(sourceMsg.value);
+        return;
+      }
+      const resp = await setParentalEnabled(false);
+      if (resp?.success) item.value = false;
+      sourceMsg.value = resp?.success ? t('common.success') : t('common.fail');
+    } catch (error) {
+      sourceMsg.value = `${t('common.error')}: ${(error as Error).message}`;
+    }
+    window.setTimeout(() => {
+      if (sourceMsg.value !== t('common.loading')) sourceMsg.value = '';
+    }, 3000);
+    return;
+  }
 
   // 家长控制 PIN 设置：4-8 位数字；已设 PIN 时先输旧 PIN 验证
   if (parentalPinItem) {
@@ -984,8 +1022,8 @@ const loadValues = async (): Promise<void> => {
       // enabled 开关取真实布尔，dailyLimit 取分钟数档位）
       if (item.key.startsWith('parental.')) {
         try {
-          const resp = await fetchParentalConfig();
-          const data = resp?.data ?? {};
+          // apiRequest 已解包 res.data.data，此处直接就是配置对象
+          const data = (await fetchParentalConfig()) ?? {};
           if (item.key === 'parental.pin') item.value = !!data.hasPin;
           else if (item.key === 'parental.pinClear') item.value = !!data.hasPin;
           else if (item.key === 'parental.enabled') item.value = !!data.enabled;
