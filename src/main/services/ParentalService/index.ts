@@ -74,6 +74,11 @@ class ParentalService {
     return true;
   }
 
+  /** 删除 PIN（须先 verifyPin 成功；同时关闭儿童模式——无 PIN 的儿童模式无法退出） */
+  async clearPin(): Promise<void> {
+    await this.save({ pinHash: '', failCount: 0, failUntil: 0, enabled: false });
+  }
+
   /** PIN 校验：连续失败 MAX_FAIL_COUNT 次锁定 LOCK_WINDOW */
   async verifyPin(pin: string): Promise<boolean> {
     const config = await this.getConfig();

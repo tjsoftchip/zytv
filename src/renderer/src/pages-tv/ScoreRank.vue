@@ -30,7 +30,7 @@
     <!-- VS 对比浮层：同曲全部历史成绩按分数降序，前三名高亮 -->
     <div v-if="vsSong" class="tv-overlay">
       <div class="tv-overlay__panel tv-import-panel">
-        <div class="tv-subtitle">{{ t('pages.ktv.rankVs') }} · {{ vsSong.title }}</div>
+        <div class="tv-subtitle">{{ t('pages.ktv.rankVs') }} · {{ vsSong.songTitle || vsSong.songHash }}</div>
         <div class="tv-import-list">
           <div v-for="(item, idx) in vsList" :key="item.id" class="tv-source-item" :class="[{ 'is-vs-top': idx < 3 }]">
             <span class="tv-vs-rank">{{ idx + 1 }}</span>

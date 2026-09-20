@@ -16,6 +16,7 @@ import { menuService } from '@main/services/MenuService';
 import { mpvPlayerService } from '@main/services/MpvPlayerService';
 import { networkService } from '@main/services/NetworkService';
 import NotificationService from '@main/services/NotificationService';
+import { parentalService } from '@main/services/ParentalService';
 import { pluginService } from '@main/services/PluginService';
 import { proxyManager } from '@main/services/ProxyManager';
 import { shortcutService } from '@main/services/ShortcutService';
@@ -778,6 +779,14 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
   // 就绪状态查询（设置页展示）
   ipcMain.handle(IPC_CHANNEL.VOICE_STATUS, () => {
     return voiceService.status();
+  });
+
+  // 家长控制：删除 PIN（须 PIN 验证通过；同时关闭儿童模式）
+  ipcMain.handle(IPC_CHANNEL.PARENTAL_CLEAR_PIN, async (_e: Electron.IpcMainInvokeEvent, pin: string) => {
+    const ok = await parentalService.verifyPin(String(pin));
+    if (!ok) return { success: false };
+    await parentalService.clearPin();
+    return { success: true };
   });
 
   ipcMain.handle(IPC_CHANNEL.WINDOW_MAIN, () => {

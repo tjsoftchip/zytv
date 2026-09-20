@@ -1149,6 +1149,35 @@ const toggleMute = (): void => {
   showOsd(isMuted.value ? t('common.muted') : `${t('common.volume')} ${Math.round(volume.value * 100)}%`);
 };
 
+/* ---------- 语音遥控播放控制意图（TvVoiceControl 派发） ---------- */
+/** pause/resume/volume/mute/fullscreen：直接映射播放控制函数；mpv 会话同链路 */
+const onVoiceIntent = (event: Event): void => {
+  const detail = (event as CustomEvent).detail as { kind?: string } | undefined;
+  if (!detail) return;
+  switch (detail.kind) {
+    case 'pause':
+    case 'resume':
+      togglePlay();
+      break;
+    case 'volumeUp':
+      changeVolume(0.05);
+      break;
+    case 'volumeDown':
+      changeVolume(-0.05);
+      break;
+    case 'mute':
+      toggleMute();
+      break;
+    case 'fullscreen':
+      // 小窗回全屏场景：通知TvLayout（若在播放页则等效于退出小窗语义已由路由处理）
+      showControls();
+      break;
+    default:
+      break;
+  }
+};
+window.addEventListener('tv-voice-intent', onVoiceIntent);
+
 /** mpv 会话音量增减：直控 mpv（0-130）；同时弹出全局音量 OSD 动画
  * （与内置播放器/菜单按钮一致的 TvVolumeOsd），并经 mpv show-text 双路提示
  * （独立窗口时渲染层 OSD 可能被 mpv 窗口盖住，内嵌时两者都可见） */
@@ -1803,6 +1832,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('tv-voice-intent', onVoiceIntent);
   // 卸载时立即落盘播放进度（节流可能未触发），确保续播可用
   if (canPersistHistory()) savePlayHistory();
   restoreHandler?.();

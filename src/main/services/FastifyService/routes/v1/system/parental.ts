@@ -62,6 +62,24 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
     },
   );
 
+  // 删除 PIN（body 须带已验证说明：路由侧要求先调 verify 成功；同时关闭儿童模式）
+  fastify.post<{ Body: { pin: string } }>(
+    `/${API_PREFIX}/pin/clear`,
+    { schema: { body: PinBodySchema } },
+    async (req, reply) => {
+      try {
+        const ok = await parentalService.verifyPin(req.body.pin);
+        if (!ok) {
+          return reply.code(200).send({ code: -1, msg: 'verify failed', data: { success: false } });
+        }
+        await parentalService.clearPin();
+        return reply.code(200).send({ code: 0, msg: 'ok', data: { success: true } });
+      } catch (error) {
+        return reply.code(500).send({ code: -1, msg: (error as Error).message, data: null });
+      }
+    },
+  );
+
   // 总开关（启用需已设 PIN）
   fastify.post<{ Body: { enabled: boolean } }>(
     `/${API_PREFIX}/enabled`,

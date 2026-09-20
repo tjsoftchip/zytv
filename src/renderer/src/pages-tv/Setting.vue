@@ -227,6 +227,7 @@ import { getSettingDetail, putSetting } from '@/api/setting';
 import { getLanAddresses } from '@/api/system';
 import { focusTo } from '@/tv/keymap';
 import { useTvOverlay } from '@/tv/useTvOverlay';
+import { bridge } from '@/utils/bridge';
 
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
 
@@ -245,7 +246,8 @@ interface SettingItem {
     | 'network'
     | 'syncPull'
     | 'syncPush'
-    | 'parentalPin';
+    | 'parentalPin'
+    | 'parentalPinClear';
   /** source 类型对应的源接口：site / iptv / analyze */
   sourceType?: 'site' | 'iptv' | 'analyze';
   /** cycle 档位（原始值数组，如导入类型 tvbox/catvod/drpy、导入方式 覆盖/追加） */
@@ -317,7 +319,7 @@ const groups = reactive<SettingGroup[]>([
   {
     id: 'grp-live',
     label: 'pages.setting.tv.group.live',
-    icon: 'radio-wave',
+    icon: 'radio',
     expanded: false,
     items: [
       { key: 'defaultIptv', label: 'pages.setting.tv.live.defaultIptv', kind: 'source', sourceType: 'iptv' },
@@ -355,10 +357,11 @@ const groups = reactive<SettingGroup[]>([
   {
     id: 'grp-parental',
     label: 'pages.setting.tv.group.parental',
-    icon: 'shield',
+    icon: 'lock-on',
     expanded: false,
     items: [
       { key: 'parental.pin', label: 'pages.setting.tv.parental.setPin', kind: 'parentalPin' },
+      { key: 'parental.pinClear', label: 'pages.setting.tv.parental.clearPin', kind: 'parentalPinClear' },
       { key: 'parental.enabled', label: 'pages.setting.tv.parental.enabled', kind: 'toggle' },
       {
         key: 'parental.dailyLimit',
@@ -691,8 +694,8 @@ const onItem = async (item: SettingItem): Promise<void> => {
     return;
   }
 
-  // 家长控制：PIN 设置（软键盘输入 4-8 位数字；已设 PIN 时先输旧 PIN）
-  if (item.kind === 'parentalPin') {
+  // 家长控制：PIN 设置（软键盘输入 4-8 位数字；已设 PIN 时先输旧 PIN）与 PIN 清除（先验证旧 PIN）
+  if (item.kind === 'parentalPin' || item.kind === 'parentalPinClear') {
     parentalPinItem = item;
     sourceMsg.value = '';
     sourceUrl.value = '';
@@ -867,6 +870,31 @@ const onSourceConfirm = async (value: string): Promise<void> => {
       MessagePlugin.warning(sourceMsg.value);
       return;
     }
+    // 清除 PIN：验证通过后删除（同时关闭儿童模式）
+    if (item.kind === 'parentalPinClear') {
+      try {
+        const resp = await bridge.parentalClearPin(pin);
+        if (resp?.success) {
+          item.value = false;
+          // 同步关闭开关行显示
+          const enabledItem = groups.flatMap((g) => g.items).find((it) => it.key === 'parental.enabled');
+          if (enabledItem) enabledItem.value = false;
+          sourceMsg.value = t('common.success');
+        } else {
+          sourceMsg.value = t('pages.setting.tv.parental.pinWrong');
+          parentalPinItem = item;
+          sourceUrl.value = '';
+          showKeyboard.value = true;
+          return;
+        }
+      } catch (error) {
+        sourceMsg.value = `${t('common.error')}: ${(error as Error).message}`;
+      }
+      window.setTimeout(() => {
+        if (sourceMsg.value !== t('common.loading')) sourceMsg.value = '';
+      }, 3000);
+      return;
+    }
     try {
       const config = await fetchParentalConfig();
       const hasPin = !!(config?.data?.hasPin ?? config?.hasPin);
@@ -959,6 +987,7 @@ const loadValues = async (): Promise<void> => {
           const resp = await fetchParentalConfig();
           const data = resp?.data ?? {};
           if (item.key === 'parental.pin') item.value = !!data.hasPin;
+          else if (item.key === 'parental.pinClear') item.value = !!data.hasPin;
           else if (item.key === 'parental.enabled') item.value = !!data.enabled;
           else if (item.key === 'parental.dailyLimit') item.value = Number(data.dailyLimitMinutes) || 0;
         } catch {

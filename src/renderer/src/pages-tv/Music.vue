@@ -11,6 +11,11 @@
         <t-icon name="heart" />
         <span>{{ t('pages.music.favorites') }}</span>
       </div>
+      <!-- 歌单导入：粘贴文本/txt → 逐条在线搜索匹配 → 勾选入收藏歌单 -->
+      <div v-focusable="{ id: 'btn-import-playlist' }" class="tv-chip" @click="openImportPanel">
+        <t-icon name="playlist-add" />
+        <span>{{ t('pages.ktv.importPlaylist') }}</span>
+      </div>
       <div v-focusable="{ id: 'btn-back-bang' }" class="tv-chip" @click="backToBang">
         <t-icon name="rollback" />
         <span>{{ t('pages.music.bangSection') }}</span>
@@ -110,16 +115,93 @@
       @input="keyword = $event"
       @confirm="onSearchConfirm"
     />
+    <!-- 歌单导入浮层：粘贴文本/txt → 逐条在线搜索匹配 → 勾选入收藏歌单 -->
+    <div v-if="showImportPanel" class="tv-overlay">
+      <div class="tv-overlay__panel tv-import-panel">
+        <!-- 第一步：输入 -->
+        <template v-if="importStep === 'input'">
+          <div class="tv-subtitle">{{ t('pages.ktv.importPlaylist') }}</div>
+          <div class="tv-dir-actions">
+            <div v-focusable="{ id: 'imp-paste' }" class="tv-chip is-primary" @click="showImportKeyboard = true">
+              <t-icon name="edit" />
+              <span>{{ t('pages.ktv.importPaste') }}</span>
+            </div>
+            <div v-focusable="{ id: 'imp-file' }" class="tv-chip" @click="pickImportFile">
+              <t-icon name="file" />
+              <span>{{ t('pages.ktv.importFile') }}</span>
+            </div>
+            <div v-focusable="{ id: 'imp-close' }" class="tv-chip" @click="showImportPanel = false">
+              <t-icon name="close" />
+              <span>{{ t('common.cancel') }}</span>
+            </div>
+          </div>
+          <div v-if="importMsg" class="tv-voice-raw">{{ importMsg }}</div>
+        </template>
+
+        <!-- 第二步：在线搜索匹配结果确认 -->
+        <template v-else>
+          <div class="tv-subtitle">
+            {{ t('pages.music.importSummary', [importMatched, importEntries.length - importMatched]) }}
+          </div>
+          <div class="tv-import-list">
+            <template v-for="(entry, idx) in importEntries" :key="idx">
+              <div v-if="entry.matches.length" class="tv-import-group">
+                {{ entry.name }}<em v-if="entry.singer" class="tv-import-singer"> - {{ entry.singer }}</em>
+              </div>
+              <div
+                v-for="(song, sIdx) in entry.matches.slice(0, 3)"
+                :key="`${entry.name}-${song.source}-${song.id}`"
+                v-focusable="{ id: `mimp-${idx}-${sIdx}` }"
+                class="tv-source-item"
+                :class="[{ 'is-active': importPicked.has(idx) && importChoice.get(idx)?.id === song.id }]"
+                @click="toggleImportPick(idx, song)"
+              >
+                <t-icon :name="importChoice.get(idx)?.id === song.id ? 'check-circle' : 'plus'" />
+                <span>{{ song.name }} - {{ song.singer }}</span>
+              </div>
+              <div v-if="!entry.matches.length" class="tv-import-group is-miss">
+                {{ entry.name }}<em v-if="entry.singer" class="tv-import-singer"> - {{ entry.singer }}</em>
+                <span class="tv-import-miss">{{ t('pages.ktv.importMiss') }}</span>
+              </div>
+            </template>
+          </div>
+          <div class="tv-dir-actions">
+            <div v-focusable="{ id: 'mimp-save' }" class="tv-chip is-primary" @click="saveImported">
+              <t-icon name="heart" />
+              <span>{{ t('pages.music.importSave', [importPicked.size]) }}</span>
+            </div>
+            <div v-focusable="{ id: 'mimp-back' }" class="tv-chip" @click="importStep = 'input'">
+              <t-icon name="chevron-left" />
+              <span>{{ t('common.back') }}</span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 歌单粘贴软键盘 -->
+    <tv-soft-keyboard
+      v-model:visible="showImportKeyboard"
+      mode="text"
+      :initial="importText"
+      :suggest="false"
+      @input="importText = $event"
+      @confirm="onImportTextConfirm"
+    />
   </div>
 </template>
 <script setup lang="ts">
+import { MessagePlugin } from 'tdesign-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
-import { fetchMusicBang, fetchMusicPlaylists, fetchMusicSearch } from '@/api/music';
+import { addMusicPlaylistSong, fetchMusicBang, fetchMusicPlaylists, fetchMusicSearch } from '@/api/music';
 import { useMusicPlayerStore } from '@/store';
 import { focusTo } from '@/tv/keymap';
+import { bridge } from '@/utils/bridge';
+import type { IPlaylistEntry } from '@/utils/playlistImport';
+import { parsePlaylistFile, parsePlaylistText } from '@/utils/playlistImport';
 
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
 
@@ -224,6 +306,127 @@ const loadBang = async (source: string, bang: string): Promise<void> => {
   } finally {
     loading.value = false;
   }
+};
+
+/* ---------- 歌单导入（听歌歌单：逐条在线搜索匹配 → 入收藏歌单） ---------- */
+interface IImportEntry extends IPlaylistEntry {
+  matches: IMusicRow[];
+}
+const showImportPanel = ref(false);
+const importStep = ref<'input' | 'confirm'>('input');
+const showImportKeyboard = ref(false);
+const importText = ref('');
+const importMsg = ref('');
+const importEntries = ref<IImportEntry[]>([]);
+const importPicked = ref<Set<number>>(new Set());
+const importChoice = ref<Map<number, IMusicRow>>(new Map());
+const importMatched = computed(() => importEntries.value.filter((e) => e.matches.length > 0).length);
+
+const openImportPanel = (): void => {
+  importStep.value = 'input';
+  importMsg.value = '';
+  showImportPanel.value = true;
+  requestAnimationFrame(() => focusTo('imp-paste'));
+};
+
+const runImportMatch = async (entries: IPlaylistEntry[]): Promise<void> => {
+  if (!entries.length) {
+    importMsg.value = t('pages.ktv.importEmpty');
+    return;
+  }
+  importMsg.value = t('common.loading');
+  // 逐条在线搜索（复用音乐搜索接口），取前 3 个候选
+  const results: IImportEntry[] = [];
+  for (const entry of entries) {
+    const kw = entry.singer ? `${entry.name} ${entry.singer}` : entry.name;
+    try {
+      const resp = await fetchMusicSearch({ keyword: kw, pageSize: 3 });
+      const list = (resp?.data?.songs ?? resp?.songs ?? []) as IMusicRow[];
+      // 规范化歌名相关性过滤（与 playlistMatch 同思路：包含即入围）
+      const norm = (s: string) => (s || '').toLowerCase().replace(/[\s'’"“（）()]/g, '');
+      const matches = list.filter((s) => {
+        const a = norm(entry.name);
+        const b = norm(s.name ?? '');
+        return b && (b.includes(a) || a.includes(b));
+      });
+      results.push({ ...entry, matches: matches.length ? matches : list.slice(0, 1) });
+    } catch {
+      results.push({ ...entry, matches: [] });
+    }
+  }
+  importMsg.value = '';
+  importEntries.value = results;
+  const picked = new Set<number>();
+  const choice = new Map<number, IMusicRow>();
+  results.forEach((e, idx) => {
+    if (e.matches[0]) {
+      picked.add(idx);
+      choice.set(idx, e.matches[0]);
+    }
+  });
+  importPicked.value = picked;
+  importChoice.value = choice;
+  importStep.value = 'confirm';
+  requestAnimationFrame(() => focusTo('mimp-0-0'));
+};
+
+const onImportTextConfirm = async (value: string): Promise<void> => {
+  showImportKeyboard.value = false;
+  importText.value = String(value ?? '');
+  await runImportMatch(parsePlaylistText(importText.value));
+};
+
+const pickImportFile = async (): Promise<void> => {
+  try {
+    const resp = await bridge.selectFileDialog({
+      filters: [{ name: 'Playlist', extensions: ['txt', 'm3u', 'm3u8'] }],
+    });
+    if (!Array.isArray(resp) || !resp.length) return;
+    await runImportMatch(await parsePlaylistFile(resp[0]));
+  } catch (error) {
+    importMsg.value = `${t('common.error')}: ${(error as Error).message}`;
+  }
+};
+
+const toggleImportPick = (idx: number, song: IMusicRow): void => {
+  const next = new Set(importPicked.value);
+  const choice = new Map(importChoice.value);
+  if (next.has(idx) && choice.get(idx)?.id === song.id) {
+    next.delete(idx);
+    choice.delete(idx);
+  } else {
+    next.add(idx);
+    choice.set(idx, song);
+  }
+  importPicked.value = next;
+  importChoice.value = choice;
+};
+
+/** 勾选项写入收藏歌单（source:id 去重由服务端保证） */
+const saveImported = async (): Promise<void> => {
+  const chosen = [...importChoice.value.entries()].filter(([idx]) => importPicked.value.has(idx));
+  let saved = 0;
+  for (const [, song] of chosen) {
+    try {
+      await addMusicPlaylistSong({
+        song: {
+          id: song.id,
+          name: song.name,
+          singer: song.singer,
+          albumName: song.albumName,
+          interval: song.interval,
+          picUrl: song.picUrl,
+          source: song.source,
+        },
+      });
+      saved += 1;
+    } catch {
+      // 单条失败继续
+    }
+  }
+  importMsg.value = t('pages.music.importSaved', [saved]);
+  showImportPanel.value = false;
+  MessagePlugin.success(t('pages.music.importSaved', [saved]));
 };
 
 const loadFavorites = async (): Promise<void> => {

@@ -11,6 +11,7 @@ export default {
     },
     parental: {
       setPin: 'Set PIN',
+      clearPin: 'Clear PIN',
       enabled: 'Kids Mode',
       dailyLimit: 'Daily Watch Limit',
       pinInvalid: 'PIN must be 4-8 digits',

@@ -49,6 +49,11 @@ export const bridge = {
     return ipcInvoke(IPC_CHANNEL.VOICE_STATUS);
   },
 
+  /** 家长控制：删除 PIN（须 PIN 验证通过；同时关闭儿童模式） */
+  parentalClearPin(pin: string): Promise<{ success: boolean }> {
+    return ipcInvoke(IPC_CHANNEL.PARENTAL_CLEAR_PIN, pin);
+  },
+
   /** 文件读取 */
   readFile(path: string): Promise<string> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.FS_FILE_READ, path);

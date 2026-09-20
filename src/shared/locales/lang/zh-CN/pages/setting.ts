@@ -11,6 +11,7 @@ export default {
     },
     parental: {
       setPin: '设置 PIN',
+      clearPin: '清除 PIN',
       enabled: '儿童模式',
       dailyLimit: '每日观看上限',
       pinInvalid: 'PIN 需为 4-8 位数字',

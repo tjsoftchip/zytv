@@ -26,7 +26,7 @@
         :class="[{ 'is-active': kidsMode }]"
         @click="toggleKidsMode"
       >
-        <t-icon :name="kidsMode ? 'shield' : 'shield-transparent'" />
+        <t-icon :name="kidsMode ? 'lock-on' : 'lock-off'" />
         <span>{{ t('pages.setting.tv.parental.enabled') }}</span>
       </div>
       <!-- 系统关机：两步确认防误触（与 History 清空一致的交互模式） -->
@@ -47,6 +47,9 @@
 
     <!-- 小窗播放器：Player 页最小化的会话（播放页自身不显示） -->
     <tv-mini-player v-if="route.path !== '/tv/player'" />
+
+    <!-- 语音遥控（全局）：麦克风按钮 + 意图执行（播放/暂停/音量/搜索/返回…） -->
+    <tv-voice-control v-if="route.path !== '/tv/player'" />
 
     <!-- 儿童模式锁屏遮罩：每日观看上限用尽时全屏锁定（PIN 解锁） -->
     <tv-parental-lock />
@@ -74,6 +77,7 @@ import { bridge } from '@/utils/bridge';
 import TvMiniPlayer from './components/TvMiniPlayer.vue';
 import TvParentalLock from './components/TvParentalLock.vue';
 import TvSoftKeyboard from './components/TvSoftKeyboard.vue';
+import TvVoiceControl from './components/TvVoiceControl.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -216,8 +220,19 @@ onMounted(() => {
   kidsPollTimer = window.setInterval(() => void refreshKidsMode(), 60_000);
 });
 
+/* ---------- 语音遥控全局意图（TvLayout 层职责：导航类） ---------- */
+/** back=返回上一页 / home=回首页；播放控制类（暂停/音量）由 Player/Music 页监听 */
+const onVoiceIntent = (event: Event): void => {
+  const detail = (event as CustomEvent).detail as { kind?: string } | undefined;
+  if (!detail) return;
+  if (detail.kind === 'back') router.back();
+  else if (detail.kind === 'home') router.push('/tv');
+};
+window.addEventListener('tv-voice-intent', onVoiceIntent);
+
 onBeforeUnmount(() => {
   resetShutdownConfirm();
   if (kidsPollTimer !== undefined) window.clearInterval(kidsPollTimer);
+  window.removeEventListener('tv-voice-intent', onVoiceIntent);
 });
 </script>

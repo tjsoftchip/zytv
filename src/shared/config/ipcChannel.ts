@@ -155,6 +155,10 @@ export enum IPC_CHANNEL {
   VOICE_TRANSCRIBE = 'voice:transcribe',
   /** 二进制/模型就绪状态查询（设置页展示） */
   VOICE_STATUS = 'voice:status',
+
+  /* ---------- 家长控制 ---------- */
+  /** 删除 PIN（须 PIN 验证通过；同时关闭儿童模式） */
+  PARENTAL_CLEAR_PIN = 'parental:clear-pin',
   WINDOW_MAIN = 'window:main',
   WINDOW_BROWSER = 'window:browser',
 
