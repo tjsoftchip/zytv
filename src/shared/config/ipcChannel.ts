@@ -147,6 +147,14 @@ export enum IPC_CHANNEL {
   WINDOW_STATUS = 'window:status',
 
   WINDOW_PLAYER = 'window:player',
+
+  /* ---------- 语音遥控（VoiceService） ---------- */
+  /** whisper 二进制/模型就绪检查与按需下载 */
+  VOICE_READY = 'voice:ready',
+  /** 转写 16k wav（ArrayBuffer → 识别文本） */
+  VOICE_TRANSCRIBE = 'voice:transcribe',
+  /** 二进制/模型就绪状态查询（设置页展示） */
+  VOICE_STATUS = 'voice:status',
   WINDOW_MAIN = 'window:main',
   WINDOW_BROWSER = 'window:browser',
 

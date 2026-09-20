@@ -1,4 +1,4 @@
-import type { Buffer } from 'node:buffer';
+import { Buffer } from 'node:buffer';
 import path from 'node:path';
 
 import { loggerService } from '@logger';
@@ -20,6 +20,7 @@ import { pluginService } from '@main/services/PluginService';
 import { proxyManager } from '@main/services/ProxyManager';
 import { shortcutService } from '@main/services/ShortcutService';
 import { trayService } from '@main/services/TrayService';
+import { voiceService } from '@main/services/VoiceService';
 import { windowService } from '@main/services/WindowService';
 import { createDir, fileDelete, pathExist, readDirFaster, readFile, saveFile } from '@main/utils/file';
 import type { IHomePath, ISystemPath, IUserPath } from '@main/utils/path';
@@ -752,6 +753,31 @@ export function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
     } else {
       windowService.createPlayerWindow();
     }
+  });
+
+  /* ---------- 语音遥控（VoiceService） ---------- */
+  // whisper 二进制/模型就绪检查，未就绪时按需下载（可选模型名 + 进度回调经 webContents 推送）
+  ipcMain.handle(IPC_CHANNEL.VOICE_READY, (event: Electron.IpcMainInvokeEvent, model?: 'tiny' | 'base') => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    void voiceService
+      .ensureReady(model ?? 'base', (pct: number) => {
+        win?.webContents.send(IPC_CHANNEL.VOICE_READY, { progress: pct });
+      })
+      .then((ok) => {
+        win?.webContents.send(IPC_CHANNEL.VOICE_READY, { done: true, ok });
+      });
+    // 立即返回，进度/完成经 VOICE_READY 通道推送
+    return true;
+  });
+
+  // 转写 16k 单声道 wav（渲染层录音 ArrayBuffer）
+  ipcMain.handle(IPC_CHANNEL.VOICE_TRANSCRIBE, (_e: Electron.IpcMainInvokeEvent, wav: ArrayBuffer) => {
+    return voiceService.transcribe(Buffer.from(wav));
+  });
+
+  // 就绪状态查询（设置页展示）
+  ipcMain.handle(IPC_CHANNEL.VOICE_STATUS, () => {
+    return voiceService.status();
   });
 
   ipcMain.handle(IPC_CHANNEL.WINDOW_MAIN, () => {

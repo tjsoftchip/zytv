@@ -33,6 +33,22 @@ const httpGet = async (url: string): Promise<any> => {
 export const bridge = {
   isElectron,
 
+  /* ---------- 语音遥控（VoiceService） ---------- */
+  /** whisper 就绪检查与按需下载（进度/完成经 VOICE_READY 通道推送） */
+  voiceReady(model?: 'tiny' | 'base'): Promise<boolean> {
+    return ipcInvoke(IPC_CHANNEL.VOICE_READY, model);
+  },
+
+  /** 转写 16k 单声道 wav（渲染层录音 ArrayBuffer → 识别文本） */
+  voiceTranscribe(wav: ArrayBuffer): Promise<string> {
+    return ipcInvoke(IPC_CHANNEL.VOICE_TRANSCRIBE, wav);
+  },
+
+  /** 语音组件就绪状态（binaryReady/modelReady/model） */
+  voiceStatus(): Promise<{ binaryReady: boolean; modelReady: boolean; model: string }> {
+    return ipcInvoke(IPC_CHANNEL.VOICE_STATUS);
+  },
+
   /** 文件读取 */
   readFile(path: string): Promise<string> {
     if (isElectron) return ipcInvoke(IPC_CHANNEL.FS_FILE_READ, path);

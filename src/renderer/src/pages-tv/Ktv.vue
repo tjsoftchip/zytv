@@ -42,6 +42,9 @@
         <span>{{ t('pages.ktv.rank') }}</span>
       </div>
 
+      <!-- 语音遥控：麦克风按钮（录音 → whisper 转写 → 意图执行） -->
+      <tv-voice-control />
+
       <div
         v-focusable="{ id: 'btn-cancel' }"
         class="tv-chip"
@@ -331,6 +334,7 @@ import {
   ktvEnvInit,
   ktvScan,
 } from '@/api/ktv';
+import TvVoiceControl from '@/pages-tv/components/TvVoiceControl.vue';
 import { getKtvQueueStore } from '@/store/modules/ktvQueue';
 import { focusTo } from '@/tv/keymap';
 import { useTvOverlay } from '@/tv/useTvOverlay';

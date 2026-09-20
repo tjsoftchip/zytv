@@ -316,6 +316,59 @@ body.tv-mode .tv-subtitle {
 }
 
 /**
+ * TV 语音遥控：工具栏麦克风按钮 + 结果浮层
+ */
+.tv-chip--voice {
+  &.is-listening {
+    border-color: var(--td-error-color, #d54941);
+    color: var(--td-error-color, #d54941);
+    animation: tv-voice-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes tv-voice-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.tv-voice-result {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-spacing-sm);
+  font-size: 22px;
+  color: var(--td-success-color, #2ba471);
+
+  .t-icon {
+    font-size: 28px;
+  }
+}
+
+.tv-voice-raw {
+  margin-top: var(--tv-spacing-xs);
+  color: var(--tv-text-secondary);
+  font-size: 17px;
+}
+
+.tv-voice-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  z-index: 130;
+  padding: var(--tv-spacing-xs) var(--tv-spacing-md);
+  border-radius: var(--tv-poster-radius);
+  background: color-mix(in srgb, var(--tv-bg-secondary, #1a1a1a) 94%, transparent);
+  border: 1px solid var(--tv-border, rgba(255, 255, 255, 0.12));
+  color: var(--tv-text-primary);
+  font-size: 17px;
+}
+
+/**
  * KTV 评分 OSD（App 根部，与音量 OSD 同位级）：live=实时分 / final=总分定格
  */
 .tv-score-osd {
