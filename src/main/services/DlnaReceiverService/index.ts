@@ -55,7 +55,7 @@ export interface IDlnaCastRequest {
  */
 class DlnaReceiverService {
   private static instance: DlnaReceiverService | null = null;
-  private udn = `uuid:zyfun-dmr-${Math.random().toString(16).slice(2, 10)}`;
+  private udn = `uuid:zytv-dmr-${Math.random().toString(16).slice(2, 10)}`;
   private socket: Socket | null = null;
   private aliveTimer: NodeJS.Timeout | undefined;
   private started = false;
@@ -200,7 +200,7 @@ class DlnaReceiverService {
       `NTS: ${nts}`,
       nts === 'ssdp:alive' ? `CACHE-CONTROL: max-age=60` : '',
       `LOCATION: ${this.deviceLocation()}`,
-      `SERVER: ${APP_NAME}/${APP_VERSION} UPnP/1.0 zyfun-dmr/1.0`,
+      `SERVER: ${APP_NAME}/${APP_VERSION} UPnP/1.0 zytv-dmr/1.0`,
       `USN: ${this.udn}::${SSDP_ST}`,
       nts === 'ssdp:alive' ? `ST: ${SSDP_ST}` : '',
       '',
@@ -220,7 +220,7 @@ class DlnaReceiverService {
       'HTTP/1.1 200 OK',
       'CACHE-CONTROL: max-age=60',
       `LOCATION: ${this.deviceLocation()}`,
-      `SERVER: ${APP_NAME}/${APP_VERSION} UPnP/1.0 zyfun-dmr/1.0`,
+      `SERVER: ${APP_NAME}/${APP_VERSION} UPnP/1.0 zytv-dmr/1.0`,
       'EXT:',
       `ST: ${SSDP_ST}`,
       `USN: ${this.udn}::${SSDP_ST}`,
@@ -245,8 +245,8 @@ class DlnaReceiverService {
       `<device>` +
       `<deviceType>${SSDP_ST}</deviceType>` +
       `<friendlyName>${esc(APP_NAME)} 电视</friendlyName>` +
-      `<manufacturer>zyfun</manufacturer>` +
-      `<modelName>zyfun-dmr</modelName>` +
+      `<manufacturer>zytv</manufacturer>` +
+      `<modelName>zytv-dmr</modelName>` +
       `<UDN>${this.udn}</UDN>` +
       `<serviceList>` +
       `<service>` +

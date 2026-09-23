@@ -83,7 +83,7 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         flags: [...new Set(orderedAnalyzes.flatMap((item) => item.flag ?? []))],
         lives: [
           {
-            name: 'zyfun直播',
+            name: 'zytv直播',
             type: 0,
             url: `${base}/api/v1/${API_PREFIX}/live.txt`,
             epg: 'http://epg.51zmt.top:8000/api/diyp/',

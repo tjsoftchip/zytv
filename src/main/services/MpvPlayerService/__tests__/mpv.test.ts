@@ -4,9 +4,9 @@ import { buildMpvArgs } from '../index';
 
 describe('buildMpvArgs', () => {
   it('包含基础参数：ipc server / keep-open / 网络超时与缓存', () => {
-    const args = buildMpvArgs('https://example.com/a.m3u8', undefined, {}, '/tmp/zyfun-mpv-test.sock');
+    const args = buildMpvArgs('https://example.com/a.m3u8', undefined, {}, '/tmp/zytv-mpv-test.sock');
     expect(args).toContain('--no-terminal');
-    expect(args).toContain('--input-ipc-server=/tmp/zyfun-mpv-test.sock');
+    expect(args).toContain('--input-ipc-server=/tmp/zytv-mpv-test.sock');
     expect(args).toContain('--keep-open=yes');
     expect(args).toContain('--network-timeout=15');
     expect(args).toContain('--cache=yes');

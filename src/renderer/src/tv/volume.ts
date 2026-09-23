@@ -10,7 +10,7 @@
 
 import { ref } from 'vue';
 
-const STORAGE_KEY = 'zyfun.tv.volume';
+const STORAGE_KEY = 'zytv.tv.volume';
 const DEFAULT_VOLUME = 0.8;
 const OSD_DURATION = 1200;
 

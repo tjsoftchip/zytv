@@ -142,7 +142,7 @@ export async function lrclibCandidates(target: ILyricsSearchTarget): Promise<IKt
         m.request.request({
           url: `${LRCLIB_SEARCH_URL}?${params.toString()}`,
           method: 'GET',
-          headers: { 'User-Agent': 'zyfun-ktv/1.0' },
+          headers: { 'User-Agent': 'zytv-ktv/1.0' },
         }),
       );
       rawResults = Array.isArray(data) ? data : [];

@@ -193,8 +193,8 @@ export default {
     inputEg: '請輸入, 如: {0}',
     inputSet: '點擊設置',
     request: {
-      headers: `請輸入, 如: {'{'} "User-Agent": "zyfun" {'}'}`,
-      data: `請輸入, 如: {'{'} "uuid": "zyfun" {'}'}`,
+      headers: `請輸入, 如: {'{'} "User-Agent": "zytv" {'}'}`,
+      data: `請輸入, 如: {'{'} "uuid": "zytv" {'}'}`,
     },
   },
   message: {

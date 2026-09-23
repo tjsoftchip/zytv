@@ -57,7 +57,7 @@ export function buildMpvArgs(
   url: string,
   headers?: Record<string, any>,
   opts: IMpvPlayOptions = {},
-  socketPath: string = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`),
+  socketPath: string = join(tmpdir(), `zytv-mpv-${randomUUID()}.sock`),
 ): string[] {
   const args = [
     '--no-terminal',
@@ -125,12 +125,12 @@ export interface IMpvStatus {
   /** 会话结束时置位：mpv end-file reason=quit/stop（用户主动 q/关窗），渲染层据此不自动换源重开 */
   userClosed?: boolean;
   /**
-   * 独立窗口按键回传（input.conf script-message zyfun-key）：
+   * 独立窗口按键回传（input.conf script-message zytv-key）：
    * up/down/volume-up/volume-down/mute——mpv 窗口持焦点时 Electron 收不到按键，
    * 经此回传渲染层走与内置播放器一致的语义处理（换台/换集/音量）。
    */
   key?: string;
-  /** 独立窗口数字键回传（zyfun-digit）：'0'-'9'，直播数字选台用 */
+  /** 独立窗口数字键回传（zytv-digit）：'0'-'9'，直播数字选台用 */
   digit?: string;
 }
 
@@ -165,7 +165,7 @@ interface IMpvCommandResponse {
   event?: string;
   /** end-file 原因：quit/stop=用户主动退出；eof/error/redirect=流结束或异常 */
   reason?: string;
-  /** client-message 事件参数（input.conf script-message zyfun-key/zyfun-digit） */
+  /** client-message 事件参数（input.conf script-message zytv-key/zytv-digit） */
   args?: unknown[];
 }
 
@@ -263,27 +263,27 @@ class MpvPlayerService {
     this.userClosed = false;
 
     const mpvPath = this.locateMpv();
-    this.socketPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}.sock`);
+    this.socketPath = join(tmpdir(), `zytv-mpv-${randomUUID()}.sock`);
     // 附加键位绑定：退出 + 遥控键回传。mpv 默认键位只有 q 退出（ESC 未绑定），
     // 独立窗口模式下键盘/蓝牙遥控的按键直接落在 mpv 窗口上，Electron 收不到——
-    // 需要与内置播放器对齐的键位经 script-message 回传渲染层（zyfun-key/zyfun-digit）：
+    // 需要与内置播放器对齐的键位经 script-message 回传渲染层（zytv-key/zytv-digit）：
     //   退出：ESC / BS（Backspace，TV 返回键）/ XF86Back（部分遥控返回键）
     //   回传：UP/DOWN（直播换台、影视上下集）、XF86Audio*（音量/静音）、数字键（选台）
     // LEFT/RIGHT/SPACE 等保留 mpv 原生键位（快进快退/暂停），无需回传。
     // 均与 q 等价（end-file reason=quit → userClosed）。--input-conf 是附加
     // （非 --input-default-bindings=no 的替换），mpv 其余自带快捷键全部保留。
-    this.inputConfPath = join(tmpdir(), `zyfun-mpv-${randomUUID()}-input.conf`);
+    this.inputConfPath = join(tmpdir(), `zytv-mpv-${randomUUID()}-input.conf`);
     try {
       const inputConf = [
         'ESC quit',
         'BS quit',
         'XF86Back quit',
-        'UP script-message zyfun-key up',
-        'DOWN script-message zyfun-key down',
-        'XF86AudioRaiseVolume script-message zyfun-key volume-up',
-        'XF86AudioLowerVolume script-message zyfun-key volume-down',
-        'XF86AudioMute script-message zyfun-key mute',
-        ...Array.from({ length: 10 }, (_, i) => `${i} script-message zyfun-digit ${i}`),
+        'UP script-message zytv-key up',
+        'DOWN script-message zytv-key down',
+        'XF86AudioRaiseVolume script-message zytv-key volume-up',
+        'XF86AudioLowerVolume script-message zytv-key volume-down',
+        'XF86AudioMute script-message zytv-key mute',
+        ...Array.from({ length: 10 }, (_, i) => `${i} script-message zytv-digit ${i}`),
       ].join('\n');
       writeFileSync(this.inputConfPath, `${inputConf}\n`, 'utf8');
     } catch (error) {
@@ -432,9 +432,9 @@ class MpvPlayerService {
         if (msg.event === 'client-message') {
           const args = (msg.args as unknown[] | undefined) ?? [];
           const names = args.map((a) => String(a));
-          if (names[0] === 'zyfun-key' && names[1]) {
+          if (names[0] === 'zytv-key' && names[1]) {
             this.pendingKey = names[1];
-          } else if (names[0] === 'zyfun-digit' && names[1]) {
+          } else if (names[0] === 'zytv-digit' && names[1]) {
             this.pendingDigit = names[1];
           }
         }

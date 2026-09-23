@@ -23,7 +23,7 @@ const disclaimerMD = `> Release date: April 30, 2026
 
 > Effective Date: April 30, 2026
 
-**Thank you for choosing to use \`zyfun\` (hereinafter referred to as the Software), the user (hereinafter referred to as you) before using the Software, please read and understand the following:**
+**Thank you for choosing to use \`zytv\` (hereinafter referred to as the Software), the user (hereinafter referred to as you) before using the Software, please read and understand the following:**
 
 1. If you do not agree with any of the following, please stop using the Software immediately. Once you start using the Software, you agree.
 2. This software is for personal study, research and technical exchange only, and only provides display functions, all data resources are provided by your own production, including but not limited to video sites, media sharing sites. The Software has no control over the legality, accuracy, completeness or availability of these data resources, and therefore is not responsible for the authenticity, legality or applicability of the content of the resources.

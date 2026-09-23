@@ -136,7 +136,7 @@ const tool = async () => {
     'https://voddemo-play.volcvod.com/oQ8YhILEoRRtzAJuQfdsDZQ75RZkLxAv9wX0Zr?auth_key=1871887663-4aa8f75738e64f95a56aface7fe12364-0-9ff7de60c93cfd3fc0e08aa9b28733e2',
   );
   console.log('checkTypeContentType', checkTypeContentType);
-  const headers = { 'multi-part': 'zyfun', 'user-agent': 'zy', host: 'zy.fun' };
+  const headers = { 'multi-part': 'zytv', 'user-agent': 'zy', host: 'zy.fun' };
   console.log('origin-headers', headers);
   const safeHeaders = mediaUtils.removeUnSafeHeaders(headers);
   console.log('safe-headers', safeHeaders);
@@ -232,7 +232,7 @@ const create = async () => {
     type: form.value.type,
     container: 'mse',
     next: form.value.next,
-    headers: { 'multi-part': 'zyfun' },
+    headers: { 'multi-part': 'zytv' },
     startTime: form.value.startTime,
   };
   if (mseRef.value.instance()) {

@@ -1,5 +1,5 @@
 [project]
-name = "zyfun-ktv-analyzer"
+name = "zytv-ktv-analyzer"
 version = "0.1.0"
 description = "KTV analyzer pipeline (ported from Nightingale): stem separation + lyrics transcription/alignment"
 requires-python = ">=3.10,<3.13"

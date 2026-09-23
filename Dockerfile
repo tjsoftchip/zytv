@@ -1,15 +1,15 @@
 # syntax=docker/dockerfile:1.7
 #
-# zyfun Server 模式容器镜像（M0-2：支持 multi-arch x64/arm64）
+# zytv Server 模式容器镜像（M0-2：支持 multi-arch x64/arm64）
 #
 # 用法：
-#   docker buildx build --platform linux/amd64,linux/arm64 -t zyfun:server .
+#   docker buildx build --platform linux/amd64,linux/arm64 -t zytv:server .
 #   docker run -d \
-#     --name zyfun \
+#     --name zytv \
 #     -p 9978:9978 \
-#     -e ZYFUN_API_TOKEN=your-secret \
-#     -v zyfun-data:/var/lib/zyfun \
-#     zyfun:server
+#     -e ZYTV_API_TOKEN=your-secret \
+#     -v zytv-data:/var/lib/zytv \
+#     zytv:server
 #
 # 浏览器访问 http://server:9978/ 即可使用 Web 前端。
 # API 调用需在请求头带 Authorization: Bearer your-secret。
@@ -17,8 +17,8 @@
 #
 # 说明：
 # Electron 在 headless 模式下仍需要基础 X 库（libgtk、libnss）链接，
-# 但通过 ZYFUN_HEADLESS=true 跳过窗口创建，不启动 X server。
-# 数据目录 /var/lib/zyfun 持久化数据库、配置、日志。
+# 但通过 ZYTV_HEADLESS=true 跳过窗口创建，不启动 X server。
+# 数据目录 /var/lib/zytv 持久化数据库、配置、日志。
 
 ARG NODE_VERSION=24
 
@@ -63,11 +63,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # 非 root 运行
-RUN groupadd -r zyfun && useradd -r -g zyfun -G audio,video zyfun
+RUN groupadd -r zytv && useradd -r -g zytv -G audio,video zytv
 
 # 数据目录
-RUN install -d -o zyfun -g zyfun /var/lib/zyfun
-ENV ZYFUN_DATA_DIR=/var/lib/zyfun
+RUN install -d -o zytv -g zytv /var/lib/zytv
+ENV ZYTV_DATA_DIR=/var/lib/zytv
 
 WORKDIR /app
 
@@ -79,10 +79,10 @@ COPY --from=builder /app/node_modules ./node_modules
 # 资源文件（ffmpeg/ffprobe 等二进制）
 COPY --from=builder /app/resources ./resources
 
-USER zyfun
+USER zytv
 
 # Server 模式环境变量
-ENV ZYFUN_HEADLESS=true \
+ENV ZYTV_HEADLESS=true \
     NODE_ENV=production \
     ELECTRON_DISABLE_SANDBOX=1 \
     ELECTRON_DISABLE_SECURITY_WARNINGS=true
@@ -93,5 +93,5 @@ EXPOSE 9978
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:9978/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" || exit 1
 
-# 启动：用 electron 运行 main 入口（ZYFUN_HEADLESS=true 跳过窗口创建，只起 Fastify）
+# 启动：用 electron 运行 main 入口（ZYTV_HEADLESS=true 跳过窗口创建，只起 Fastify）
 CMD ["node_modules/.bin/electron", "out/main/index.js"]

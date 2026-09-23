@@ -6,7 +6,7 @@ import { app, session, webContents } from 'electron';
 
 /**
  * init the useragent of the webview session
- * remove the zyfun and Electron from the useragent
+ * remove the zytv and Electron from the useragent
  */
 export function initSessionUserAgent() {
   const wvSession = session.fromPartition('persist:webview');

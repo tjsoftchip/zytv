@@ -9,7 +9,7 @@
 
 ### 1.1 Headless 启动分支
 
-新增环境变量 `ZYFUN_HEADLESS=true`，在 `src/main/index.ts` 的 `setupReady()` 入口加分支：
+新增环境变量 `ZYTV_HEADLESS=true`，在 `src/main/index.ts` 的 `setupReady()` 入口加分支：
 
 - headless 模式：跳过 `windowService.createMainWindow()` / `trayService` / `menuService`，只保留 `fastifyService.start()`。
 - 桌面模式：代码路径完全不变，零影响。
@@ -59,17 +59,17 @@
 
 `src/main/services/FastifyService/index.ts` 的 `registerHooks()`：
 
-- 环境变量 `ZYFUN_API_TOKEN` 配置时启用 Bearer token 鉴权。
+- 环境变量 `ZYTV_API_TOKEN` 配置时启用 Bearer token 鉴权。
 - 仅 `/api/*` 路由需要鉴权，静态资源/swagger/健康检查不鉴权。
 
 ### 2.4 部署流程
 
 ```bash
 # 1. 构建（headless 模式）
-ZYFUN_HEADLESS=true pnpm build
+ZYTV_HEADLESS=true pnpm build
 
 # 2. 启动
-ZYFUN_HEADLESS=true ZYFUN_API_TOKEN=your-secret ./zyfun
+ZYTV_HEADLESS=true ZYTV_API_TOKEN=your-secret ./zytv
 
 # 3. 访问
 # 浏览器打开 http://server:9978/
@@ -129,8 +129,8 @@ ZYFUN_HEADLESS=true ZYFUN_API_TOKEN=your-secret ./zyfun
 # 1. Ubuntu Server 安装最小桌面
 sudo apt install xorg openbox
 
-# 2. 配置 openbox 自启 zyfun
-echo './zyfun &' >> ~/.config/openbox/autostart
+# 2. 配置 openbox 自启 zytv
+echo './zytv &' >> ~/.config/openbox/autostart
 
 # 3. 启动 X 会话
 startx
@@ -183,7 +183,7 @@ startx
 
 - Server 模式多用户：目前单用户，需要扩展为多用户隔离。
 - TV 模式语音控制：集成语音识别 SDK，支持语音搜索/控制。
-- TV 模式 HDMI-CEC：探索 HDMI-CEC 协议，支持电视遥控器直接控制 zyfun。
+- TV 模式 HDMI-CEC：探索 HDMI-CEC 协议，支持电视遥控器直接控制 zytv。
 
 ## 七、验证
 

@@ -1,7 +1,8 @@
 // don't reorder this file, it's used to initialize the app data dir and
 // other which should be run before the main process is ready
 
-import { existsSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 
 import { electronApp, optimizer } from '@electron-toolkit/utils';
@@ -39,6 +40,29 @@ import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer';
 import fixPath from 'fix-path';
 
 const logger = loggerService.withContext(LOG_MODULE.MAIN);
+
+/**
+ * userData 目录迁移（更名 zyfun → zytv 一次性兼容）：
+ * 旧版数据在 `<用户目录>/zyfun`（Electron 默认按 package.json name 取 userData），
+ * 新版为 `<用户目录>/zytv`。首次启动时若新目录不存在且旧目录存在则整体迁移，
+ * 避免用户升级后丢失数据库/配置/插件。
+ */
+const migrateLegacyUserData = (): void => {
+  try {
+    const newPath = app.getPath('userData');
+    if (app.getPath('userData').endsWith('zytv') && !existsSync(newPath)) {
+      const legacyPath = join(dirname(newPath), 'zyfun');
+      if (existsSync(legacyPath)) {
+        cpSync(legacyPath, newPath, { recursive: true });
+        logger.info(`已从旧数据目录迁移: ${legacyPath} -> ${newPath}`);
+      }
+    }
+  } catch (err) {
+    logger.warn(`旧数据目录迁移失败，将使用全新目录: ${String(err)}`);
+  }
+};
+
+migrateLegacyUserData();
 
 /** Linux /dev/dri render 节点探测：存在才注入 VAAPI 硬解 feature（缺失自动降级软解） */
 const detectDriAvailable = (): boolean => {
@@ -160,7 +184,7 @@ const setupApp = async () => {
    * VaapiIgnoreDriverChecks 在无驱动环境下引发花屏/崩溃（M2a-1，软解兜底）。
    *
    * 已验证（RK3399 板上实验 2026-09-18）：这些 VAAPI feature 开关只对编译期
-   * 启用了 use_vaapi/libva 的 Chromium 构建有效；Electron 官方二进制（zyfun 用的
+   * 启用了 use_vaapi/libva 的 Chromium 构建有效；Electron 官方二进制（zytv 用的
    * Chrome/146 构建）不链接 libva、也不含 vaapi_wrapper/v4l2 解码代码，开关无效
    * 并回退软解。Linux 端视频硬解走下方 MpvPlayerService 的 vaapi-copy 路径。
    */

@@ -1,9 +1,9 @@
-# zyfun Server systemd 单元（M0-3，docs/media-host-dev-plan.md §M0-3）
+# zytv Server systemd 单元（M0-3，docs/media-host-dev-plan.md §M0-3）
 # 安装：sudo ./build/server/install-server-service.sh [--enable]
 # 或由 deb 安装后自动注册（build/linux-deb-postinst.sh，仅注册不自动启动）。
-# 手动控制：systemctl {enable --now|disable --now|restart|status} zyfun-server
+# 手动控制：systemctl {enable --now|disable --now|restart|status} zytv-server
 [Unit]
-Description=zyfun Media Server (headless)
+Description=zytv Media Server (headless)
 Documentation=https://github.com/tjsoftchip/zytv
 After=network-online.target
 Wants=network-online.target
@@ -11,20 +11,20 @@ Wants=network-online.target
 [Service]
 Type=simple
 # 无头 Server：不创建窗口/托盘，只起 Fastify :9978
-Environment=ZYFUN_HEADLESS=true
+Environment=ZYTV_HEADLESS=true
 Environment=NODE_ENV=production
-# Linux 容器/root 运行需要（deb 默认装到 /opt/zyfun）
+# Linux 容器/root 运行需要（deb 默认装到 /opt/zytv）
 Environment=ELECTRON_DISABLE_SANDBOX=1
-# 额外环境变量可放 /etc/zyfun/server.env（如 ZYFUN_API_TOKEN）
-EnvironmentFile=-/etc/zyfun/server.env
-WorkingDirectory=/opt/zyfun
-ExecStart=/opt/zyfun/zyfun --no-sandbox
+# 额外环境变量可放 /etc/zytv/server.env（如 ZYTV_API_TOKEN）
+EnvironmentFile=-/etc/zytv/server.env
+WorkingDirectory=/opt/zytv
+ExecStart=/opt/zytv/zytv --no-sandbox
 Restart=on-failure
 RestartSec=5
-# 默认以 root 运行（可读写 /var/lib/zyfun 与媒体挂载点）；
-# 如需降权：取消注释并调整 /var/lib/zyfun 属主。
-# User=zyfun
-# Group=zyfun
+# 默认以 root 运行（可读写 /var/lib/zytv 与媒体挂载点）；
+# 如需降权：取消注释并调整 /var/lib/zytv 属主。
+# User=zytv
+# Group=zytv
 
 [Install]
 WantedBy=multi-user.target

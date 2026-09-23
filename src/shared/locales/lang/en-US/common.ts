@@ -200,8 +200,8 @@ export default {
     inputEg: 'please enter, e.g. {0}',
     inputSet: 'click to set',
     request: {
-      headers: `please enter, e.g. {'{'} "User-Agent": "zyfun" {'}'}`,
-      data: `please enter, e.g. {'{'} "uuid": "zyfun" {'}'}`,
+      headers: `please enter, e.g. {'{'} "User-Agent": "zytv" {'}'}`,
+      data: `please enter, e.g. {'{'} "uuid": "zytv" {'}'}`,
     },
   },
   message: {

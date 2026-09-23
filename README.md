@@ -13,7 +13,7 @@
 
 ## 📖 软件介绍
 
-zytv 是基于 [zyfun](https://github.com/Hiram-Wong/zyfun) 深度定制的跨平台影音播放工具，延续了原项目的极简理念与强大的资源聚合能力，并在此基础上：
+zytv 是基于 [zytv](https://github.com/Hiram-Wong/zyfun) 深度定制的跨平台影音播放工具，延续了原项目的极简理念与强大的资源聚合能力，并在此基础上：
 
 - 新增 **TV 模式**：面向电视终端的遥控器交互界面，支持 HDMI 电视 + 遥控器使用
 - 新增 **Server / Headless 模式**：可在无桌面环境的服务器上运行，浏览器访问全部功能
@@ -53,13 +53,13 @@ zytv 是基于 [zyfun](https://github.com/Hiram-Wong/zyfun) 深度定制的跨�
 ## 💻 跨平台说明
 
 - **MacOS**:
-  - 数据库/文件/插件/日志 路径: `~/Library/Application Support/zyfun/`
+  - 数据库/文件/插件/日志 路径: `~/Library/Application Support/zytv/`
   - 二进制 路径: `~/.zy/bin/`
 - **Linux**:
-  - 数据库/文件/插件/日志 路径: `~/.config/zyfun/`
+  - 数据库/文件/插件/日志 路径: `~/.config/zytv/`
   - 二进制 路径: `~/.zy/bin/`
 - **Windows**:
-  - 数据库/文件/插件/日志 路径: `%USERPROFILE%\AppData\Roaming\zyfun\`
+  - 数据库/文件/插件/日志 路径: `%USERPROFILE%\AppData\Roaming\zytv\`
   - 二进制 路径: `%USERPROFILE%\.zy\bin\`
 
 ## 🛠️ 下载安装
@@ -79,7 +79,7 @@ zytv 是基于 [zyfun](https://github.com/Hiram-Wong/zyfun) 深度定制的跨�
 
 ```bash
 sudo spctl --master-disable
-sudo xattr -cr /Applications/zyfun.app
+sudo xattr -cr /Applications/zytv.app
 ```
 
 #### Linux Appimage运行失败
@@ -87,7 +87,7 @@ sudo xattr -cr /Applications/zyfun.app
 > Running as root without --no-sandbox is not supported
 
 ```bash
-./zyfun.AppImage --no-sandbox
+./zytv.AppImage --no-sandbox
 ```
 
 > dlopen()：error loading libfuse.so.2
@@ -186,7 +186,7 @@ pnpm build:check      # lint + test（提交前必跑）
 #### 开发
 
 ```bash
-pnpm dev:server       # 等价于 ZYFUN_HEADLESS=true ELECTRON_DISABLE_SANDBOX=1 electron-vite dev
+pnpm dev:server       # 等价于 ZYTV_HEADLESS=true ELECTRON_DISABLE_SANDBOX=1 electron-vite dev
 ```
 
 启动后：
@@ -201,8 +201,8 @@ pnpm dev:server       # 等价于 ZYFUN_HEADLESS=true ELECTRON_DISABLE_SANDBOX=1
 #### 启用 API 鉴权
 
 ```bash
-ZYFUN_HEADLESS=true \
-ZYFUN_API_TOKEN=your-secret-token \
+ZYTV_HEADLESS=true \
+ZYTV_API_TOKEN=your-secret-token \
 pnpm dev:server
 ```
 
@@ -212,36 +212,36 @@ pnpm dev:server
 #### 生产构建与运行
 
 ```bash
-pnpm build:server          # 等价于 ZYFUN_HEADLESS=true pnpm build
+pnpm build:server          # 等价于 ZYTV_HEADLESS=true pnpm build
 pnpm build:linux:server    # 构建 Linux 安装包（AppImage + deb，x64 + arm64）
 pnpm build:linux:server:x64  # 仅 x64
 
 # 运行构建产物
-ZYFUN_HEADLESS=true \
-ZYFUN_API_TOKEN=your-secret \
-./zyfun
+ZYTV_HEADLESS=true \
+ZYTV_API_TOKEN=your-secret \
+./zytv
 ```
 
 #### Docker 一键部署
 
 ```bash
 # 构建镜像
-docker build -t zyfun:server .
+docker build -t zytv:server .
 
 # 运行容器
 docker run -d \
-  --name zyfun \
+  --name zytv \
   -p 9978:9978 \
-  -e ZYFUN_API_TOKEN=your-secret \
-  -v zyfun-data:/var/lib/zyfun \
-  zyfun:server
+  -e ZYTV_API_TOKEN=your-secret \
+  -v zytv-data:/var/lib/zytv \
+  zytv:server
 
 # 查看日志 / 停止
-docker logs -f zyfun
-docker stop zyfun && docker rm zyfun
+docker logs -f zytv
+docker stop zytv && docker rm zytv
 ```
 
-- 镜像基于 `node:24-bookworm-slim`，数据持久化在 `/var/lib/zyfun`，已内置 `ELECTRON_DISABLE_SANDBOX=1`。
+- 镜像基于 `node:24-bookworm-slim`，数据持久化在 `/var/lib/zytv`，已内置 `ELECTRON_DISABLE_SANDBOX=1`。
 
 #### Headless 模式功能降级说明
 
@@ -267,14 +267,14 @@ pnpm dev:tv          # 等价于 electron-vite dev -- --mode=tv
 **生产构建后通过参数启动**：
 
 ```bash
-./zyfun --mode=tv
+./zytv --mode=tv
 # 或通过环境变量
-ZYFUN_TV_MODE=true ./zyfun
+ZYTV_TV_MODE=true ./zytv
 ```
 
 #### TV 模式判定逻辑
 
-- URL 带 `?mode=tv` 参数或启动参数 `--mode=tv` / 环境变量 `ZYFUN_TV_MODE=true` 时，`isTvMode()` 返回 `true`。
+- URL 带 `?mode=tv` 参数或启动参数 `--mode=tv` / 环境变量 `ZYTV_TV_MODE=true` 时，`isTvMode()` 返回 `true`。
 - 路由表切换为 TV 路由表，加载 `tv-theme.less` 主题并安装遥控器键盘映射。
 - 页面元素用 `v-focusable` 指令注册到焦点栈。
 
@@ -300,9 +300,9 @@ sudo apt install xorg openbox
 # 2. 构建 TV 模式
 pnpm build:tv
 
-# 3. 配置 openbox 自启 zyfun
+# 3. 配置 openbox 自启 zytv
 mkdir -p ~/.config/openbox
-echo './zyfun &' >> ~/.config/openbox/autostart
+echo './zytv &' >> ~/.config/openbox/autostart
 
 # 4. 接 HDMI 电视，启动 X 会话
 startx
@@ -560,9 +560,9 @@ startx
 
 | 变量 | 默认值 | 作用 |
 |------|-------|------|
-| `ZYFUN_HEADLESS` | （未设置） | `true` 时启用 headless 模式，跳过窗口创建 |
-| `ZYFUN_TV_MODE` | （未设置） | `true` 时启用 TV 模式（等价于 `--mode=tv` 启动参数） |
-| `ZYFUN_API_TOKEN` | （未设置） | 配置后启用 Bearer token 鉴权，保护 `/api/*` |
+| `ZYTV_HEADLESS` | （未设置） | `true` 时启用 headless 模式，跳过窗口创建 |
+| `ZYTV_TV_MODE` | （未设置） | `true` 时启用 TV 模式（等价于 `--mode=tv` 启动参数） |
+| `ZYTV_API_TOKEN` | （未设置） | 配置后启用 Bearer token 鉴权，保护 `/api/*` |
 | `ELECTRON_DISABLE_SANDBOX` | （未设置） | `1` 时禁用 SUID sandbox（headless/容器必须设置，否则 Ubuntu 上启动即 FATAL） |
 | `VITE_API_PORT` | `9978` | Fastify HTTP 服务端口（来自 `.env`，缺失时监听随机端口） |
 | `VITE_API_URL` | `http://127.0.0.1:9978` | 渲染层调用后端的 base URL |
@@ -594,7 +594,7 @@ Ubuntu 上 Electron 启动报 `The SUID sandbox helper binary was found, but is 
 
 ### Server 模式浏览器访问 401
 
-- 确认 `ZYFUN_API_TOKEN` 是否设置。
+- 确认 `ZYTV_API_TOKEN` 是否设置。
 - 请求头是否带 `Authorization: Bearer <token>`。
 - 静态资源（`/`、`/assets/`）不需要鉴权，API 才需要。
 
@@ -602,13 +602,13 @@ Ubuntu 上 Electron 启动报 `The SUID sandbox helper binary was found, but is 
 
 ```bash
 # 查看容器日志
-docker logs zyfun
+docker logs zytv
 
 # 端口映射是否正确
-docker port zyfun
+docker port zytv
 
 # 健康检查状态
-docker inspect --format '{{.State.Health.Status}}' zyfun
+docker inspect --format '{{.State.Health.Status}}' zytv
 ```
 
 ## 🤝 参与贡献
@@ -628,8 +628,8 @@ docker inspect --format '{{.State.Health.Status}}' zyfun
 
 zytv 是在以下优秀开源项目的基础上发展而来的，由衷感谢它们的作者与社区：
 
-- **[zyfun](https://github.com/Hiram-Wong/zyfun)**：本项目的前身与代码基础，其极简的影音管家设计与强大的 T1-T4 资源聚合能力是本项目最核心的资产。
-- **[ZY-Player](https://github.com/Hunlongyu/ZY-Player)**：zyfun 的前身，奠定了跨平台影音播放工具的基本架构。
+- **[zytv](https://github.com/Hiram-Wong/zyfun)**：本项目的前身与代码基础，其极简的影音管家设计与强大的 T1-T4 资源聚合能力是本项目最核心的资产。
+- **[ZY-Player](https://github.com/Hunlongyu/ZY-Player)**：zytv 的前身，奠定了跨平台影音播放工具的基本架构。
 - 应用图标由 **@fourbeauty** 设计。
 - 感谢所有为本项目及其前身贡献过代码、翻译、测试与建议的开发者。
 

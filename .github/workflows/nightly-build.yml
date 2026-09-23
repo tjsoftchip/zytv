@@ -68,7 +68,7 @@ jobs:
           gh api repos/$REPO/actions/artifacts --paginate | \
           jq -r --argjson cutoff "$cutoff_ts" '
             .artifacts[]
-            | select(.name | startswith("zyfun-nightly-"))
+            | select(.name | startswith("zytv-nightly-"))
             | select((.created_at | fromdateiso8601) < $cutoff)
             | .id
           ' | while read -r artifact_id; do
@@ -207,7 +207,7 @@ jobs:
           mkdir -p renamed-artifacts
 
           DATE="${{ needs.metadata.outputs.date }}"
-          PREFIX="zyfun-nightly-${DATE}"
+          PREFIX="zytv-nightly-${DATE}"
 
           copy_first() {
             local pattern="$1"
@@ -266,7 +266,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: zyfun-nightly-${{ needs.metadata.outputs.date }}-${{ matrix.name }}
+          name: zytv-nightly-${{ needs.metadata.outputs.date }}-${{ matrix.name }}
           path: renamed-artifacts/*
           if-no-files-found: ignore
           retention-days: 3

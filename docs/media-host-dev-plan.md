@@ -1,7 +1,7 @@
-# zyfun 影音小主机/盒子系统 开发计划
+# zytv 影音小主机/盒子系统 开发计划
 
 > 配套分析见上一轮调研结论（Kodi/Android TV 对比）。本文是落地执行计划：
-> 基于 zyfun 现有"桌面 / Server 无头 / TV"三模式代码库，扩展为可安装到
+> 基于 zytv 现有"桌面 / Server 无头 / TV"三模式代码库，扩展为可安装到
 > **x86 / arm64 小主机、NAS、电视盒子**的家庭影音主机形态。
 >
 > 交付形态（用户已确认）：**安装包 / Docker 服务**，双架构，不自己出整盘镜像；
@@ -19,7 +19,7 @@
 | S2 arm64 打包链路 spike | ✅ | 结论见 §3.3；CI 决策 = 原生 arm64 runner，deb 为 server 主产物 |
 | M0-1 双架构 CI | ✅ | `.github/workflows/build-server-packages.yml`（手动触发；x64/arm64 各原生 runner） |
 | M0-2 Docker multi-arch + compose | ✅ | `Dockerfile`（buildx 双架构 + 构建期固定 .env）；`docker-compose.yml` 直通模板 |
-| M0-3 systemd / afterInstall / kiosk | ✅ | `resources/server/zyfun-server.service`、`zyfun-tv.desktop`；`build/server/install-server-service.sh`；`electron-builder.yml` `deb.afterInstall` → `build/linux-deb-postinst.sh` |
+| M0-3 systemd / afterInstall / kiosk | ✅ | `resources/server/zytv-server.service`、`zytv-tv.desktop`；`build/server/install-server-service.sh`；`electron-builder.yml` `deb.afterInstall` → `build/linux-deb-postinst.sh` |
 | M0-4 硬解真机初验 | ⏳ 待硬件 | S1 已覆盖本机 x86；N100/RK3588 需真机（含 V4L2） |
 | M0-5 部署文档 | ✅ | `docs/deploy-media-host.md`（docker / deb+systemd / NAS 三形态 + 机型对照初表） |
 | M1 本地影视库 + 刮削 | ✅ 功能收口（源管理/过滤/筛选/续播/字幕/纠错） | 剩真实目录端到端验证（需用户数据目录）；记录见下方各轮 |
@@ -95,7 +95,7 @@
 - 接线：新 IPC `dlna-receiver:set`（设置页实时开关 SSDP）、`dlna:received`（main→renderer：投屏到达 {url,title}）；renderer TV main.ts 收事件 → 跳 `/tv/player?url=&type=parse`（复用 Player 空 uuid 直链兜底会话，resolvePlayUrl 直接透传）
 - TV 设置页：base 组新增"DLNA 投屏收端"开关（默认关，实时生效）；tblSetting 默认值 + ConfigManager getter + 三语文案
 - 校验：tsgo/vue-tsc/eslint 全绿；单测 27/27
-- 待真机验证：手机（哔哩哔哩/夸克/自带视频 App"投屏到电视"）→ 选 zyfun 电视 → TV 自动打开播放；控制条播放/暂停/拖动/音量联动；M2b-2 CEC/红外、M2b-4 EPG 排后
+- 待真机验证：手机（哔哩哔哩/夸克/自带视频 App"投屏到电视"）→ 选 zytv 电视 → TV 自动打开播放；控制条播放/暂停/拖动/音量联动；M2b-2 CEC/红外、M2b-4 EPG 排后
 
 **M2b-4 记录（直播 EPG 节目单首版 + 回看链路）**
 - 勘察：EPG **服务端已存在**（`/v1/live/epg?ch=&date=` + `utils/epg.ts` convertToStandard：diyp json/xml 双格式、日期参数、频道匹配）；EPG API 模板内建于 tblSetting（`https://epg.112114.eu.org/?ch={name}&date={date}`）；缺口 = 服务端无缓存 + TV 端无 EPG 展示
@@ -120,7 +120,7 @@
 ### 0.1 目标
 
 让用户在一台 Linux 主机/盒子/NAS 上，通过 **deb/AppImage 安装** 或 **docker 部署** 获得
-zyfun 影音形态（Server 常驻 + TV 大屏体验），覆盖"Android TV 常用功能"中我们可做的那 90%：
+zytv 影音形态（Server 常驻 + TV 大屏体验），覆盖"Android TV 常用功能"中我们可做的那 90%：
 
 | 功能面 | 现状 | 计划 |
 | --- | --- | --- |
@@ -154,14 +154,14 @@ zyfun 影音形态（Server 常驻 + TV 大屏体验），覆盖"Android TV 常�
 
 | 资产 | 位置/形态 | 说明 |
 | --- | --- | --- |
-| 三模式运行 | `src/main/utils/systemInfo.ts`：`isHeadless`(ZYFUN_HEADLESS) / TV 模式(`--mode=tv` 或 ZYFUN_TV_MODE=true，全屏+遥控) | 一套代码三形态 |
+| 三模式运行 | `src/main/utils/systemInfo.ts`：`isHeadless`(ZYTV_HEADLESS) / TV 模式(`--mode=tv` 或 ZYTV_TV_MODE=true，全屏+遥控) | 一套代码三形态 |
 | Fastify 服务 | `FastifyService/routes/v1/*`（film/live/music/ktv/moment/parse/setting/system/tvbox/aigc/data…）+ TypeBox schemas | 全部能力已有 HTTP 出口 |
 | 本地媒体表 | `DbService/schemas/media.ts` `tbl_media`：`kind(movie/tv/episode)` + `parentId/epIndex/path` + `poster/blurb/score/director/actor/content/isScraped`，注释"参考 Kodi"两级模型；`crud/media.ts` 已存在 | **M1 主表已就绪**，缺扫描/刮削/页面 |
 | 扫描链路范例 | `KtvService/SongScanner.ts` + `AnalysisQueue` | 目录递归/增量扫描可直接借鉴 |
 | DLNA 投出端 | `DlnaService/index.ts`（SSDP 发现 MediaRenderer + AVTransport SOAP cast） | 发送端已有，收端缺 |
 | 云存储 | `StorageService/`（ICloudStorage + WebdavStorage） | 网盘/WebDAV 底座 |
 | 打包 | `build:linux*`（electron-builder AppImage/deb/rpm，`--x64 --arm64`）；`electron-builder.yml` publish→github | 双架构产物链已通 |
-| Docker | `Dockerfile`（node:24-bookworm，ZYFUN_HEADLESS，数据目录 /var/lib/zyfun，EXPOSE 9978，健康检查） | server 容器可构建 |
+| Docker | `Dockerfile`（node:24-bookworm，ZYTV_HEADLESS，数据目录 /var/lib/zytv，EXPOSE 9978，健康检查） | server 容器可构建 |
 | Linux 自启 | `AppService`（Linux 写 `~/.config/autostart` desktop） | kiosk/常驻自启基础 |
 | 更新 | `AppUpdater` + electron-builder publish | server 包/桌面包共用升级通道 |
 | 插件运行时 | `PluginService`（film 插件 + autoLaunch）、musicfree runtime（vm 沙箱） | repository 化的两块积木 |
@@ -189,7 +189,7 @@ zyfun 影音形态（Server 常驻 + TV 大屏体验），覆盖"Android TV 常�
 | --- | --- | --- | --- |
 | M0-1 | 双架构产物 CI：`build:linux:server` x64+arm64 进 CI（GitHub Actions），产物可下载可安装 | 脚本/CI（`build:linux:server:*` 已存在） | 两台干净机（x64/arm64）装 deb 后 Server 可访问 :9978 |
 | M0-2 | Docker multi-arch：`Dockerfile` 现有 → buildx 双架构；补 `docker-compose.yml` 模板（直通 `/dev/dri /dev/snd /dev/input`、`/run/udev`、host 网络可选手册、数据卷） | `Dockerfile` + docs 部署手册 | `docker run`（x64 实测 + arm64 qemu/真机）TV+Web 可用 |
-| M0-3 | deb/AppImage 安装后处理：`systemd` 单元 `zyfun-server.service`（常驻/开机自启/崩溃拉起）+ TV kiosk autostart 模板（全屏 `--mode=tv`） | 打包脚本 + `AppService` 自启 | 重启后 Server 自启；TV 模式开机直达大屏 |
+| M0-3 | deb/AppImage 安装后处理：`systemd` 单元 `zytv-server.service`（常驻/开机自启/崩溃拉起）+ TV kiosk autostart 模板（全屏 `--mode=tv`） | 打包脚本 + `AppService` 自启 | 重启后 Server 自启；TV 模式开机直达大屏 |
 | M0-4 | 硬解环境核对：Intel/AMD VAAPI 与 RK3588 V4L2 的 `/dev/dri` 直通与 Chromium 参数初验（spike，见 §3） | TV 播放链路 | 目标机 H.264/HEVC 硬解≥1 例通过 |
 | M0-5 | 部署文档：三形态（docker / deb+systemd / NAS 内 docker）安装手册 + 目标机型对照表 | `docs/` | 按文档 10 分钟完成安装 |
 
@@ -197,7 +197,7 @@ zyfun 影音形态（Server 常驻 + TV 大屏体验），覆盖"Android TV 常�
 
 ### M1 —— 本地影视库 + 刮削海报墙（≈4 周）
 
-**目标**：接上 Kodi 最核心的价值——NAS/主机本地与 SMB 目录 → 海报墙 → 播放续播。这是把"zyfun 当影音主机"的第一差异点。**主表 `tbl_media` 与 `crud/media.ts` 已就绪（两级 movie/tv/episode + 刮削字段），本阶段不重建模型，按需小迁移。**
+**目标**：接上 Kodi 最核心的价值——NAS/主机本地与 SMB 目录 → 海报墙 → 播放续播。这是把"zytv 当影音主机"的第一差异点。**主表 `tbl_media` 与 `crud/media.ts` 已就绪（两级 movie/tv/episode + 刮削字段），本阶段不重建模型，按需小迁移。**
 
 | # | 任务 | 落点模块 | 验收 |
 | --- | --- | --- | --- |
@@ -230,7 +230,7 @@ zyfun 影音形态（Server 常驻 + TV 大屏体验），覆盖"Android TV 常�
 | --- | --- | --- | --- |
 | M2b-1 | 手机遥控：Fastify 加 WS 事件通道（按键/翻页/输入法文本）+ 首页二维码扫码配对（设备码+令牌）；复用 pages-tv focus/keymap | `FastifyService` + 新 `ControlService` | 手机浏览器扫码后遥控 TV 全流程，延迟<300ms |
 | M2b-2 | CEC/红外：libcec 守护（USB-CEC 适配器）与 ir-keytable/ir-ctl 键码表 → 统一 InputEvent → keymap（复用 TV keymap 框架）；CEC 开关机联动可选 | 新 `RemoteService/` | CEC 遥控器方向/OK/返回可用；红外键可自学习 |
-| M2b-3 | 投屏收端：DLNA/UPnP MediaRenderer 收端（SSDP 应答 + 播放接管现有 player）+ AirPlay 收端（开源库，注意许可） | `DlnaService` 扩展 | 手机（乐播/系统 DLNA/AirPlay）投本地视频到 zyfun 播放可控 |
+| M2b-3 | 投屏收端：DLNA/UPnP MediaRenderer 收端（SSDP 应答 + 播放接管现有 player）+ AirPlay 收端（开源库，注意许可） | `DlnaService` 扩展 | 手机（乐播/系统 DLNA/AirPlay）投本地视频到 zytv 播放可控 |
 | M2b-4 | 直播 EPG/回看：xmltv EPG 节目单解析入库 + 频道节目单展示；时移/回看按源能力提供（如支持则做 DVR 简版录制） | `live/`（iptv/channel）+ 新表 | 频道带 EPG；有回看能力的源可回看 |
 | M2b-5 | 全局设置项整理：硬解/播放器引擎/遥控/EPG 来源/投屏开关集中于设置页"影音主机"分区 | `setting` | 单页完成主要开关配置 |
 

@@ -1,11 +1,11 @@
-# zyfun Server 部署模板（M0-2，对应 docs/media-host-dev-plan.md §M0-2）
+# zytv Server 部署模板（M0-2，对应 docs/media-host-dev-plan.md §M0-2）
 #
-# 用途：在 NAS / x86 小主机 / RK 盒子（装 Docker 的 Linux 基座）上常驻运行 zyfun Server。
+# 用途：在 NAS / x86 小主机 / RK 盒子（装 Docker 的 Linux 基座）上常驻运行 zytv Server。
 # 使用：
 #   1) 构建镜像（或改成 image: 仓库镜像）
-#      docker buildx build --platform linux/amd64,linux/arm64 -t zyfun:server .
+#      docker buildx build --platform linux/amd64,linux/arm64 -t zytv:server .
 #   2) 起服务
-#      cp .env.example .env   # 填入 ZYFUN_API_TOKEN
+#      cp .env.example .env   # 填入 ZYTV_API_TOKEN
 #      docker compose up -d
 #   3) 浏览器访问 http://<主机IP>:9978/ ，API 头带 Authorization: Bearer <token>
 #
@@ -18,14 +18,14 @@
 #   取消 network_mode: host 注释（同时去掉 ports，端口冲突自行处理）。
 
 services:
-  zyfun-server:
+  zytv-server:
     build:
       context: .
       # 可按需覆盖构建参数（默认 24）
       args:
         NODE_VERSION: '24'
-    image: zyfun:server
-    container_name: zyfun
+    image: zytv:server
+    container_name: zytv
     restart: unless-stopped
     # network_mode: host   # 需要 UPnP/SSDP/mDNS 自动发现时启用（同时移除下方 ports）
     ports:
@@ -33,10 +33,10 @@ services:
     environment:
       - TZ=Asia/Shanghai
       # 必填：API 访问令牌（也用于 Web 前端登录态）
-      - ZYFUN_API_TOKEN=${ZYFUN_API_TOKEN:-change-me}
+      - ZYTV_API_TOKEN=${ZYTV_API_TOKEN:-change-me}
     volumes:
       # 数据持久化：数据库 / 配置 / 日志
-      - zyfun-data:/var/lib/zyfun
+      - zytv-data:/var/lib/zytv
       # 可选：本地影视目录（供后续本地影视库 / KTV 扫描）
       # - /path/to/media:/media:ro
       # - /path/to/ktv:/ktv:ro
@@ -56,4 +56,4 @@ services:
     # security_opt: []
 
 volumes:
-  zyfun-data:
+  zytv-data:

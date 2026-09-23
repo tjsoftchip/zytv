@@ -1,6 +1,6 @@
 # Server 包双架构构建（M0-1，对应 docs/media-host-dev-plan.md §M0-1）
 #
-# 产出：zyfun Server 模式的 deb / AppImage（x64 + arm64），供 x86/arm64 小主机、NAS 安装。
+# 产出：zytv Server 模式的 deb / AppImage（x64 + arm64），供 x86/arm64 小主机、NAS 安装。
 # 说明：
 # - arm64 走 GitHub 原生 arm64 runner（ubuntu-24.04-arm），不做 x64 宿主交叉（见计划 §3.3 S2 结论）；
 # - 触发方式为手动（workflow_dispatch），正式发版仍走 release.yml；本 workflow 聚焦 server 包工程化验证。
@@ -71,7 +71,7 @@ jobs:
       - name: Upload server artifacts
         uses: actions/upload-artifact@v5
         with:
-          name: zyfun-linux-server-${{ matrix.arch }}
+          name: zytv-linux-server-${{ matrix.arch }}
           path: |
             dist/*.deb
             dist/*.AppImage

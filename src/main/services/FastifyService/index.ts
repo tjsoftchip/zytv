@@ -185,13 +185,13 @@ export class FastifyService {
           .code(404)
           .type('text/html; charset=utf-8')
           .send(
-            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>zyfun</title></head>' +
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>zytv</title></head>' +
               '<body style="font-family:sans-serif;background:#0f1420;color:#e8eaf0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">' +
               '<div style="text-align:center;max-width:720px"><h2>渲染页面资源未找到 (404)</h2>' +
               '<p>Fastify 服务已启动，但以下 renderer 静态资源候选路径均不存在：</p>' +
               `<ul style="text-align:left;color:#9aa4b5;font-size:13px;line-height:1.8">${probeHtml}</ul>` +
               '<p style="color:#9aa4b5">请使用当前代码重新执行 <code>pnpm build</code> 后重新打包安装，<br>' +
-              '或确认安装的 deb 与当前版本一致，并重启 zyfun-server 服务。</p></div></body></html>',
+              '或确认安装的 deb 与当前版本一致，并重启 zytv-server 服务。</p></div></body></html>',
           );
         return;
       }
@@ -201,8 +201,8 @@ export class FastifyService {
   }
 
   private async registerHooks(): Promise<void> {
-    // Bearer token 鉴权：仅当 ZYFUN_API_TOKEN 配置时启用，保护 /api/* 路由
-    const apiToken = process.env.ZYFUN_API_TOKEN;
+    // Bearer token 鉴权：仅当 ZYTV_API_TOKEN 配置时启用，保护 /api/* 路由
+    const apiToken = process.env.ZYTV_API_TOKEN;
     if (apiToken) {
       this.server!.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
         // 静态资源、swagger 文档、健康检查不鉴权

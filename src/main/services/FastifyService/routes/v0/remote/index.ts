@@ -38,7 +38,7 @@ const page = (token: string): string => `<!doctype html>
 </head>
 <body>
 <div class="wrap">
-  <h1>zyfun 手机遥控</h1>
+  <h1>zytv 手机遥控</h1>
   <div id="status" class="status">连接中…</div>
 
   <div class="row" style="margin-top:6px">

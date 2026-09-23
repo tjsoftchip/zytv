@@ -209,7 +209,7 @@ class DlnaService {
       return false;
     }
 
-    const title = xmlEscape(payload.title || 'zyfun');
+    const title = xmlEscape(payload.title || 'zytv');
     const didl =
       '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" ' +
       'xmlns:dc="http://purl.org/dc/elements/1.1/" ' +

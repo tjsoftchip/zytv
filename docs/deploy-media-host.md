@@ -1,4 +1,4 @@
-# zyfun 影音主机部署手册（M0-5）
+# zytv 影音主机部署手册（M0-5）
 
 > 对应 docs/media-host-dev-plan.md §M0-5。覆盖三种安装形态：
 > **① Docker（推荐 NAS/容器基座）② deb + systemd（裸机/小主机）③ NAS 内 Docker**，
@@ -13,10 +13,10 @@
 ## 0. 安装前须知
 
 - **端口**：服务默认监听 `9978`（`VITE_API_PORT` 为**构建期**变量——构建/镜像必须带 .env 或 `cp .env.example .env`，否则端口随机化，本仓库 Dockerfile 与 CI 已处理，手工构建时注意）。
-- **令牌**：设置 `ZYFUN_API_TOKEN`（Docker 环境变量 / systemd `EnvironmentFile`），Web 与 API 都需 `Authorization: Bearer <token>`。
-- **数据目录**：统一 `/var/lib/zyfun`（数据库/配置/日志），务必持久化。
+- **令牌**：设置 `ZYTV_API_TOKEN`（Docker 环境变量 / systemd `EnvironmentFile`），Web 与 API 都需 `Authorization: Bearer <token>`。
+- **数据目录**：统一 `/var/lib/zytv`（数据库/配置/日志），务必持久化。
 - **硬解前提**（S1 结论）：Intel/AMD 走 VAAPI、RK 走 V4L2；目标机需有 `/dev/dri`（组 `video`/`render`）。AV1 需较新核显（VCN4+/RGA 系），否则软解。
-- **无头模式**：Server 形态必须设 `ZYFUN_HEADLESS=true`（systemd 单元/Dockerfile 已内置）。
+- **无头模式**：Server 形态必须设 `ZYTV_HEADLESS=true`（systemd 单元/Dockerfile 已内置）。
 
 ---
 
@@ -24,15 +24,15 @@
 
 ```bash
 # 1) 构建镜像（或直接使用已发布的镜像 tag）
-docker buildx build --platform linux/amd64,linux/arm64 -t zyfun:server .
+docker buildx build --platform linux/amd64,linux/arm64 -t zytv:server .
 
 # 2) 准备 .env 并起服务（模板见仓库根 docker-compose.yml）
 cp .env.example .env
-vim .env        # 至少设置 ZYFUN_API_TOKEN
+vim .env        # 至少设置 ZYTV_API_TOKEN
 docker compose up -d
 
 # 3) 验证
-curl -H "Authorization: Bearer $ZYFUN_API_TOKEN" http://127.0.0.1:9978/
+curl -H "Authorization: Bearer $ZYTV_API_TOKEN" http://127.0.0.1:9978/
 ```
 
 **媒体/硬解直通**（按需取消 docker-compose.yml 内注释）：
@@ -53,22 +53,22 @@ curl -H "Authorization: Bearer $ZYFUN_API_TOKEN" http://127.0.0.1:9978/
 
 ```bash
 # 1) 安装（CI 产物或本地 pnpm build:linux:server:x64）
-sudo dpkg -i zyfun-linux-<version>-x64.deb      # 默认安装到 /opt/zyfun
+sudo dpkg -i zytv-linux-<version>-x64.deb      # 默认安装到 /opt/zytv
 #    依赖缺失时：sudo apt-get -f install
 
 # 2) 服务常驻（deb 已自动注册单元，仅需启用；或直接用助手脚本）
 sudo ./build/server/install-server-service.sh --enable
-#    → 生成 /etc/systemd/system/zyfun-server.service 并 enable --now
-# 自定义令牌：echo 'ZYFUN_API_TOKEN=xxx' | sudo tee /etc/zyfun/server.env
-# 状态：systemctl status zyfun-server | journalctl -u zyfun-server -f
+#    → 生成 /etc/systemd/system/zytv-server.service 并 enable --now
+# 自定义令牌：echo 'ZYTV_API_TOKEN=xxx' | sudo tee /etc/zytv/server.env
+# 状态：systemctl status zytv-server | journalctl -u zytv-server -f
 
 # 3) TV kiosk（可选：开机直达 TV 全屏）
-cp resources/server/zyfun-tv.desktop ~/.config/autostart/
-#   桌面会话需开启自动登录；桌面版 zyfun 与 Server 服务可共存（服务无头，互不影响）
+cp resources/server/zytv-tv.desktop ~/.config/autostart/
+#   桌面会话需开启自动登录；桌面版 zytv 与 Server 服务可共存（服务无头，互不影响）
 
 # 4) 卸载
-sudo dpkg -r zyfun
-sudo systemctl disable --now zyfun-server   # 数据保留在 /var/lib/zyfun
+sudo dpkg -r zytv
+sudo systemctl disable --now zytv-server   # 数据保留在 /var/lib/zytv
 ```
 
 > 说明：deb 的 `postinst`（build/linux-deb-postinst.sh）只会**注册** systemd 单元、不自动启动——
@@ -81,7 +81,7 @@ sudo systemctl disable --now zyfun-server   # 数据保留在 /var/lib/zyfun
 通用步骤（以带 Docker 的 NAS 为例，图形界面路径类似）：
 
 1. 把 `docker-compose.yml` 上传到 NAS（或复制到 Container Manager / 飞牛应用中心的手动 compose）。
-2. 按注释填：`ZYFUN_API_TOKEN`、媒体目录 bind 挂载、需要时开 `/dev/dri` 直通。
+2. 按注释填：`ZYTV_API_TOKEN`、媒体目录 bind 挂载、需要时开 `/dev/dri` 直通。
 3. 启动后访问 `http://<NAS-IP>:9978/`；把页面加入电视/手机书签，或后续做手机遥控（M2b-1）。
 
 **硬件注意**：NAS 若带 HDMI（飞牛 x86 主机常见）且想直连电视当播放机，用 `network_mode: host` +

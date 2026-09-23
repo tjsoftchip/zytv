@@ -1,21 +1,21 @@
 #!/bin/sh
-# zyfun deb 安装后处理（M0-3；electron-builder `deb.afterInstall`，被打包为 DEBIAN/postinst）
+# zytv deb 安装后处理（M0-3；electron-builder `deb.afterInstall`，被打包为 DEBIAN/postinst）
 # 桌面版与 Server 版共用同一包结构，本脚本保持通用幂等：
-#   1) 确保数据目录 /var/lib/zyfun 存在（Server 常驻/升级共用）
-#   2) 包内含 resources/server/zyfun-server.service 时注册为 systemd 单元（仅注册，不自动 enable，
+#   1) 确保数据目录 /var/lib/zytv 存在（Server 常驻/升级共用）
+#   2) 包内含 resources/server/zytv-server.service 时注册为 systemd 单元（仅注册，不自动 enable，
 #      是否开机自启由用户用 ./build/server/install-server-service.sh --enable 决定）
 #   3) 刷新桌面/图标缓存（尽力而为，工具缺失不阻断安装）
 set -e
 
 # 1) 数据目录
-if [ ! -d /var/lib/zyfun ]; then
-  mkdir -p /var/lib/zyfun
+if [ ! -d /var/lib/zytv ]; then
+  mkdir -p /var/lib/zytv
 fi
 
 # 2) systemd 单元注册（存在才装；daemon-reload 幂等，失败不阻断）
-UNIT_SRC="/opt/zyfun/resources/server/zyfun-server.service"
+UNIT_SRC="/opt/zytv/resources/server/zytv-server.service"
 if [ -f "${UNIT_SRC}" ]; then
-  install -m 0644 "${UNIT_SRC}" /etc/systemd/system/zyfun-server.service
+  install -m 0644 "${UNIT_SRC}" /etc/systemd/system/zytv-server.service
   if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload 2>/dev/null || true
   fi

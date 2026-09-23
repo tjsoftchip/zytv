@@ -1,14 +1,14 @@
 [Desktop Entry]
-# zyfun TV kiosk 开机直达模板（M0-3）
+# zytv TV kiosk 开机直达模板（M0-3）
 # 安装（装好 deb 后，把本文件放入 autostart 目录即可）：
-#   cp resources/server/zyfun-tv.desktop ~/.config/autostart/        # 当前用户
-#   sudo cp resources/server/zyfun-tv.desktop /etc/xdg/autostart/    # 全局
-# 前提：桌面会话自动登录；zyfun 以 TV 模式启动（全屏 + 遥控交互）。
-# 注意：deb 默认装到 /opt/zyfun，Exec 路径若不同请自行修改。
+#   cp resources/server/zytv-tv.desktop ~/.config/autostart/        # 当前用户
+#   sudo cp resources/server/zytv-tv.desktop /etc/xdg/autostart/    # 全局
+# 前提：桌面会话自动登录；zytv 以 TV 模式启动（全屏 + 遥控交互）。
+# 注意：deb 默认装到 /opt/zytv，Exec 路径若不同请自行修改。
 Type=Application
-Name=zyfun TV
-Comment=Boot into zyfun TV mode (fullscreen kiosk)
-Exec=/opt/zyfun/zyfun --mode=tv
+Name=zytv TV
+Comment=Boot into zytv TV mode (fullscreen kiosk)
+Exec=/opt/zytv/zytv --mode=tv
 Terminal=false
 X-GNOME-Autostart-enabled=true
 X-GNOME-Autostart-Delay=3

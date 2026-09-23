@@ -76,14 +76,15 @@ export const isProd: boolean = process.env.NODE_ENV === 'production';
 
 /**
  * Headless 模式：跳过窗口/托盘/菜单创建，只起 Fastify HTTP 服务。
- * 通过环境变量 ZYFUN_HEADLESS=true 启用，用于 Server 部署场景。
+ * 通过环境变量 ZYTV_HEADLESS=true 启用（兼容旧名 ZYFUN_HEADLESS），用于 Server 部署场景。
  */
-export const isHeadless: boolean = process.env.ZYFUN_HEADLESS === 'true';
+export const isHeadless: boolean = process.env.ZYTV_HEADLESS === 'true' || process.env.ZYFUN_HEADLESS === 'true';
 /**
  * TV 模式：遥控器交互 + 全屏显示。
- * 通过启动参数 --mode=tv 或环境变量 ZYFUN_TV_MODE=true 启用。
+ * 通过启动参数 --mode=tv 或环境变量 ZYTV_TV_MODE=true 启用（兼容旧名 ZYFUN_TV_MODE）。
  */
-export const isTvMode: boolean = process.env.ZYFUN_TV_MODE === 'true' || parseCLIArgs().mode === 'tv';
+export const isTvMode: boolean =
+  process.env.ZYTV_TV_MODE === 'true' || process.env.ZYFUN_TV_MODE === 'true' || parseCLIArgs().mode === 'tv';
 
 /**
  * 运行时 TV 模式状态：渲染层切 TV/桌面界面（URL ?mode=tv 整页刷新）时经

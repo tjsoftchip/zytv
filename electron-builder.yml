@@ -1,8 +1,8 @@
 # see config at https://www.electron.build/configuration
 
-appId: com.github.zyfun
-productName: zyfun
-copyright: Copyright © 2023 zyfun Inc.
+appId: com.github.zytv
+productName: zytv
+copyright: Copyright © 2023 zytv Inc.
 electronLanguages:
   - zh-CN
   - zh-TW
@@ -13,7 +13,7 @@ electronLanguages:
 directories:
   buildResources: build
 protocols:
-  - name: zyfun
+  - name: zytv
     schemes:
       - zy
 files:
@@ -93,7 +93,7 @@ asarUnpack:
   - node_modules/@zy/vlc/**
 win:
   artifactName: ${productName}-${os}-${version}-${arch}-setup.${ext}
-  executableName: zyfun
+  executableName: zytv
   icon: build/icon.ico
   # signAndEditExecutable: false
   signtoolOptions:
@@ -119,7 +119,7 @@ mac:
   artifactName: ${productName}-${os}-${version}-${arch}.${ext}
   category: public.app-category.video
   entitlementsInherit: build/entitlements.mac.plist
-  executableName: zyfun
+  executableName: zytv
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
     - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
@@ -137,11 +137,11 @@ linux:
   category: Video;AudioVideo
   desktop:
     entry:
-      Name: zyfun
-      StartupWMClass: zyfun
-  executableName: zyfun
+      Name: zytv
+      StartupWMClass: zytv
+  executableName: zytv
   icon: build/icon.icns
-  maintainer: zyfun
+  maintainer: zytv
   mimeTypes:
     - x-scheme-handler/zy
   target:
@@ -153,13 +153,13 @@ rpm:
   # https://github.com/electron/forge/issues/3594
   fpm: ['--rpm-rpmbuild-define=_build_id_links none']
 
-# deb 安装后处理（M0-3）：数据目录 / 注册 zyfun-server systemd 单元（仅注册不自动启）/ 桌面缓存
+# deb 安装后处理（M0-3）：数据目录 / 注册 zytv-server systemd 单元（仅注册不自动启）/ 桌面缓存
 deb:
   afterInstall: build/linux-deb-postinst.sh
 publish:
   provider: github
   owner: 'Hiram-Wong'
-  repo: 'zyfun'
+  repo: 'zytv'
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
 beforePack: scripts/before-pack.js

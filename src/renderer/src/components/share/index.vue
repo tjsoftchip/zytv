@@ -10,7 +10,7 @@
       </div>
       <div class="share-container-main-right">
         <t-qrcode v-if="formIDataProps.url" :value="formIDataProps.url" level="L" :size="66" class="qrcode" />
-        <t-qrcode v-else value="zyfun" borderless level="L" :size="66" type="svg" class="qrcode" status="loading" />
+        <t-qrcode v-else value="zytv" borderless level="L" :size="66" type="svg" class="qrcode" status="loading" />
       </div>
     </div>
     <div class="bottom-copy">
