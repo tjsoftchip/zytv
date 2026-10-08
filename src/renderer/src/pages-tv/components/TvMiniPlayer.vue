@@ -44,9 +44,9 @@ const close = (): void => {
   store.clear();
 };
 
-/** 遥控键：OK=回全屏（click 已处理），back=关小窗；其余交给默认导航逻辑 */
+/** 遥控键：OK=回全屏（click 已处理），back=关小窗（仅小窗显示时，否则交还默认链路） */
 const handleKey = (key: string, raw: KeyboardEvent): void => {
-  if (key === 'back') {
+  if (key === 'back' && store.session && store.url) {
     close();
     raw.preventDefault();
     return;
