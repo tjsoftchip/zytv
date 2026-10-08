@@ -79,6 +79,7 @@
     "jsdom": "26.1.0",
     "lodash": "^4.18.1",
     "md5": "^2.3.0",
+    "moment": "2.30.1",
     "node-7z": "^3.0.0",
     "node-stream-zip": "^1.15.0",
     "npminstall": "5.8.1",
@@ -270,7 +271,7 @@
   "optionalDependencies": {
     "@libsql/darwin-arm64": "0.4.7",
     "@libsql/darwin-x64": "0.4.7",
-    "@libsql/linux-arm64-gnu": "0.4.7",
+    "@libsql/linux-arm64-gnu": "0.5.29",
     "@libsql/linux-arm64-musl": "0.4.7",
     "@libsql/linux-x64-gnu": "0.4.7",
     "@libsql/linux-x64-musl": "0.4.7",

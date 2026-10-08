@@ -16,7 +16,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { getMiniPlayerStore } from '@/store/modules/miniPlayer';
-import { setTvKeyHandler } from '@/tv/keymap';
+import { defaultTvKeyHandler, setTvKeyHandler } from '@/tv/keymap';
 import { buildPlayQuery } from '@/tv/play';
 
 /**
@@ -44,16 +44,16 @@ const close = (): void => {
   store.clear();
 };
 
-/** 遥控键：OK=回全屏（click 已处理），back=关小窗 */
-const handleKey = (key: string, raw: KeyboardEvent): boolean => {
+/** 遥控键：OK=回全屏（click 已处理），back=关小窗；其余交给默认导航逻辑 */
+const handleKey = (key: string, raw: KeyboardEvent): void => {
   if (key === 'back') {
     close();
     raw.preventDefault();
-    return true;
+    return;
   }
-  return false;
+  defaultTvKeyHandler(key as never, raw);
 };
-const unsetKeyHandler = setTvKeyHandler(handleKey as never);
+const unsetKeyHandler = setTvKeyHandler(handleKey);
 
 // 会话变化：换源起播/暂停（mini 挂载期间 Player 页已 unmount，无人抢音频）
 const startPlay = (): void => {
