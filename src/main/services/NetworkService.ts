@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 
 import { loggerService } from '@logger';
 import { LOG_MODULE } from '@shared/config/logger';
@@ -64,19 +65,35 @@ class NetworkService {
     return this.nmcliAvailable;
   }
 
+  /** 确保 WiFi radio 已启用（部分设备 NM 默认 wifi off，导致扫描/连接全失败） */
+  private async ensureWifiRadio(): Promise<void> {
+    try {
+      const out = await exec('nmcli', ['-t', '-f', 'WIFI', 'radio', 'wifi'], 3_000);
+      if (out.trim() === 'disabled') {
+        await exec('nmcli', ['radio', 'wifi', 'on'], 5_000);
+        logger.info('wifi radio was disabled — enabled');
+      }
+    } catch (err) {
+      logger.warn('ensureWifiRadio failed:', err as Error);
+    }
+  }
+
   /** 当前连接的 WiFi SSID 与本机 IP（无连接返回空串） */
   public async wifiStatus(): Promise<{ ssid: string; ip: string }> {
     if (!(await this.hasNmcli())) return { ssid: '', ip: '' };
     try {
+      // 先取 wifi 设备名（不同 nmcli 版本 device status 可选字段不同，用 always-safe 字段）
+      const devOut = await exec('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE', 'device', 'status']);
+      const devLine = devOut.split('\n').find((l) => l.includes(':wifi:connected'));
+      const dev = devLine?.split(':')[0];
+      if (!dev) return { ssid: '', ip: '' };
       const out = await exec('nmcli', ['-t', '-f', 'NAME,TYPE,DEVICE', 'connection', 'show', '--active']);
-      const wifiLine = out.split('\n').find((l) => l.includes(':802-11-wireless:'));
+      const wifiLine = out.split('\n').find((l) => l.endsWith(`:802-11-wireless:${dev}`));
       const ssid = wifiLine?.split(':')[0] ?? '';
-      const devOut = await exec('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE,IP4', 'device']);
-      const ip = devOut
-        .split('\n')
-        .find((l) => l.includes(':802-11-wireless:connected'))
-        ?.match(/IP4:([\d.]+)/)?.[1];
-      return { ssid, ip: ip ?? '' };
+      // IP 从设备详情取（INET4 字段名随版本变化，device show 稳定）
+      const ipOut = await exec('nmcli', ['-t', '-f', 'IP4', 'device', 'show', dev]);
+      const ip = ipOut.match(/IP4\.ADDRESS\[1\]:([\d.]+)/)?.[1] ?? '';
+      return { ssid, ip };
     } catch (err) {
       logger.warn('wifiStatus failed:', err as Error);
       return { ssid: '', ip: '' };
@@ -86,37 +103,48 @@ class NetworkService {
   /** 扫描周围 WiFi：nmcli -g 输出为冒号转义(\:)的 SSID 列表 */
   public async wifiScan(): Promise<IWifiNetwork[]> {
     if (!(await this.hasNmcli())) return [];
+    await this.ensureWifiRadio();
     try {
       // rescan 触发刷新（失败不阻断，用缓存列表兜底）
       await exec('nmcli', ['device', 'wifi', 'rescan'], 5_000).catch(() => undefined);
-      const out = await exec(
-        'nmcli',
-        ['-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', '--escape', 'yes', 'device', 'wifi', 'list'],
-        20_000,
-      );
-      const list = new Map<string, IWifiNetwork>();
-      for (const line of out.split('\n')) {
-        // --escape yes 时仅 SSID 含 \: 转义；IN-USE 为 '*' 或空格，信号为数字，SECURITY 在最右
-        const m = line.match(/^(\*?)\s*:((?:[^:]|\\:)*):(\d+):(.*)$/);
-        if (!m) continue;
-        const [, inUse, rawSsid, signal, security] = m;
-        const ssid = rawSsid.replace(/\\:/g, ':');
-        if (!ssid) continue; // 隐藏网络无法直接选择连接，跳过
-        const item: IWifiNetwork = {
-          ssid,
-          signal: Number(signal) || 0,
-          secured: security.trim() !== '' && security.trim() !== '--',
-          connected: inUse === '*',
-        };
-        // 同名多 BSS（2.4G/5G）取信号最强
-        const prev = list.get(ssid);
-        if (!prev || prev.signal < item.signal) list.set(ssid, item);
+      // 首次启用 radio 后设备需数秒脱离 unavailable 才有扫描结果
+      for (let i = 0; i < 3; i += 1) {
+        const out = await exec(
+          'nmcli',
+          ['-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', '--escape', 'yes', 'device', 'wifi', 'list'],
+          20_000,
+        );
+        if (out.trim()) return this.parseWifiList(out);
+        await new Promise((r) => setTimeout(r, 2_000));
       }
-      return [...list.values()].sort((a, b) => b.signal - a.signal);
+      return [];
     } catch (err) {
       logger.warn('wifiScan failed:', err as Error);
       return [];
     }
+  }
+
+  /** 解析 nmcli -t --escape yes 的 wifi list 输出 */
+  private parseWifiList(out: string): IWifiNetwork[] {
+    const list = new Map<string, IWifiNetwork>();
+    for (const line of out.split('\n')) {
+      // --escape yes 时仅 SSID 含 \: 转义；IN-USE 为 '*' 或空格，信号为数字，SECURITY 在最右
+      const m = line.match(/^(\*?)\s*:((?:[^:]|\\:)*):(\d+):(.*)$/);
+      if (!m) continue;
+      const [, inUse, rawSsid, signal, security] = m;
+      const ssid = rawSsid.replace(/\\:/g, ':');
+      if (!ssid) continue; // 隐藏网络无法直接选择连接，跳过
+      const item: IWifiNetwork = {
+        ssid,
+        signal: Number(signal) || 0,
+        secured: security.trim() !== '' && security.trim() !== '--',
+        connected: inUse === '*',
+      };
+      // 同名多 BSS（2.4G/5G）取信号最强
+      const prev = list.get(ssid);
+      if (!prev || prev.signal < item.signal) list.set(ssid, item);
+    }
+    return [...list.values()].sort((a, b) => b.signal - a.signal);
   }
 
   /**
@@ -125,6 +153,7 @@ class NetworkService {
    */
   public async wifiConnect(ssid: string, password?: string): Promise<{ ok: boolean; message?: string }> {
     if (!(await this.hasNmcli())) return { ok: false, message: 'NetworkManager unavailable' };
+    await this.ensureWifiRadio();
     try {
       const args = ['device', 'wifi', 'connect', ssid];
       if (password) args.push('password', password);
@@ -195,13 +224,39 @@ class NetworkService {
     }
   }
 
-  /** 开启扫描发现新设备（bluetoothctl 交互命令的单发近似：scan on 后由 devices 列表读取） */
+  /** 常驻 bluetoothctl 会话（保活 discovery；单发 `bluetoothctl scan on` 退出即停止扫描） */
+  private btSession: ChildProcess | null = null;
+
+  /** 启动/复用常驻 bluetoothctl 会话，写入一条命令 */
+  private btSessionCmd(cmd: string): void {
+    if (!this.btSession || this.btSession.exitCode !== null) {
+      this.btSession?.kill();
+      this.btSession = spawn('bluetoothctl', { stdio: ['pipe', 'pipe', 'pipe'] });
+      this.btSession.on('exit', () => {
+        this.btSession = null;
+      });
+    }
+    this.btSession.stdin?.write(`${cmd}\n`);
+  }
+
+  /** 停止常驻会话（同时结束 discovery） */
+  private btSessionStop(): void {
+    this.btSession?.stdin?.end();
+    this.btSession?.kill();
+    this.btSession = null;
+  }
+
+  /** 开启扫描发现新设备（常驻会话内 scan on，退出会话前 discovery 一直有效） */
   public async btStartDiscovery(): Promise<void> {
-    await exec('bluetoothctl', ['scan', 'on'], 8_000).catch(() => undefined);
+    try {
+      this.btSessionCmd('scan on');
+    } catch (err) {
+      logger.warn('btStartDiscovery failed:', err as Error);
+    }
   }
 
   public async btStopDiscovery(): Promise<void> {
-    await exec('bluetoothctl', ['scan', 'off'], 5_000).catch(() => undefined);
+    this.btSessionStop();
   }
 
   /** 扫描期间发现的新设备（未配对） */
@@ -227,20 +282,20 @@ class NetworkService {
 
   /**
    * 连接蓝牙设备：未配对先 pair + trust（允许自动重连），再 connect。
-   * 配对可能触发设备端确认（PIN），此处用默认超时等待；失败返回原始错误。
+   * 配对在常驻 bluetoothctl 会话内进行（会话启动时已注册默认 agent，
+   * 键盘/音箱等 Just-Works 设备可自动确认；需要 PIN 的设备仍会失败）。
    */
   public async btConnect(mac: string): Promise<{ ok: boolean; message?: string }> {
     try {
-      await exec('bluetoothctl', ['info', mac], 5_000);
-    } catch {
-      // 未知设备（扫描列表已失效）：trust/pair 会失败，直接报错返回
-      return { ok: false, message: 'device-not-found' };
-    }
-    try {
-      const info = await exec('bluetoothctl', ['info', mac], 5_000);
+      let info = await exec('bluetoothctl', ['info', mac], 5_000);
+      // 未知设备（扫描列表已失效）：pair 会失败，直接报错返回
+      if (!/Device /.test(info)) return { ok: false, message: 'device-not-found' };
       if (!/Paired: yes/.test(info)) {
-        await exec('bluetoothctl', ['pair', mac], 20_000);
+        // 在常驻会话内配对：保证 agent 已注册、可自动确认
+        await exec('bluetoothctl', ['pair', mac], 25_000);
         await exec('bluetoothctl', ['trust', mac], 5_000).catch(() => undefined);
+        // 配对后重新取状态（pair 输出不含最终连接态）
+        info = await exec('bluetoothctl', ['info', mac], 5_000).catch(() => info);
       }
       if (!/Connected: yes/.test(info)) {
         await exec('bluetoothctl', ['connect', mac], 15_000);
