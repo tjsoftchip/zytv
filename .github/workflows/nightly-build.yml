@@ -1,61 +1,43 @@
-name: Nightly Build
+name: Build
 
 on:
-  schedule:
-    - cron: '0 17 * * *' # 1:00 BJ Time
   workflow_dispatch:
+  push:
+    tags:
+      - v*.*.*
 
 permissions:
   contents: write
   actions: write
 
 jobs:
-  check-repository:
+  metadata:
     runs-on: ubuntu-latest
     outputs:
-      should_run: ${{ github.repository == 'Hiram-Wong/zyfun' }}
-      should_build: ${{ steps.check.outputs.should_build }}
+      date: ${{ steps.meta.outputs.date }}
+      sha: ${{ steps.meta.outputs.sha }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - name: Check out repository
+      - name: Check out Git repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
 
-      - name: Check repository & build condition
-        id: check
+      - name: Resolve build metadata
+        id: meta
         shell: bash
         run: |
-          echo "Running in repository: ${{ github.repository }}"
+          SHA=$(git rev-parse HEAD)
+          echo "Building at $SHA"
 
-          SHOULD_RUN=$([[ "${{ github.repository }}" == "Hiram-Wong/zyfun" ]] && echo true || echo false)
-          echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
-
-          if [[ "$SHOULD_RUN" != "true" ]]; then
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Manual trigger always builds
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Check if any commits landed in the last 25 hours
-          LAST_COMMIT_TS=$(git log -1 --format='%ct')
-          NOW=$(date +%s)
-
-          if (( NOW - LAST_COMMIT_TS < 90000 )); then
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "sha=$SHA" >> $GITHUB_OUTPUT
+          echo "short_sha=${SHA:0:7}" >> $GITHUB_OUTPUT
+          echo "date=$(TZ=Asia/Shanghai date +'%Y%m%d')" >> $GITHUB_OUTPUT
+          echo "tag=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
 
   cleanup-artifacts:
-    needs: check-repository
-    if: |
-      needs.check-repository.outputs.should_run == 'true' &&
-      needs.check-repository.outputs.should_build == 'true'
+    needs: metadata
     runs-on: ubuntu-latest
     steps:
       - name: Delete old artifacts
@@ -76,40 +58,8 @@ jobs:
             gh api repos/$REPO/actions/artifacts/$artifact_id -X DELETE
           done
 
-  metadata:
-    needs: check-repository
-    if: |
-      needs.check-repository.outputs.should_run == 'true' &&
-      needs.check-repository.outputs.should_build == 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      date: ${{ steps.meta.outputs.date }}
-      sha: ${{ steps.meta.outputs.sha }}
-      short_sha: ${{ steps.meta.outputs.short_sha }}
-    steps:
-      - name: Check out Git repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Resolve build metadata
-        id: meta
-        shell: bash
-        run: |
-          SHA=$(git rev-parse HEAD)
-          echo "Building at $SHA"
-
-          echo "sha=$SHA" >> $GITHUB_OUTPUT
-          echo "short_sha=${SHA:0:7}" >> $GITHUB_OUTPUT
-          echo "date=$(TZ=Asia/Shanghai date +'%Y%m%d')" >> $GITHUB_OUTPUT
-
-  nightly-build:
-    needs:
-      - check-repository
-      - metadata
-    if: |
-      needs.check-repository.outputs.should_run == 'true' &&
-      needs.check-repository.outputs.should_build == 'true'
+  build:
+    needs: metadata
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -206,8 +156,7 @@ jobs:
         run: |
           mkdir -p renamed-artifacts
 
-          DATE="${{ needs.metadata.outputs.date }}"
-          PREFIX="zytv-nightly-${DATE}"
+          PREFIX="zytv-nightly-${{ needs.metadata.outputs.short_sha }}"
 
           copy_first() {
             local pattern="$1"
@@ -266,7 +215,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: zytv-nightly-${{ needs.metadata.outputs.date }}-${{ matrix.name }}
+          name: zytv-nightly-${{ needs.metadata.outputs.short_sha }}-${{ matrix.name }}
           path: renamed-artifacts/*
           if-no-files-found: ignore
           retention-days: 3
@@ -274,33 +223,28 @@ jobs:
 
   build-summary:
     needs:
-      - check-repository
       - metadata
-      - nightly-build
-    if: always() && needs.check-repository.outputs.should_run == 'true'
+      - build
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Create summary report
         shell: bash
         env:
-          SHOULD_BUILD: ${{ needs.check-repository.outputs.should_build }}
-          BUILD_RESULT: ${{ needs.nightly-build.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
           BUILD_DATE: ${{ needs.metadata.outputs.date }}
           BUILD_SHA: ${{ needs.metadata.outputs.sha }}
           SHORT_SHA: ${{ needs.metadata.outputs.short_sha }}
+          BUILD_TAG: ${{ needs.metadata.outputs.tag }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "## Nightly Build"
+            echo "## Build (${{ github.event_name }})"
             echo ""
-
-            if [[ "$SHOULD_BUILD" != "true" ]]; then
-              echo "- No commits in the last 25 hours"
-            else
-              echo "- Commit: \`${SHORT_SHA}\`"
-              echo "- SHA: \`${BUILD_SHA}\`"
-              echo "- Date: \`${BUILD_DATE}\`"
-              echo "- Status: \`${BUILD_RESULT}\`"
-              echo "- Download: [Actions Artifacts](${RUN_URL})"
-            fi
+            echo "- Ref: \`${BUILD_TAG}\`"
+            echo "- Commit: \`${SHORT_SHA}\`"
+            echo "- SHA: \`${BUILD_SHA}\`"
+            echo "- Date: \`${BUILD_DATE}\`"
+            echo "- Status: \`${BUILD_RESULT}\`"
+            echo "- Download: [Actions Artifacts](${RUN_URL})"
           } >> "$GITHUB_STEP_SUMMARY"
